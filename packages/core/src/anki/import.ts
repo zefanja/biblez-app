@@ -10,12 +10,15 @@
 //   discards the history before it. Card state is then derived by replay(), as everywhere.
 //   Anki had all stages active at once; BibleZ keeps the highest stage already
 //   studied active and lets the lower ones rest (one stage at a time).
+//   FSRS: the personal parameters and desired retention of the deck preset the
+//   cards were studied with are reported, so the app can schedule like Anki did.
 
 import { unzipSync } from "fflate";
 import { decompress } from "fzstd";
 import type { Database, SqlJsStatic } from "sql.js";
 import type { CreatedCollection } from "../engine";
 import { nextAnkiId, uid } from "../ids";
+import { normalizeFsrsParams } from "../scheduler/fsrs";
 import { DEFAULT_SETTINGS, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
 
 export interface AnkiImportOptions {
@@ -35,6 +38,17 @@ export interface AnkiImportReport {
   ignoredNotes: number;
   /** Overview-table cards (Card 3) – BibleZ has no table. */
   ignoredTableCards: number;
+  /** FSRS settings of the Anki preset the imported cards use; null = none with own parameters. */
+  fsrs: AnkiFsrsPreset | null;
+  /** The cards were scheduled with personal FSRS parameters that the file does not contain. */
+  fsrsParamsMissing: boolean;
+}
+
+export interface AnkiFsrsPreset {
+  preset: string;
+  /** 21 FSRS-6 values (FSRS-4.5/5 parameters are converted). */
+  params: number[];
+  desiredRetention: number;
 }
 
 export interface AnkiImportResult {
@@ -150,6 +164,114 @@ function convertRevlog(entries: RevlogRow[], cardId: string, usedIds: Set<string
   return reviews;
 }
 
+// ------------------------------------------------------------ FSRS preset
+
+/** Minimal protobuf reader for the deck/preset blobs of schema 18. */
+function protoFields(bytes: Uint8Array): Map<number, (number | Uint8Array)[]> {
+  const out = new Map<number, (number | Uint8Array)[]>();
+  let i = 0;
+  const varint = () => {
+    let value = 0;
+    let factor = 1;
+    for (;;) {
+      const b = bytes[i++];
+      if (b === undefined) throw new Error("truncated");
+      value += (b & 0x7f) * factor;
+      if (b < 0x80) return value;
+      factor *= 128;
+    }
+  };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  while (i < bytes.length) {
+    const key = varint();
+    const field = Math.floor(key / 8);
+    let value: number | Uint8Array;
+    switch (key & 7) {
+      case 0: value = varint(); break;
+      case 1: value = view.getFloat64(i, true); i += 8; break;
+      case 2: { const n = varint(); value = bytes.subarray(i, i + n); i += n; break; }
+      case 5: value = view.getFloat32(i, true); i += 4; break;
+      default: throw new Error("unsupported wire type");
+    }
+    out.set(field, [...(out.get(field) ?? []), value]);
+  }
+  return out;
+}
+
+function packedFloats(v: number | Uint8Array | undefined): number[] {
+  if (!(v instanceof Uint8Array) || v.length % 4) return [];
+  const view = new DataView(v.buffer, v.byteOffset, v.byteLength);
+  return Array.from({ length: v.length / 4 }, (_, k) => Math.round(view.getFloat32(k * 4, true) * 1e4) / 1e4);
+}
+
+interface RawPreset { name: string; params: number[]; desiredRetention: number }
+
+/** Deck id → preset id, and preset id → its FSRS settings (newest parameter version first). */
+function readPresets(db: Database, tables: Set<string>): { deckPreset: Map<number, number>; presets: Map<number, RawPreset> } {
+  const deckPreset = new Map<number, number>();
+  const presets = new Map<number, RawPreset>();
+  const pick = (...candidates: (number[] | undefined)[]): number[] => candidates.find((c) => c && c.length > 0) ?? [];
+  if (tables.has("deck_config")) {
+    for (const r of rows(db, "SELECT id, kind FROM decks")) {
+      try {
+        const normal = protoFields(r.kind as Uint8Array).get(1)?.[0];
+        if (normal instanceof Uint8Array) deckPreset.set(Number(r.id), Number(protoFields(normal).get(1)?.[0] ?? 1));
+      } catch { /* unreadable deck: default preset */ }
+    }
+    for (const r of rows(db, "SELECT id, name, config FROM deck_config")) {
+      try {
+        const f = protoFields(r.config as Uint8Array);
+        const dr = f.get(37)?.[0];
+        presets.set(Number(r.id), {
+          name: String(r.name),
+          params: pick(packedFloats(f.get(6)?.[0]), packedFloats(f.get(5)?.[0]), packedFloats(f.get(3)?.[0])),
+          desiredRetention: typeof dr === "number" && dr > 0 ? Math.round(dr * 1000) / 1000 : 0.9,
+        });
+      } catch { /* unreadable preset: ignored */ }
+    }
+  } else {
+    const col = rows(db, "SELECT decks, dconf FROM col")[0];
+    const decks = JSON.parse(String(col?.decks ?? "{}")) as Record<string, { id: number; conf?: number; dyn?: number }>;
+    for (const d of Object.values(decks)) if (!d.dyn) deckPreset.set(Number(d.id), Number(d.conf ?? 1));
+    type Dconf = { id: number; name: string; fsrsParams6?: number[]; fsrsParams5?: number[]; fsrsWeights?: number[]; desiredRetention?: number };
+    for (const c of Object.values(JSON.parse(String(col?.dconf ?? "{}")) as Record<string, Dconf>)) {
+      presets.set(Number(c.id), { name: String(c.name), params: pick(c.fsrsParams6, c.fsrsParams5, c.fsrsWeights), desiredRetention: c.desiredRetention ?? 0.9 });
+    }
+  }
+  return { deckPreset, presets };
+}
+
+/** The preset with own FSRS parameters that most of the imported cards belong to. */
+function fsrsPresetOf(db: Database, tables: Set<string>, cards: Row[]): AnkiFsrsPreset | null {
+  const { deckPreset, presets } = readPresets(db, tables);
+  const votes = new Map<number, number>();
+  for (const c of cards) {
+    const deck = Number(c.odid) || Number(c.did);
+    const preset = deckPreset.get(deck) ?? 1;
+    votes.set(preset, (votes.get(preset) ?? 0) + 1);
+  }
+  for (const [id] of [...votes].sort((a, b) => b[1] - a[1])) {
+    const p = presets.get(id);
+    if (!p?.params.length) continue;
+    try {
+      return { preset: p.name, params: normalizeFsrsParams(p.params), desiredRetention: p.desiredRetention };
+    } catch { /* invalid parameters: try the next preset */ }
+  }
+  return null;
+}
+
+/** Card memory states written with a non-default decay mean personal parameters were in use. */
+function usedPersonalParams(cards: Row[]): boolean {
+  return cards.some((c) => {
+    try {
+      const decay = (JSON.parse(String(c.data || "{}")) as { decay?: number }).decay;
+      return typeof decay === "number" && Math.abs(decay - 0.1542) > 0.001 && Math.abs(decay - 0.5) > 0.001;
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: AnkiImportOptions = {}): AnkiImportResult {
   const now = options.now ?? Date.now();
   const settings = options.settings ?? DEFAULT_SETTINGS;
@@ -163,16 +285,22 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
 
     const report: AnkiImportReport = {
       format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0,
-      ignoredNotes: allNotes.length - notes.length, ignoredTableCards: 0,
+      ignoredNotes: allNotes.length - notes.length, ignoredTableCards: 0, fsrs: null, fsrsParamsMissing: false,
     };
 
     // cards and revlog of the relevant notes
     const noteIds = new Set(notes.map((n) => Number(n.id)));
     const cardsByNote = new Map<number, Row[]>();
-    for (const c of rows(db, "SELECT id, nid, ord FROM cards")) {
+    const relevantCards: Row[] = [];
+    for (const c of rows(db, "SELECT id, nid, ord, did, odid, data FROM cards")) {
       const nid = Number(c.nid);
-      if (noteIds.has(nid)) cardsByNote.set(nid, [...(cardsByNote.get(nid) ?? []), c]);
+      if (!noteIds.has(nid)) continue;
+      cardsByNote.set(nid, [...(cardsByNote.get(nid) ?? []), c]);
+      relevantCards.push(c);
     }
+    const tables = new Set(rows(db, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
+    report.fsrs = fsrsPresetOf(db, tables, relevantCards);
+    report.fsrsParamsMissing = !report.fsrs && usedPersonalParams(relevantCards);
     const revlogByCard = new Map<number, RevlogRow[]>();
     for (const r of rows(db, "SELECT id, cid, ease, ivl, type, time FROM revlog")) {
       const e = { id: Number(r.id), cid: Number(r.cid), ease: Number(r.ease), ivl: Number(r.ivl), type: Number(r.type), time: Number(r.time) };

@@ -179,8 +179,11 @@ export const actions = {
     return importAnkiPackage(await getSqlJs(), bytes, { existingGuids, settings: state.settings });
   },
 
+  /** Stores the import; Anki's personal FSRS parameters (if any) become the scheduling settings. */
   async commitAnkiImport(result: AnkiImportResult) {
     await saveImport(db(), result.created, result.reviews);
+    const fsrs = result.report.fsrs;
+    if (fsrs) await saveSettings(db(), { ...state.settings, fsrsParams: fsrs.params, desiredRetention: fsrs.desiredRetention });
     await reload();
   },
 

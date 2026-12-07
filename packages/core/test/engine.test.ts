@@ -175,5 +175,10 @@ describe("cached card state", () => {
     const c = snap.cards.find((k) => snap.reviews.some((r) => r.cardId === k.id))!;
     const expected = replay(snap.reviews.filter((r) => r.cardId === c.id), 0.8, c.unlockedAt!).card.due.getTime();
     expect(cardStatus(snap, c, T0 + 5 * DAY, settings).due).toBe(expected);
+    // personal FSRS parameters change the schedule as well
+    const params = [0.1446, 0.321, 9.2285, 23.2285, 6.0656, 0.4788, 3.527, 0.0013, 1.9091, 0.143, 0.8815, 1.5598, 0.0459, 0.3181, 1.7952, 0.061, 1.9672, 0.6818, 0.1176, 0.2559, 0.2041];
+    const own = replay(snap.reviews.filter((r) => r.cardId === c.id), 0.9, c.unlockedAt!, params).card.due.getTime();
+    expect(cardStatus(snap, c, T0 + 5 * DAY, { ...DEFAULT_SETTINGS, fsrsParams: params }).due).toBe(own);
+    expect(own).not.toBe(cardStatus(snap, c, T0 + 5 * DAY).due);
   });
 });

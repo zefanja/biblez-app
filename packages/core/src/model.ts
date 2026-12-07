@@ -68,6 +68,11 @@ export interface Settings {
   dayStartHour: number;
   /** Advanced: all stages active at once (classic Anki behaviour). */
   allStagesAtOnce: boolean;
+  /**
+   * Personal FSRS parameters (21 values, FSRS-6), e.g. optimised in Anki and
+   * taken over on import. null = the FSRS default parameters.
+   */
+  fsrsParams: number[] | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -77,4 +82,5 @@ export const DEFAULT_SETTINGS: Settings = {
   safeStabilityDays: 21,
   dayStartHour: 4,
   allStagesAtOnce: false,
+  fsrsParams: null,
 };

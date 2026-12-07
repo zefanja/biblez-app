@@ -1,10 +1,10 @@
 {
- "anki": "26.09.4",
- "answered": 60,
+ "anki": "26.09.5",
+ "answered": 59,
  "notes": [
   {
-   "id": 1795210852247,
-   "guid": "w>h|8&JS|q",
+   "id": 1796672203917,
+   "guid": "lJ-+5Y3^TC",
    "fields": {
     "answer": "16 Also hat Gott die Welt geliebt, daß er seinen eingebornen Sohn gab,",
     "verse_number": "16",
@@ -15,70 +15,85 @@
     "first_letters": "A h G d W g, d e s e S g,",
     "last_letters": "Als_ ha_ Got_ di_ Wel_ gelieb_, da_ e_ seine_ eingeborne_ Soh_ ga_,",
     "title": "Johannes 3,16",
-    "id": "1795210852244-0"
+    "id": "1796672203916-0"
    },
    "cards": [
     {
-     "id": 1795210852248,
+     "id": 1796672203918,
      "ord": 0,
      "queue": -1,
      "revlog": [
       {
-       "id": 1795210852254,
+       "id": 1796672203938,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852274,
-       "ease": 1,
+       "id": 1796672203961,
+       "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852278,
-       "ease": 4,
+       "id": 1796672204001,
+       "ease": 3,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852249,
+     "id": 1796672203919,
      "ord": 1,
      "queue": 0,
      "revlog": [
       {
-       "id": 1795210852260,
+       "id": 1796672203945,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852310,
-       "ease": 3,
+       "id": 1796672204002,
+       "ease": 4,
        "type": 0
       },
       {
-       "id": 1795210852314,
+       "id": 1796672204013,
        "ease": 0,
        "type": 4
       }
      ]
     },
     {
-     "id": 1795210852250,
+     "id": 1796672203920,
      "ord": 3,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852269,
+       "id": 1796672203955,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852275,
+       "id": 1796672203963,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852307,
+       "id": 1796672203975,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1796672203977,
+       "ease": 2,
+       "type": 0
+      },
+      {
+       "id": 1796672203981,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1796672203998,
        "ease": 3,
        "type": 0
       }
@@ -87,8 +102,8 @@
    ]
   },
   {
-   "id": 1795210852249,
-   "guid": "k-W-z3fD1{",
+   "id": 1796672203919,
+   "guid": "lP.vXa<;M2",
    "fields": {
     "answer": "auf daß alle, die an ihn glauben, nicht verloren werden, sondern das ewige Leben haben.",
     "verse_number": "16",
@@ -99,65 +114,80 @@
     "first_letters": "a d a, d a i g, n v w, s d e L h.",
     "last_letters": "au_ da_ all_, di_ a_ ih_ glaube_, nich_ verlore_ werde_, sonder_ da_ ewig_ Lebe_ habe_.",
     "title": "Johannes 3,16",
-    "id": "1795210852244-1"
+    "id": "1796672203916-1"
    },
    "cards": [
     {
-     "id": 1795210852251,
+     "id": 1796672203921,
      "ord": 0,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852255,
+       "id": 1796672203939,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852308,
+       "id": 1796672203976,
+       "ease": 3,
+       "type": 0
+      }
+     ]
+    },
+    {
+     "id": 1796672203922,
+     "ord": 1,
+     "queue": 2,
+     "revlog": [
+      {
+       "id": 1796672203947,
+       "ease": 2,
+       "type": 0
+      },
+      {
+       "id": 1796672203966,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1796672203979,
        "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852252,
-     "ord": 1,
-     "queue": 2,
-     "revlog": [
-      {
-       "id": 1795210852261,
-       "ease": 2,
-       "type": 0
-      },
-      {
-       "id": 1795210852282,
-       "ease": 3,
-       "type": 0
-      },
-      {
-       "id": 1795210852290,
-       "ease": 3,
-       "type": 0
-      }
-     ]
-    },
-    {
-     "id": 1795210852253,
+     "id": 1796672203923,
      "ord": 3,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852270,
+       "id": 1796672203956,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852291,
+       "id": 1796672203980,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1796672203982,
        "ease": 2,
        "type": 0
       },
       {
-       "id": 1795210852293,
+       "id": 1796672203985,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1796672203988,
+       "ease": 2,
+       "type": 0
+      },
+      {
+       "id": 1796672203994,
        "ease": 4,
        "type": 0
       }
@@ -166,8 +196,8 @@
    ]
   },
   {
-   "id": 1795210852250,
-   "guid": "n^0toSOQc)",
+   "id": 1796672203921,
+   "guid": "maJ=}9QG6[",
    "fields": {
     "answer": "1 Ein Psalm Davids. Der HERR ist mein Hirte; mir wird nichts mangeln.",
     "verse_number": "1",
@@ -178,113 +208,98 @@
     "first_letters": "E P D. D H i m H; m w n m.",
     "last_letters": "Ei_ Psal_ David_. De_ HER_ is_ mei_ Hirt_; mi_ wir_ nicht_ mangel_.",
     "title": "Psalm 23 & mehr",
-    "id": "1795210852250-0"
+    "id": "1796672203921-0"
    },
    "cards": [
     {
-     "id": 1795210852254,
+     "id": 1796672203924,
      "ord": 0,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852256,
+       "id": 1796672203940,
        "ease": 2,
        "type": 0
       },
       {
-       "id": 1795210852280,
+       "id": 1796672203971,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852287,
+       "id": 1796672203983,
        "ease": 3,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852255,
+     "id": 1796672203925,
      "ord": 1,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852262,
+       "id": 1796672203948,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852288,
+       "id": 1796672203984,
        "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852256,
+     "id": 1796672203926,
      "ord": 2,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852266,
+       "id": 1796672203952,
        "ease": 2,
        "type": 0
       },
       {
-       "id": 1795210852284,
+       "id": 1796672203970,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852286,
+       "id": 1796672203972,
        "ease": 2,
        "type": 0
       },
       {
-       "id": 1795210852289,
-       "ease": 1,
-       "type": 0
-      },
-      {
-       "id": 1795210852292,
-       "ease": 3,
-       "type": 0
-      },
-      {
-       "id": 1795210852299,
-       "ease": 1,
-       "type": 0
-      },
-      {
-       "id": 1795210852301,
-       "ease": 2,
-       "type": 0
-      },
-      {
-       "id": 1795210852303,
+       "id": 1796672203974,
        "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852257,
+     "id": 1796672203927,
      "ord": 3,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852271,
+       "id": 1796672203957,
        "ease": 2,
        "type": 0
       },
       {
-       "id": 1795210852285,
-       "ease": 3,
+       "id": 1796672203965,
+       "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852295,
-       "ease": 3,
+       "id": 1796672203967,
+       "ease": 2,
+       "type": 0
+      },
+      {
+       "id": 1796672203969,
+       "ease": 4,
        "type": 0
       }
      ]
@@ -292,8 +307,8 @@
    ]
   },
   {
-   "id": 1795210852251,
-   "guid": "MqXz5WV9oz",
+   "id": 1796672203922,
+   "guid": "ea`l)yE*+<",
    "fields": {
     "answer": "2 Er weidet mich auf grüner Aue und führet mich zum frischen Wasser.",
     "verse_number": "2",
@@ -304,82 +319,67 @@
     "first_letters": "E w m a g A u f m z f W.",
     "last_letters": "E_ weide_ mic_ au_ grüne_ Au_ un_ führe_ mic_ zu_ frische_ Wasse_.",
     "title": "Psalm 23 & mehr",
-    "id": "1795210852250-1"
+    "id": "1796672203921-1"
    },
    "cards": [
     {
-     "id": 1795210852258,
+     "id": 1796672203928,
      "ord": 0,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852257,
+       "id": 1796672203941,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852296,
-       "ease": 2,
-       "type": 0
-      },
-      {
-       "id": 1795210852298,
-       "ease": 4,
+       "id": 1796672203987,
+       "ease": 3,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852259,
+     "id": 1796672203929,
      "ord": 1,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852263,
+       "id": 1796672203949,
        "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852260,
+     "id": 1796672203930,
      "ord": 2,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852267,
+       "id": 1796672203953,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852300,
+       "id": 1796672203973,
        "ease": 3,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852261,
+     "id": 1796672203931,
      "ord": 3,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852272,
+       "id": 1796672203958,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852294,
-       "ease": 1,
-       "type": 0
-      },
-      {
-       "id": 1795210852297,
-       "ease": 3,
-       "type": 0
-      },
-      {
-       "id": 1795210852302,
+       "id": 1796672203978,
        "ease": 3,
        "type": 0
       }
@@ -388,8 +388,8 @@
    ]
   },
   {
-   "id": 1795210852252,
-   "guid": "dOw,P-U98U",
+   "id": 1796672203923,
+   "guid": "ow/9293:B<",
    "fields": {
     "answer": "3 Er erquicket meine Seele; er führet mich auf rechter Straße um seines Namens willen.",
     "verse_number": "3",
@@ -400,72 +400,92 @@
     "first_letters": "E e m S; e f m a r S u s N w.",
     "last_letters": "E_ erquicke_ mein_ Seel_; e_ führe_ mic_ au_ rechte_ Straß_ u_ seine_ Namen_ wille_.",
     "title": "Psalm 23 & mehr",
-    "id": "1795210852250-2"
+    "id": "1796672203921-2"
    },
    "cards": [
     {
-     "id": 1795210852262,
+     "id": 1796672203932,
      "ord": 0,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852258,
+       "id": 1796672203942,
        "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852263,
+     "id": 1796672203933,
      "ord": 1,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852264,
+       "id": 1796672203950,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852276,
+       "id": 1796672203962,
        "ease": 2,
        "type": 0
       },
       {
-       "id": 1795210852279,
+       "id": 1796672203968,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1796672203996,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852281,
+       "id": 1796672203999,
        "ease": 2,
        "type": 0
       },
       {
-       "id": 1795210852283,
-       "ease": 4,
+       "id": 1796672204004,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1796672204005,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1796672204007,
+       "ease": 2,
+       "type": 0
+      },
+      {
+       "id": 1796672204009,
+       "ease": 3,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852264,
+     "id": 1796672203934,
      "ord": 2,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852268,
+       "id": 1796672203954,
        "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852265,
+     "id": 1796672203935,
      "ord": 3,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852273,
+       "id": 1796672203959,
        "ease": 4,
        "type": 0
       }
@@ -474,8 +494,8 @@
    ]
   },
   {
-   "id": 1795210852253,
-   "guid": "hr.9w6wfPb",
+   "id": 1796672203925,
+   "guid": "nAb)xyrL6(",
    "fields": {
     "answer": "4 Und ob ich schon wanderte im finstern Tal, fürchte ich kein Unglück;",
     "verse_number": "4",
@@ -486,81 +506,56 @@
     "first_letters": "U o i s w i f T, f i k U;",
     "last_letters": "Un_ o_ ic_ scho_ wandert_ i_ finster_ Ta_, fürcht_ ic_ kei_ Unglüc_;",
     "title": "Psalm 23 & mehr",
-    "id": "1795210852250-3"
+    "id": "1796672203921-3"
    },
    "cards": [
     {
-     "id": 1795210852266,
+     "id": 1796672203936,
      "ord": 0,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852259,
+       "id": 1796672203944,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852277,
-       "ease": 3,
-       "type": 0
-      },
-      {
-       "id": 1795210852304,
+       "id": 1796672203960,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1795210852306,
-       "ease": 2,
-       "type": 0
-      },
-      {
-       "id": 1795210852309,
-       "ease": 1,
-       "type": 0
-      },
-      {
-       "id": 1795210852311,
-       "ease": 2,
-       "type": 0
-      },
-      {
-       "id": 1795210852312,
-       "ease": 3,
-       "type": 0
-      },
-      {
-       "id": 1795210852313,
+       "id": 1796672203964,
        "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852267,
+     "id": 1796672203937,
      "ord": 1,
      "queue": 2,
      "revlog": [
       {
-       "id": 1795210852265,
+       "id": 1796672203951,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1795210852305,
+       "id": 1796672203992,
        "ease": 3,
        "type": 0
       }
      ]
     },
     {
-     "id": 1795210852268,
+     "id": 1796672203938,
      "ord": 2,
      "queue": 0,
      "revlog": []
     },
     {
-     "id": 1795210852269,
+     "id": 1796672203939,
      "ord": 3,
      "queue": 0,
      "revlog": []
@@ -568,8 +563,8 @@
    ]
   },
   {
-   "id": 1795210852254,
-   "guid": "jD16mzRvp}",
+   "id": 1796672203929,
+   "guid": "c66s^:B0r",
    "fields": {
     "answer": "denn du bist bei mir, dein Stecken und Stab trösten mich.",
     "verse_number": "4",
@@ -580,29 +575,29 @@
     "first_letters": "d d b b m, d S u S t m.",
     "last_letters": "den_ d_ bis_ be_ mi_, dei_ Stecke_ un_ Sta_ tröste_ mic_.",
     "title": "Psalm 23 & mehr",
-    "id": "1795210852250-4"
+    "id": "1796672203921-4"
    },
    "cards": [
     {
-     "id": 1795210852270,
+     "id": 1796672203940,
      "ord": 0,
      "queue": 0,
      "revlog": []
     },
     {
-     "id": 1795210852271,
+     "id": 1796672203941,
      "ord": 1,
      "queue": 0,
      "revlog": []
     },
     {
-     "id": 1795210852272,
+     "id": 1796672203942,
      "ord": 2,
      "queue": 0,
      "revlog": []
     },
     {
-     "id": 1795210852273,
+     "id": 1796672203943,
      "ord": 3,
      "queue": 0,
      "revlog": []
@@ -610,8 +605,8 @@
    ]
   },
   {
-   "id": 1795210852255,
-   "guid": "yc%olG~NOQ",
+   "id": 1796672203931,
+   "guid": "HQN25BHt>,",
    "fields": {
     "answer": "5 Du bereitest vor mir einen Tisch im Angesicht meiner Feinde.",
     "verse_number": "5",
@@ -622,29 +617,29 @@
     "first_letters": "D b v m e T i A m F.",
     "last_letters": "D_ bereites_ vo_ mi_ eine_ Tisc_ i_ Angesich_ meine_ Feind_.",
     "title": "Psalm 23 & mehr",
-    "id": "1795210852250-5"
+    "id": "1796672203921-5"
    },
    "cards": [
     {
-     "id": 1795210852274,
+     "id": 1796672203944,
      "ord": 0,
      "queue": 0,
      "revlog": []
     },
     {
-     "id": 1795210852275,
+     "id": 1796672203945,
      "ord": 1,
      "queue": 0,
      "revlog": []
     },
     {
-     "id": 1795210852276,
+     "id": 1796672203946,
      "ord": 2,
      "queue": 0,
      "revlog": []
     },
     {
-     "id": 1795210852277,
+     "id": 1796672203947,
      "ord": 3,
      "queue": 0,
      "revlog": []
@@ -653,6 +648,33 @@
   }
  ],
  "otherNotes": 1,
- "suspendedCard": 1795210852248,
- "resetCard": 1795210852249
+ "suspendedCard": 1796672203918,
+ "resetCard": 1796672203919,
+ "fsrs": {
+  "preset": "Bibelverse",
+  "params": [
+   0.1446,
+   0.321,
+   9.2285,
+   23.2285,
+   6.0656,
+   0.4788,
+   3.527,
+   0.0013,
+   1.9091,
+   0.143,
+   0.8815,
+   1.5598,
+   0.0459,
+   0.3181,
+   1.7952,
+   0.061,
+   1.9672,
+   0.6818,
+   0.1176,
+   0.2559,
+   0.2041
+  ],
+  "desiredRetention": 0.87
+ }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyReview, buildQueue, cardFace, collectionProgress, createCollection, DEFAULT_SETTINGS, emptySnapshot,
-  fallbackCandidate, nextDayStart, overview, SAMPLES, type Snapshot,
+  applyReview, buildQueue, cardFace, cardStatus, collectionProgress, createCollection, DEFAULT_SETTINGS, emptySnapshot,
+  fallbackCandidate, nextDayStart, overview, replay, SAMPLES, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -141,5 +141,39 @@ describe("session behaviour", () => {
     expect(b).toEqual(a);
     const positions = a.map((id) => snap.segments.findIndex((s) => s.id === snap.cards.find((c) => c.id === id)!.segmentId));
     expect(positions).not.toEqual([...positions].sort((x, y) => x - y));
+  });
+});
+
+describe("cached card state", () => {
+  const fresh = (snap: Snapshot, now: number) =>
+    snap.cards.map((c) => {
+      const reviews = snap.reviews.filter((r) => r.cardId === c.id);
+      const { card } = replay(reviews, DEFAULT_SETTINGS.desiredRetention, c.unlockedAt ?? now);
+      return [reviews.length, card.due.getTime(), card.stability];
+    });
+  const cached = (snap: Snapshot, now: number) =>
+    snap.cards.map((c) => {
+      const s = cardStatus(snap, c, now);
+      return [s.reviewCount, s.due, s.fsrs.stability];
+    });
+
+  it("matches a fresh replay after in-place reviews, copies and replaced histories", () => {
+    let snap = setup(1);
+    for (let day = 0; day < 3; day++) {
+      studyDay(snap, T0 + day * DAY);
+      expect(cached(snap, T0 + day * DAY)).toEqual(fresh(snap, T0 + day * DAY));
+    }
+    // the app copies the snapshot before every review
+    snap = { ...snap, cards: snap.cards.map((c) => ({ ...c })), reviews: [...snap.reviews] };
+    studyDay(snap, T0 + 5 * DAY, () => "again");
+    expect(cached(snap, T0 + 5 * DAY)).toEqual(fresh(snap, T0 + 5 * DAY));
+    // a restored backup can hold a shorter history for the same cards
+    snap.reviews = snap.reviews.slice(0, Math.floor(snap.reviews.length / 2));
+    expect(cached(snap, T0 + 5 * DAY)).toEqual(fresh(snap, T0 + 5 * DAY));
+    // other retention, other schedule
+    const settings = { ...DEFAULT_SETTINGS, desiredRetention: 0.8 };
+    const c = snap.cards.find((k) => snap.reviews.some((r) => r.cardId === k.id))!;
+    const expected = replay(snap.reviews.filter((r) => r.cardId === c.id), 0.8, c.unlockedAt!).card.due.getTime();
+    expect(cardStatus(snap, c, T0 + 5 * DAY, settings).due).toBe(expected);
   });
 });

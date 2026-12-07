@@ -35,3 +35,5 @@ scheduling, storage or export.
 - Never commit keystores (`*.jks`, `keystore.properties`) or their passwords.
 - Storage goes through the async `SqlDriver` (native SQLite / sql.js); group related
   writes into one `batch` so they are atomic.
+- Never `INSERT OR REPLACE` a row that other tables reference with `ON DELETE CASCADE`
+  (card, segment, collection): REPLACE deletes first and cascades. Use UPDATE + INSERT OR IGNORE.

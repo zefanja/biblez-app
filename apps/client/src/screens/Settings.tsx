@@ -143,7 +143,11 @@ export function SettingsScreen() {
             </div>
           </div>
         )}
-        <button className="list-row" onClick={() => actions.updateSettings({ allStagesAtOnce: !settings.allStagesAtOnce })} aria-pressed={settings.allStagesAtOnce}>
+        <button className="list-row" onClick={async () => {
+          const on = !settings.allStagesAtOnce;
+          await actions.updateSettings({ allStagesAtOnce: on });
+          showToast(on ? t("allStagesOn") : t("allStagesOff"));
+        }} aria-pressed={settings.allStagesAtOnce}>
           {t("allStages")}
           <Switch on={settings.allStagesAtOnce} />
         </button>

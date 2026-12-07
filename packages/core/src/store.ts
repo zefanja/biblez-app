@@ -23,13 +23,13 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS collection (id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, translation TEXT, source TEXT NOT NULL, learn_reference INTEGER NOT NULL, created_at INTEGER NOT NULL, anki_deck_id INTEGER NOT NULL, anki_notetype_id INTEGER)`,
   `CREATE TABLE IF NOT EXISTS segment (id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collection(id) ON DELETE CASCADE, position INTEGER NOT NULL, verse_number TEXT NOT NULL, part TEXT NOT NULL, text TEXT NOT NULL, anki_note_id INTEGER NOT NULL, anki_guid TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER, help_since INTEGER)`,
   `CREATE TABLE IF NOT EXISTS review (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES card(id) ON DELETE CASCADE, reviewed_at INTEGER NOT NULL, rating TEXT NOT NULL, duration_ms INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ix_segment_collection ON segment(collection_id)`,
   `CREATE INDEX IF NOT EXISTS ix_card_segment ON card(segment_id)`,
@@ -43,6 +43,9 @@ export async function initSchema(db: SqlDriver): Promise<void> {
   const columns = await db.all<{ name: string }>("PRAGMA table_info(collection)");
   const migrations: Statement[] = [];
   if (!columns.some((c) => c.name === "anki_notetype_id")) migrations.push(st("ALTER TABLE collection ADD COLUMN anki_notetype_id INTEGER"));
+  // v3: card.help_since (a resting stage brought back as help)
+  const cardColumns = await db.all<{ name: string }>("PRAGMA table_info(card)");
+  if (!cardColumns.some((c) => c.name === "help_since")) migrations.push(st("ALTER TABLE card ADD COLUMN help_since INTEGER"));
   migrations.push(st("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)", [String(SCHEMA_VERSION)]));
   await db.batch(migrations);
 }
@@ -71,7 +74,7 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   }));
   snap.cards = cards.map((r) => ({
     id: String(r.id), segmentId: String(r.segment_id), stage: num(r.stage) as Card["stage"], ankiCardId: num(r.anki_card_id),
-    unlockedAt: optNum(r.unlocked_at), retiredAt: optNum(r.retired_at),
+    unlockedAt: optNum(r.unlocked_at), retiredAt: optNum(r.retired_at), helpSince: optNum(r.help_since),
   }));
   snap.reviews = reviews.map((r) => ({
     id: String(r.id), cardId: String(r.card_id), reviewedAt: num(r.reviewed_at), rating: r.rating === "again" ? "again" : "good",
@@ -91,8 +94,16 @@ function collectionStatements(created: CreatedCollection): Statement[] {
   ];
 }
 
+// Update, then insert if missing. Not "INSERT OR REPLACE": REPLACE deletes the
+// old row first, and ON DELETE CASCADE would take the card's reviews with it.
 const cardStatements = (cards: Card[]) =>
-  cards.map((k) => st("INSERT OR REPLACE INTO card VALUES (?, ?, ?, ?, ?, ?)", [k.id, k.segmentId, k.stage, k.ankiCardId, k.unlockedAt, k.retiredAt]));
+  cards.flatMap((k) => {
+    const values = [k.segmentId, k.stage, k.ankiCardId, k.unlockedAt, k.retiredAt, k.helpSince ?? null];
+    return [
+      st("UPDATE card SET segment_id = ?, stage = ?, anki_card_id = ?, unlocked_at = ?, retired_at = ?, help_since = ? WHERE id = ?", [...values, k.id]),
+      st("INSERT OR IGNORE INTO card (id, segment_id, stage, anki_card_id, unlocked_at, retired_at, help_since) VALUES (?, ?, ?, ?, ?, ?, ?)", [k.id, ...values]),
+    ];
+  });
 const reviewStatement = (r: Review) => st("INSERT INTO review VALUES (?, ?, ?, ?, ?)", [r.id, r.cardId, r.reviewedAt, r.rating, r.durationMs]);
 
 export async function saveCollection(db: SqlDriver, created: CreatedCollection): Promise<void> {
@@ -137,7 +148,10 @@ export async function saveMeta(db: SqlDriver, key: string, value: unknown): Prom
 }
 
 export const loadSettings = (db: SqlDriver): Promise<Settings> => loadMeta(db, "settings", { ...DEFAULT_SETTINGS });
-export const saveSettings = (db: SqlDriver, settings: Settings): Promise<void> => saveMeta(db, "settings", settings);
+/** Stores the settings, together with cards they changed (stage mode) in one transaction. */
+export async function saveSettings(db: SqlDriver, settings: Settings, changedCards: Card[] = []): Promise<void> {
+  await db.batch([st("INSERT OR REPLACE INTO meta (key, value) VALUES ('settings', ?)", [JSON.stringify(settings)]), ...cardStatements(changedCards)]);
+}
 
 // ------------------------------------------------------------------ backup
 

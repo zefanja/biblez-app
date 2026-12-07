@@ -54,7 +54,7 @@ describe("Capacitor SQLite driver", () => {
     const created = createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses });
     calls.length = 0;
     await saveCollection(db, created);
-    expect(calls).toEqual([`executeSet(${1 + created.segments.length + created.cards.length})`]); // one bridge call
+    expect(calls).toEqual([`executeSet(${1 + created.segments.length + 2 * created.cards.length})`]); // one bridge call (card: update + insert)
     const snap = await loadSnapshot(db);
     expect(snap.cards).toHaveLength(created.cards.length);
     const res = applyReview(snap, snap.cards[0]!.id, "good");

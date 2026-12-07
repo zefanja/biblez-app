@@ -187,14 +187,22 @@ export function cardStatus(snapshot: Snapshot, card: Card, now: number, settings
   const reviews = indexedReviews(snapshot, card.id);
   const fsrs = replayCached(card.id, reviews, settings.desiredRetention, settings.fsrsParams, card.unlockedAt ?? now);
   const active = card.unlockedAt !== null && card.unlockedAt <= now && card.retiredAt === null;
+  // a stage brought back as help is due right away, until it has been answered
+  const helpPending = active && helpIsPending(card, reviews);
   return {
     card,
     fsrs,
     reviewCount: reviews.length,
     isNew: reviews.length === 0,
     active,
-    due: fsrs.due.getTime(),
+    due: helpPending ? Math.min(fsrs.due.getTime(), card.helpSince!) : fsrs.due.getTime(),
   };
+}
+
+/** True while a stage brought back as help has not been answered since. */
+export function helpIsPending(card: Card, reviews: readonly Review[]): boolean {
+  const since = card.helpSince;
+  return since != null && !reviews.some((r) => r.reviewedAt >= since);
 }
 
 // ----------------------------------------------------------------- reviews
@@ -231,8 +239,14 @@ export function applyReview(
       if (next && next.unlockedAt === null) {
         next.unlockedAt = nextDayStart(now, settings.dayStartHour); // never the same day as its sibling
         card.retiredAt = now;
+        card.helpSince = null;
         changedCards.push(next, card);
         unlockedStage = next.stage;
+      } else if (next && next.retiredAt === null) {
+        // a stage brought back as help: it sits again, so it rests again
+        card.retiredAt = now;
+        card.helpSince = null;
+        changedCards.push(card);
       }
     }
   }
@@ -253,9 +267,55 @@ export function fallbackCandidate(snapshot: Snapshot, cardId: string): Card | nu
   return prev && prev.retiredAt !== null ? prev : null;
 }
 
-export function reactivate(card: Card): Card {
+/** Brings a resting stage back as help: active again and due right away. */
+export function reactivate(card: Card, now: number = Date.now()): Card {
   card.retiredAt = null;
+  card.helpSince = now;
   return card;
+}
+
+/**
+ * Applies the stage mode to existing cards when the setting changes. Returns
+ * the cards whose unlock/retire fields changed (to be stored).
+ *  - all stages at once: every stage becomes active (like Anki)
+ *  - one stage at a time: per segment the highest stage already studied stays
+ *    active – or the next one, if that stage already sits (as after a normal
+ *    unlock) –, lower stages rest and unstudied higher ones lock again
+ */
+export function applyStageMode(snapshot: Snapshot, settings: Settings, now: number = Date.now()): Card[] {
+  const changed: Card[] = [];
+  const idx = snapshotIndex(snapshot);
+  for (const cards of idx.cardsBySegment.values()) {
+    const reviewed = (c: Card) => (idx.reviewsByCard.get(c.id)?.length ?? 0) > 0;
+    const studied = cards.filter(reviewed).sort((a, b) => b.stage - a.stage)[0];
+    let active: Stage = studied?.stage ?? 1;
+    if (studied && active < 3) {
+      const st = cardStatus(snapshot, studied, now, settings);
+      if (st.fsrs.state === State.Review && st.fsrs.stability >= settings.unlockStabilityDays) active = (active + 1) as Stage;
+    }
+    for (const card of cards) {
+      const before = [card.unlockedAt, card.retiredAt, card.helpSince ?? null].join();
+      const first = idx.reviewsByCard.get(card.id)?.reduce((m, r) => Math.min(m, r.reviewedAt), Infinity);
+      const started = first !== undefined && Number.isFinite(first) ? first : null;
+      if (settings.allStagesAtOnce) {
+        card.unlockedAt ??= now;
+        card.retiredAt = null;
+      } else if (card.stage < active) {
+        card.unlockedAt ??= started ?? now;
+        card.retiredAt ??= now;
+      } else if (card.stage === active) {
+        // a stage that was never shown starts tomorrow, like a regular unlock
+        card.unlockedAt ??= started ?? (active === 1 ? now : nextDayStart(now, settings.dayStartHour));
+        card.retiredAt = null;
+      } else {
+        card.unlockedAt = null;
+        card.retiredAt = null;
+      }
+      card.helpSince = null;
+      if ([card.unlockedAt, card.retiredAt, card.helpSince].join() !== before) changed.push(card);
+    }
+  }
+  return changed;
 }
 
 // ------------------------------------------------------------------- queue

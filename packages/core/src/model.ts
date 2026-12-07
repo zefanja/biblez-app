@@ -47,6 +47,11 @@ export interface Card {
   unlockedAt: number | null;
   /** When the next stage took over; the card then rests (suspended in Anki). */
   retiredAt: number | null;
+  /**
+   * When a resting stage was brought back as help (after two "again" on the
+   * stage above). It is due from then on and rests again once it sits.
+   */
+  helpSince?: number | null;
 }
 
 export interface Review {

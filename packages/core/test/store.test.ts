@@ -2,7 +2,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyReview, createCollection, deleteCollection, initSchema, isEmpty, loadMeta, loadSettings, loadSnapshot, makeBackup,
-  parseBackup, restoreBackup, saveCollection, saveMeta, saveReview, saveSettings, SAMPLES, DEFAULT_SETTINGS, sqlJsDriver,
+  parseBackup, restoreBackup, saveCards, saveCollection, saveMeta, saveReview, saveSettings, SAMPLES, DEFAULT_SETTINGS, sqlJsDriver,
   type SqlDriver,
 } from "../src";
 
@@ -38,6 +38,23 @@ describe("SQLite store", () => {
     const restored = await loadSnapshot(db);
     expect(restored.cards).toHaveLength(snap.cards.length);
     expect(restored.reviews).toEqual(snap.reviews);
+  });
+
+  it("keeps a card's reviews when the card is saved again (unlock, rest, help)", async () => {
+    const SQL = await initSqlJs();
+    const db = sqlJsDriver(new SQL.Database());
+    await initSchema(db);
+    const created = createCollection({ title: "x", verses: SAMPLES[0]!.verses });
+    await saveCollection(db, created);
+    const [c1, c2] = [created.cards[0]!, created.cards[1]!];
+    await saveReview(db, { id: "r1", cardId: c1.id, reviewedAt: 1, rating: "good", durationMs: 1 });
+    await saveReview(db, { id: "r2", cardId: c1.id, reviewedAt: 2, rating: "good", durationMs: 1 }, [{ ...c1, retiredAt: 3 }, { ...c2, unlockedAt: 4 }]);
+    await saveCards(db, [{ ...c1, retiredAt: null, helpSince: 5 }]);
+    const snap = await loadSnapshot(db);
+    expect(snap.reviews.map((r) => r.id)).toEqual(["r1", "r2"]);
+    expect(snap.cards.find((k) => k.id === c1.id)).toMatchObject({ retiredAt: null, helpSince: 5 });
+    expect(snap.cards.find((k) => k.id === c2.id)?.unlockedAt).toBe(4);
+    expect(snap.cards).toHaveLength(created.cards.length);
   });
 
   it("rolls a batch back completely when one statement fails", async () => {
@@ -77,6 +94,20 @@ describe("schema migration", () => {
     created.collection.ankiNotetypeId = 1234;
     await saveCollection(db, created);
     expect((await loadSnapshot(db)).collections.find((c) => c.title === "Neu")?.ankiNotetypeId).toBe(1234);
+    await initSchema(db); // idempotent
+  });
+
+  it("adds card.help_since to a version-2 database and keeps its cards", async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    raw.run("CREATE TABLE card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER)");
+    raw.run("INSERT INTO card VALUES ('k1', 's1', 2, 99, 5, NULL)");
+    const db = sqlJsDriver(raw);
+    await initSchema(db);
+    const rows = await db.all<{ id: string; help_since: number | null }>("SELECT id, help_since FROM card");
+    expect(rows).toEqual([{ id: "k1", help_since: null }]);
+    await saveCards(db, [{ id: "k1", segmentId: "s1", stage: 2, ankiCardId: 99, unlockedAt: 5, retiredAt: null, helpSince: 77 }]);
+    expect(await db.all("SELECT help_since FROM card")).toEqual([{ help_since: 77 }]);
     await initSchema(db); // idempotent
   });
 });

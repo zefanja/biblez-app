@@ -9,7 +9,7 @@
 
 import { zipSync, strToU8 } from "fflate";
 import type { Database, SqlJsStatic } from "sql.js";
-import type { Snapshot } from "../engine";
+import { helpIsPending, type Snapshot } from "../engine";
 import { DEFAULT_SETTINGS, type Card, type Collection, type Segment, type Settings } from "../model";
 import { segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
@@ -185,6 +185,7 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
           if (st.state === State.Review) {
             type = 2; queue = 2; ivl = Math.max(1, st.scheduled_days); factor = 2500;
             due = daysBetween(crtMs, st.due.getTime(), settings.dayStartHour);
+            if (card.retiredAt === null && helpIsPending(card, reviews)) due = Math.min(due, 0); // help: due today
           } else {
             type = st.state === State.Relearning ? 3 : 1; queue = 1;
             due = Math.floor(st.due.getTime() / 1000);

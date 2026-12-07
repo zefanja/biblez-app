@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import {
-  applyReview, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
+  applyReview, applyStageMode, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   importAnkiPackage, makeBackup, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
   saveReview, saveSettings, type AnkiImportResult, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
@@ -137,8 +137,9 @@ export const actions = {
     return result;
   },
 
+  /** Brings a resting stage back as help (due right away, rests again once it sits). */
   async reactivate(card: Card) {
-    await saveCards(db(), [reactivate({ ...card })]);
+    await saveCards(db(), [reactivate({ ...card }, Date.now())]);
     await reload();
   },
 
@@ -147,10 +148,22 @@ export const actions = {
     await reload();
   },
 
+  /** Changing the stage mode also (re)activates or rests existing stages, stored atomically. */
   async updateSettings(patch: Partial<Settings>) {
     const settings = { ...state.settings, ...patch };
-    await saveSettings(db(), settings);
-    emit({ settings });
+    if (settings.allStagesAtOnce === state.settings.allStagesAtOnce) {
+      await saveSettings(db(), settings);
+      return emit({ settings });
+    }
+    const snapshot = cloneSnapshot(state.snapshot);
+    const changed = applyStageMode(snapshot, settings, Date.now());
+    try {
+      await saveSettings(db(), settings, changed);
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+    emit({ settings, snapshot });
   },
 
   async updateUi(patch: Partial<UiPrefs>) {

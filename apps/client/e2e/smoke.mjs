@@ -1,5 +1,6 @@
 // End-to-end smoke test: drives the built web app in Chromium (phone size).
 // Usage: pnpm --filter @biblez/client build && node apps/client/e2e/smoke.mjs [screenshotDir]
+//        BIBLEZ_URL=http://server:8080 node apps/client/e2e/smoke.mjs   (test a deployed instance)
 import { spawn } from "node:child_process";
 import { mkdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -10,15 +11,22 @@ const { chromium } = require("playwright");
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
-const port = await new Promise((resolve) => {
-  const srv = createServer().listen(0, () => { const p = srv.address().port; srv.close(() => resolve(p)); });
-});
-const server = spawn("npx", ["vite", "preview", "--port", String(port), "--strictPort"], { stdio: "pipe", detached: true, cwd: fileURLToPath(new URL("..", import.meta.url)) });
-server.stderr.on("data", (d) => process.stderr.write(d));
-for (let i = 0; ; i++) {
-  try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch {}
-  if (i > 100) throw new Error("preview server did not start");
-  await new Promise((r) => setTimeout(r, 200));
+// BIBLEZ_URL=http://host:port tests a running installation (e.g. the Docker container)
+const external = process.env.BIBLEZ_URL?.replace(/\/$/, "");
+let server = null;
+let base = external;
+if (!external) {
+  const port = await new Promise((resolve) => {
+    const srv = createServer().listen(0, () => { const p = srv.address().port; srv.close(() => resolve(p)); });
+  });
+  base = `http://localhost:${port}`;
+  server = spawn("npx", ["vite", "preview", "--port", String(port), "--strictPort"], { stdio: "pipe", detached: true, cwd: fileURLToPath(new URL("..", import.meta.url)) });
+  server.stderr.on("data", (d) => process.stderr.write(d));
+  for (let i = 0; ; i++) {
+    try { if ((await fetch(`${base}/`)).ok) break; } catch {}
+    if (i > 100) throw new Error("preview server did not start");
+    await new Promise((r) => setTimeout(r, 200));
+  }
 }
 
 const browser = await chromium.launch();
@@ -31,7 +39,7 @@ const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.
 const step = (msg) => console.log("✓", msg);
 
 try {
-  await page.goto(`http://localhost:${port}/`);
+  await page.goto(`${base}/`);
   await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).waitFor();
   await shot("01-welcome"); step("welcome screen");
 
@@ -61,7 +69,7 @@ try {
   step(`studied ${answers} answers: 5 chunks, second learning step kept, "again" repeated`);
 
   // "again" sends the card to a 1-minute step; the session may wait for it.
-  await page.goto(`http://localhost:${port}/#/`);
+  await page.goto(`${base}/#/`);
   await page.getByRole("heading", { name: "Heute" }).waitFor();
   await shot("06-today"); step("today screen");
 
@@ -71,7 +79,7 @@ try {
   if (!persisted) throw new Error("collection not persisted after reload");
   step("data persists across reload (IndexedDB)");
 
-  await page.goto(`http://localhost:${port}/#/add`);
+  await page.goto(`${base}/#/add`);
   await page.getByRole("button", { name: "Eigener Text" }).click();
   await page.getByLabel("Titel").fill("Philipper 4,6–7");
   await page.getByLabel("Text einfügen").fill("6 Sorget nichts! sondern in allen Dingen lasset eure Bitten im Gebet und Flehen mit Danksagung vor Gott kund werden. 7 Und der Friede Gottes, welcher höher ist denn alle Vernunft, bewahre eure Herzen und Sinne in Christo Jesu!");
@@ -94,7 +102,7 @@ try {
   step("custom collection created with the edited chunks");
 
   // Bible reference from a bundled free translation
-  await page.goto(`http://localhost:${port}/#/add`);
+  await page.goto(`${base}/#/add`);
   await page.getByLabel("Übersetzung").selectOption("sch1951");
   await page.getByLabel("Stelle").fill("Joh 30,1");
   await page.getByText("Dieses Kapitel gibt es in dem Buch nicht.").waitFor();
@@ -114,7 +122,7 @@ try {
   await page.getByText("Lies den Vers in Ruhe").waitFor();
   step("suggestion chip → KJV Psalm 23 created");
 
-  await page.goto(`http://localhost:${port}/#/verses`);
+  await page.goto(`${base}/#/verses`);
   await page.getByRole("heading", { name: "Meine Verse" }).waitFor();
   await shot("08-verses"); step("verses list");
 
@@ -123,7 +131,7 @@ try {
   await page.getByRole("button", { name: "Nächster Vers" }).click().catch(() => {});
   await shot("09-recite"); step("recite screen");
 
-  await page.goto(`http://localhost:${port}/#/settings`);
+  await page.goto(`${base}/#/settings`);
   await page.getByText("Erinnerungen gibt es in der App für Android und iOS.").waitFor();
   if (!(await page.getByRole("button", { name: /Tägliche Erinnerung/ }).isDisabled())) throw new Error("reminder toggle should be disabled on the web");
   step("web: reminder toggle disabled with hint");
@@ -148,13 +156,13 @@ try {
   await page.locator('input[accept*=".apkg"]').setInputFiles(fixture);
   await page.getByText("Alle Karten aus dieser Datei sind schon in BibleZ.").waitFor();
   step("Anki import again: nothing duplicated");
-  await page.goto(`http://localhost:${port}/#/verses`);
+  await page.goto(`${base}/#/verses`);
   await page.getByText("Psalm 23 & mehr").waitFor();
   await shot("10b-imported");
-  await page.goto(`http://localhost:${port}/#/settings`);
+  await page.goto(`${base}/#/settings`);
 
   await page.getByRole("button", { name: "Dunkel" }).click();
-  await page.goto(`http://localhost:${port}/#/`);
+  await page.goto(`${base}/#/`);
   await page.getByRole("heading", { name: "Heute" }).waitFor();
   await shot("11-today-dark"); step("dark mode");
 
@@ -166,5 +174,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
-  try { process.kill(-server.pid, "SIGTERM"); } catch {}
+  if (server) try { process.kill(-server.pid, "SIGTERM"); } catch {}
 }

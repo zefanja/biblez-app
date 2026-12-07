@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/dist
+**/.out
+.cache
+.venv
+dist-android
+apps/client/public/bibles
+apps/client/android
+design/icon/out
+**/*.jks
+**/keystore.properties

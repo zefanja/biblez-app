@@ -1,0 +1,15 @@
+# BibleZ web app – e.g. as a Portainer stack from this Git repository.
+# Portainer: Stacks → Add stack → Repository, compose path "docker-compose.yml",
+# enable "Automatic updates" (polling) so every new commit on main is rebuilt and redeployed.
+services:
+  biblez:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: biblez-web:latest
+    # rebuild on every (re)deploy, so Portainer's automatic updates pick up new commits
+    pull_policy: build
+    container_name: biblez
+    restart: unless-stopped
+    ports:
+      - "${BIBLEZ_PORT:-8080}:80"

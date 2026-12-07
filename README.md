@@ -27,6 +27,8 @@ pnpm bibles
 pnpm dev
 ```
 
+Selbst hosten (Docker/Portainer, immer die aktuelle Version): [docs/DEPLOY.md](docs/DEPLOY.md)
+
 Details, Tests und Architektur: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md) ·
 Produktplanung: [docs/planung/01-produkt-steckbrief.md](docs/planung/01-produkt-steckbrief.md)
 

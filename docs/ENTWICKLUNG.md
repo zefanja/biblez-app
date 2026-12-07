@@ -62,6 +62,12 @@ Lernverlauf, importiert sie in eine frische Anki-Sammlung mit FSRS und
 vergleicht jede Karte: Zustand, Fälligkeit, Stabilität, Schwierigkeit,
 Verlauf, ausgesetzte Stufen, Duplikate bei erneutem Import.
 
+## Docker / Portainer
+
+`Dockerfile` (Node-Build → nginx), `docker/nginx.conf`, `docker-compose.yml`.
+Anleitung für Portainer mit automatischen Updates aus dem Repository:
+[DEPLOY.md](DEPLOY.md).
+
 ## Android
 
 Das native Projekt liegt in `apps/client/android/` (Capacitor 7, minSdk 23,

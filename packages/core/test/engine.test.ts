@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyReview, buildQueue, cardFace, collectionProgress, createCollection, DEFAULT_SETTINGS, emptySnapshot,
-  fallbackCandidate, nextDayStart, overview, SAMPLES, type Snapshot,
+  applyReview, applyStageMode, buildQueue, cardFace, cardStatus, collectionProgress, createCollection, DEFAULT_SETTINGS, emptySnapshot,
+  fallbackCandidate, nextDayStart, overview, reactivate, replay, SAMPLES, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -112,6 +112,53 @@ describe("one stage at a time", () => {
     applyReview(snap, c2.id, "again", t + 11 * 60_000);
     expect(fallbackCandidate(snap, c2.id)?.stage).toBe(1);
   });
+
+  it("brings the help stage up right away and lets it rest again once it sits", () => {
+    const snap = setup();
+    for (let day = 0; day < 60 && !snap.cards.some((c) => c.stage === 2 && c.unlockedAt !== null); day++) studyDay(snap, T0 + day * DAY);
+    const c2 = snap.cards.find((c) => c.stage === 2 && c.unlockedAt !== null)!;
+    let t = c2.unlockedAt! + 3_600_000;
+    applyReview(snap, c2.id, "again", t);
+    applyReview(snap, c2.id, "again", (t += 11 * 60_000));
+    const help = reactivate(fallbackCandidate(snap, c2.id)!, (t += 1_000));
+    // stage 1 still has a schedule weeks ahead, yet it comes up now, before stage 2 again
+    expect(buildQueue(snap, t).now[0]?.card.id).toBe(help.id);
+    // "again" on the help: it stays active while it does not sit yet
+    applyReview(snap, help.id, "again", (t += 5_000));
+    expect(help.retiredAt).toBeNull();
+    // learned again over the next days → rests again, stage 2 stays active
+    for (let day = 1; day < 40 && help.retiredAt === null; day++) studyDay(snap, t + day * DAY);
+    expect(help.retiredAt).not.toBeNull();
+    expect(help.helpSince).toBeNull();
+    expect(c2.retiredAt).toBeNull();
+    const active = snap.cards.filter((c) => c.segmentId === c2.segmentId && c.unlockedAt !== null && c.retiredAt === null);
+    expect(active.map((c) => c.stage)).toEqual([2]);
+  });
+});
+
+describe("switching the stage mode", () => {
+  const activeStages = (snap: Snapshot, segId: string) =>
+    snap.cards.filter((c) => c.segmentId === segId && c.unlockedAt !== null && c.retiredAt === null).map((c) => c.stage).sort();
+
+  it("activates every stage, and back to the highest studied stage per segment", () => {
+    const snap = setup(1);
+    for (let day = 0; day < 4; day++) studyDay(snap, T0 + day * DAY);
+    const now = T0 + 4 * DAY;
+    const before = new Map(snap.segments.map((s) => [s.id, activeStages(snap, s.id)]));
+    const stages = new Set([...before.values()].map((st) => st[0]));
+    expect(stages.size).toBeGreaterThan(1); // segments on different stages
+
+    const on = applyStageMode(snap, { ...DEFAULT_SETTINGS, allStagesAtOnce: true }, now);
+    expect(on.length).toBeGreaterThan(0);
+    for (const s of snap.segments) expect(activeStages(snap, s.id)).toEqual([1, 2, 3]);
+    const settings = { ...DEFAULT_SETTINGS, allStagesAtOnce: true };
+    const q = buildQueue(snap, now, settings).now.map((x) => x.card.segmentId);
+    expect(new Set(q).size).toBe(q.length); // still one card per segment and day
+
+    applyStageMode(snap, DEFAULT_SETTINGS, now);
+    for (const s of snap.segments) expect(activeStages(snap, s.id)).toEqual(before.get(s.id));
+    expect(applyStageMode(snap, DEFAULT_SETTINGS, now)).toEqual([]); // nothing left to change
+  });
 });
 
 describe("session behaviour", () => {
@@ -141,5 +188,44 @@ describe("session behaviour", () => {
     expect(b).toEqual(a);
     const positions = a.map((id) => snap.segments.findIndex((s) => s.id === snap.cards.find((c) => c.id === id)!.segmentId));
     expect(positions).not.toEqual([...positions].sort((x, y) => x - y));
+  });
+});
+
+describe("cached card state", () => {
+  const fresh = (snap: Snapshot, now: number) =>
+    snap.cards.map((c) => {
+      const reviews = snap.reviews.filter((r) => r.cardId === c.id);
+      const { card } = replay(reviews, DEFAULT_SETTINGS.desiredRetention, c.unlockedAt ?? now);
+      return [reviews.length, card.due.getTime(), card.stability];
+    });
+  const cached = (snap: Snapshot, now: number) =>
+    snap.cards.map((c) => {
+      const s = cardStatus(snap, c, now);
+      return [s.reviewCount, s.due, s.fsrs.stability];
+    });
+
+  it("matches a fresh replay after in-place reviews, copies and replaced histories", () => {
+    let snap = setup(1);
+    for (let day = 0; day < 3; day++) {
+      studyDay(snap, T0 + day * DAY);
+      expect(cached(snap, T0 + day * DAY)).toEqual(fresh(snap, T0 + day * DAY));
+    }
+    // the app copies the snapshot before every review
+    snap = { ...snap, cards: snap.cards.map((c) => ({ ...c })), reviews: [...snap.reviews] };
+    studyDay(snap, T0 + 5 * DAY, () => "again");
+    expect(cached(snap, T0 + 5 * DAY)).toEqual(fresh(snap, T0 + 5 * DAY));
+    // a restored backup can hold a shorter history for the same cards
+    snap.reviews = snap.reviews.slice(0, Math.floor(snap.reviews.length / 2));
+    expect(cached(snap, T0 + 5 * DAY)).toEqual(fresh(snap, T0 + 5 * DAY));
+    // other retention, other schedule
+    const settings = { ...DEFAULT_SETTINGS, desiredRetention: 0.8 };
+    const c = snap.cards.find((k) => snap.reviews.some((r) => r.cardId === k.id))!;
+    const expected = replay(snap.reviews.filter((r) => r.cardId === c.id), 0.8, c.unlockedAt!).card.due.getTime();
+    expect(cardStatus(snap, c, T0 + 5 * DAY, settings).due).toBe(expected);
+    // personal FSRS parameters change the schedule as well
+    const params = [0.1446, 0.321, 9.2285, 23.2285, 6.0656, 0.4788, 3.527, 0.0013, 1.9091, 0.143, 0.8815, 1.5598, 0.0459, 0.3181, 1.7952, 0.061, 1.9672, 0.6818, 0.1176, 0.2559, 0.2041];
+    const own = replay(snap.reviews.filter((r) => r.cardId === c.id), 0.9, c.unlockedAt!, params).card.due.getTime();
+    expect(cardStatus(snap, c, T0 + 5 * DAY, { ...DEFAULT_SETTINGS, fsrsParams: params }).due).toBe(own);
+    expect(own).not.toBe(cardStatus(snap, c, T0 + 5 * DAY).due);
   });
 });

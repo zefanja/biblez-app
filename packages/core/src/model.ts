@@ -47,6 +47,11 @@ export interface Card {
   unlockedAt: number | null;
   /** When the next stage took over; the card then rests (suspended in Anki). */
   retiredAt: number | null;
+  /**
+   * When a resting stage was brought back as help (after two "again" on the
+   * stage above). It is due from then on and rests again once it sits.
+   */
+  helpSince?: number | null;
 }
 
 export interface Review {
@@ -68,6 +73,11 @@ export interface Settings {
   dayStartHour: number;
   /** Advanced: all stages active at once (classic Anki behaviour). */
   allStagesAtOnce: boolean;
+  /**
+   * Personal FSRS parameters (21 values, FSRS-6), e.g. optimised in Anki and
+   * taken over on import. null = the FSRS default parameters.
+   */
+  fsrsParams: number[] | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -77,4 +87,5 @@ export const DEFAULT_SETTINGS: Settings = {
   safeStabilityDays: 21,
   dayStartHour: 4,
   allStagesAtOnce: false,
+  fsrsParams: null,
 };

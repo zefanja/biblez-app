@@ -161,10 +161,16 @@ Einstellungen → „Aus Anki importieren“ liest ein Anki-Stapelpaket (`.apkg`
 | Card 1 / 2 / 4 | Stufe 1 / 2 / 3; Card 3 (Tabelle) entfällt |
 | revlog | Nochmal → Nochmal; Schwer/Gut/Einfach → Gut; „Zurücksetzen“ verwirft den Verlauf davor |
 | alle Stufen gleichzeitig | höchste schon gelernte Stufe aktiv, niedrigere ruhen |
+| FSRS-Parameter + Retentionsziel des Presets der Karten | werden zu den Einstellungen `fsrsParams`/`desiredRetention` (FSRS-4.5/5 → 6 umgerechnet) |
 
 Der Lernstand wird aus dem Verlauf mit BibleZ' FSRS neu berechnet (nicht aus
-Ankis gespeicherten Werten). Schon vorhandene Notizen (gleiche GUID) werden
-übersprungen.
+Ankis gespeicherten Werten) – mit den eigenen Parametern aus Anki, falls das
+Preset welche hat. Fehlen sie in der Datei, obwohl die Karten mit eigenen
+Parametern geplant wurden (Decay ≠ Standard in `cards.data`), weist der Dialog
+darauf hin; man kann sie unter Einstellungen → FSRS-Parameter einfügen. Der
+Export schreibt eigene Parameter in ein Preset „BibleZ“ (Anki behält beim
+Import ein vorhandenes „Default“-Preset). Schon vorhandene Notizen (gleiche
+GUID) werden übersprungen.
 
 Testdaten: `tools/make-anki-fixtures.py` erzeugt mit dem echten Anki und dem
 Original-Notiztyp/-Notizgenerator des Add-ons zwei Exporte

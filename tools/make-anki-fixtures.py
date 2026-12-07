@@ -28,6 +28,10 @@ ADDON = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "bible-memorize
 OUT = ROOT / "packages" / "core" / "test" / "fixtures"
 
 
+FSRS_PARAMS = [0.1446, 0.321, 9.2285, 23.2285, 6.0656, 0.4788, 3.527, 0.0013, 1.9091, 0.143, 0.8815,
+               1.5598, 0.0459, 0.3181, 1.7952, 0.061, 1.9672, 0.6818, 0.1176, 0.2559, 0.2041]
+
+
 def addon_model() -> dict:
     """Field names and templates straight from the add-on's model.py (without importing aqt)."""
     src = (ADDON / "model.py").read_text()
@@ -72,6 +76,14 @@ def main() -> None:
         col.set_config("fsrs", True)
         create_notetype(col, m)
         deck = col.decks.id("Bibelverse")
+        # the deck uses its own preset with personal FSRS parameters (the default preset has none)
+        preset = col.decks.get_config(col.decks.add_config_returning_id("Bibelverse"))
+        preset["fsrsParams6"] = FSRS_PARAMS
+        preset["desiredRetention"] = 0.87
+        col.decks.update_config(preset)
+        deck_dict = col.decks.get(deck)
+        deck_dict["conf"] = preset["id"]
+        col.decks.save(deck_dict)
 
         john = (
             "16 Also hat Gott die Welt geliebt, daß er seinen eingebornen Sohn gab,\n"
@@ -126,6 +138,7 @@ def main() -> None:
             "otherNotes": col.db.scalar("select count() from notes where mid != ?", notetype_id),
             "suspendedCard": reviewed[0],
             "resetCard": reviewed[1],
+            "fsrs": {"preset": "Bibelverse", "params": FSRS_PARAMS, "desiredRetention": 0.87},
         }
         for legacy, name in [(True, "anki-legacy.apkg"), (False, "anki-modern.apkg")]:
             col.export_anki_package(

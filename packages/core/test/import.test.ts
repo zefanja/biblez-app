@@ -3,7 +3,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   AnkiImportError, exportApkg, importAnkiPackage, initSchema, loadSnapshot, saveImport, sqlJsDriver, buildQueue,
-  type AnkiImportResult,
+  DEFAULT_SETTINGS, parseFsrsParams, type AnkiImportResult,
 } from "../src";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
@@ -11,6 +11,7 @@ interface ExpectedCard { id: number; ord: number; revlog: { id: number; ease: nu
 interface ExpectedNote { id: number; guid: string; fields: Record<string, string>; cards: ExpectedCard[] }
 const expected = JSON.parse(readFileSync(new URL("./fixtures/anki-expected.json", import.meta.url), "utf8")) as {
   notes: ExpectedNote[]; otherNotes: number; resetCard: number;
+  fsrs: { preset: string; params: number[]; desiredRetention: number };
 };
 
 /** Reviews BibleZ should take over: stage cards only, history after a reset. */
@@ -112,6 +113,39 @@ describe("Anki import (real exports of add-on cards, Anki 26.09)", async () => {
     const byTime = (rs: { reviewedAt: number; rating: string }[]) => rs.map((r) => [r.reviewedAt, r.rating]).sort((a, b) => Number(a[0]) - Number(b[0]));
     expect(byTime(again.reviews)).toEqual(byTime(snap.reviews));
     expect(again.created.flatMap((c) => c.cards.map((k) => k.ankiCardId)).sort()).toEqual(snap.cards.map((k) => k.ankiCardId).sort());
+  });
+
+  it.each(["legacy", "modern"])("%s: reads the personal FSRS parameters of the cards' preset", (kind) => {
+    const { fsrs, fsrsParamsMissing } = results[kind]!.report;
+    expect(fsrs?.preset).toBe(expected.fsrs.preset);
+    expect(fsrs?.desiredRetention).toBeCloseTo(expected.fsrs.desiredRetention, 3);
+    expect(fsrs?.params).toHaveLength(21);
+    fsrs!.params.forEach((w, i) => expect(w).toBeCloseTo(expected.fsrs.params[i]!, 3));
+    expect(fsrsParamsMissing).toBe(false);
+  });
+
+  it("keeps the FSRS parameters through an Anki round trip", async () => {
+    const db = sqlJsDriver(new SQL.Database());
+    await initSchema(db);
+    await saveImport(db, results.modern!.created, results.modern!.reviews);
+    const snap = await loadSnapshot(db);
+    const settings = { ...DEFAULT_SETTINGS, fsrsParams: results.modern!.report.fsrs!.params, desiredRetention: 0.87 };
+    const again = importAnkiPackage(SQL, exportApkg(SQL, snap, { now, settings }).bytes, { now });
+    expect(again.report.fsrs?.params).toEqual(settings.fsrsParams);
+    expect(again.report.fsrs?.desiredRetention).toBe(0.87);
+    // without own parameters the export carries none, and the cards use the default decay
+    const plain = importAnkiPackage(SQL, exportApkg(SQL, snap, { now }).bytes, { now });
+    expect(plain.report.fsrs).toBeNull();
+    expect(plain.report.fsrsParamsMissing).toBe(false);
+  });
+
+  it("reads FSRS parameters pasted from Anki", () => {
+    const text = expected.fsrs.params.join(", ");
+    expect(parseFsrsParams(text)).toHaveLength(21);
+    expect(parseFsrsParams(expected.fsrs.params.slice(0, 19).join(" "))).toHaveLength(21); // FSRS-5 → 6
+    expect(parseFsrsParams("1, 2, 3")).toBeNull();
+    expect(parseFsrsParams(text.replace("0.1446", "abc"))).toBeNull();
+    expect(parseFsrsParams("")).toBeNull();
   });
 
   it("rejects files that are not Anki packages", () => {

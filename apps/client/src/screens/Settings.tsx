@@ -1,4 +1,4 @@
-import { AnkiImportError, type TranslationInfo } from "@biblez/core";
+import { AnkiImportError, parseFsrsParams, type TranslationInfo } from "@biblez/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { loadTranslations } from "../bible";
 import { useT } from "../i18n";
@@ -62,7 +62,12 @@ export function SettingsScreen() {
       const result = await actions.prepareAnkiImport(new Uint8Array(await file.arrayBuffer()));
       const r = result.report;
       const list = r.collections.map((c) => `• ${c.title} (${c.segments})`).join("\n");
-      const notes = [r.skippedDuplicates ? t("ankiImportSkipped", { n: r.skippedDuplicates }) : "", r.ignoredTableCards ? t("ankiImportTable", { n: r.ignoredTableCards }) : ""].filter(Boolean).join("\n");
+      const notes = [
+        r.skippedDuplicates ? t("ankiImportSkipped", { n: r.skippedDuplicates }) : "",
+        r.ignoredTableCards ? t("ankiImportTable", { n: r.ignoredTableCards }) : "",
+        r.fsrs ? t("ankiImportFsrs", { preset: r.fsrs.preset, r: Math.round(r.fsrs.desiredRetention * 100) }) : "",
+        r.fsrsParamsMissing ? t("ankiImportFsrsMissing") : "",
+      ].filter(Boolean).join("\n");
       const message = t("ankiImportConfirm", { c: r.collections.length, s: r.segments, r: r.reviews, list }) + (notes ? `\n\n${notes}` : "");
       if (!window.confirm(message)) return;
       await actions.commitAnkiImport(result);
@@ -74,6 +79,20 @@ export function SettingsScreen() {
       setBusy(false);
     }
   };
+  const [fsrsOpen, setFsrsOpen] = useState(false);
+  const [fsrsText, setFsrsText] = useState("");
+  const openFsrs = () => {
+    setFsrsText(settings.fsrsParams?.join(", ") ?? "");
+    setFsrsOpen(!fsrsOpen);
+  };
+  const saveFsrs = async (params: number[] | null) => {
+    await actions.updateSettings({ fsrsParams: params });
+    setFsrsOpen(false);
+    showToast(params ? t("fsrsSaved") : t("fsrsResetDone"));
+  };
+  const parsedFsrs = parseFsrsParams(fsrsText);
+  const retentions = [...new Set([0.8, 0.85, 0.9, 0.95, settings.desiredRetention])].sort((a, b) => a - b);
+
   const restore = async (file: File) => {
     if (!window.confirm(t("restoreConfirm"))) return;
     try {
@@ -99,10 +118,36 @@ export function SettingsScreen() {
         </Row>
         <Row label={t("retention")}>
           <select value={settings.desiredRetention} onChange={(e) => actions.updateSettings({ desiredRetention: Number(e.target.value) })} style={{ border: "none", background: "transparent", fontWeight: 600 }}>
-            {[0.8, 0.85, 0.9, 0.95].map((r) => <option key={r} value={r}>{Math.round(r * 100)} %</option>)}
+            {retentions.map((r) => <option key={r} value={r}>{Math.round(r * 1000) / 10} %</option>)}
           </select>
         </Row>
-        <button className="list-row" onClick={() => actions.updateSettings({ allStagesAtOnce: !settings.allStagesAtOnce })} aria-pressed={settings.allStagesAtOnce}>
+        <button className="list-row" onClick={openFsrs} aria-expanded={fsrsOpen}>
+          {t("fsrsParams")}
+          <span className="value small">{settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}</span>
+        </button>
+        {fsrsOpen && (
+          <div className="list-row stack" style={{ alignItems: "stretch", gap: 10, padding: "12px 16px" }}>
+            <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("fsrsHint")}</span>
+            <textarea
+              value={fsrsText}
+              onChange={(e) => setFsrsText(e.target.value)}
+              rows={5}
+              aria-label={t("fsrsParams")}
+              placeholder="0.2172, 1.1771, 3.2602, 16.1507, …"
+              style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: "0.85rem", borderRadius: 10, border: "1px solid var(--line)", padding: 8, background: "transparent", color: "var(--text)" }}
+            />
+            {fsrsText.trim() !== "" && !parsedFsrs && <span className="tiny" style={{ color: "var(--warn-text)" }}>{t("fsrsInvalid")}</span>}
+            <div className="grid2">
+              <button className="btn soft" onClick={() => saveFsrs(null)} disabled={!settings.fsrsParams}>{t("fsrsReset")}</button>
+              <button className="btn primary" onClick={() => parsedFsrs && saveFsrs(parsedFsrs)} disabled={!parsedFsrs}>{t("fsrsSave")}</button>
+            </div>
+          </div>
+        )}
+        <button className="list-row" onClick={async () => {
+          const on = !settings.allStagesAtOnce;
+          await actions.updateSettings({ allStagesAtOnce: on });
+          showToast(on ? t("allStagesOn") : t("allStagesOff"));
+        }} aria-pressed={settings.allStagesAtOnce}>
           {t("allStages")}
           <Switch on={settings.allStagesAtOnce} />
         </button>

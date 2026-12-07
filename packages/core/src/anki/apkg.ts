@@ -9,12 +9,11 @@
 
 import { zipSync, strToU8 } from "fflate";
 import type { Database, SqlJsStatic } from "sql.js";
-import { FSRS6_DEFAULT_DECAY } from "ts-fsrs";
-import type { Snapshot } from "../engine";
+import { helpIsPending, type Snapshot } from "../engine";
 import { DEFAULT_SETTINGS, type Card, type Collection, type Segment, type Settings } from "../model";
 import { segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
-import { replay, State, type ReplayStep } from "../scheduler/fsrs";
+import { fsrsDecay, replay, State, type ReplayStep } from "../scheduler/fsrs";
 import { firstLetters, maskLastLetters } from "../text/words";
 import { FIELD_NAMES, NOTETYPE_ID, notetypeJson, SORT_FIELD_INDEX, type FieldName } from "./notetype";
 import { sha1Hex } from "./sha1";
@@ -86,22 +85,29 @@ CREATE INDEX ix_revlog_usn ON revlog (usn);
 CREATE INDEX ix_revlog_cid ON revlog (cid);
 `;
 
-function deckJson(id: number, name: string, nowSec: number) {
+/** Preset carrying personal FSRS parameters (Anki keeps an existing "Default" preset on import). */
+const FSRS_PRESET_ID = 1731000000003;
+
+function deckJson(id: number, name: string, nowSec: number, conf = 1) {
   return {
-    id, name, mod: nowSec, usn: -1, desc: "", dyn: 0, conf: 1, collapsed: false, browserCollapsed: false,
+    id, name, mod: nowSec, usn: -1, desc: "", dyn: 0, conf, collapsed: false, browserCollapsed: false,
     extendNew: 0, extendRev: 0, lrnToday: [0, 0], revToday: [0, 0], newToday: [0, 0], timeToday: [0, 0],
   };
 }
 
-function defaultDeckConfig() {
-  return {
-    1: {
-      id: 1, mod: 0, name: "Default", usn: 0, maxTaken: 60, autoplay: true, timer: 0, replayq: true, dyn: false,
-      new: { bury: true, delays: [1, 10], initialFactor: 2500, ints: [1, 4, 0], order: 1, perDay: 20 },
-      rev: { bury: true, ease4: 1.3, ivlFct: 1, maxIvl: 36500, perDay: 200, hardFactor: 1.2 },
-      lapse: { delays: [10], leechAction: 1, leechFails: 8, minInt: 1, mult: 0 },
-    },
-  };
+const presetJson = (id: number, name: string, mod: number) => ({
+  id, mod, name, usn: -1, maxTaken: 60, autoplay: true, timer: 0, replayq: true, dyn: false,
+  new: { bury: true, delays: [1, 10], initialFactor: 2500, ints: [1, 4, 0], order: 1, perDay: 20 },
+  rev: { bury: true, ease4: 1.3, ivlFct: 1, maxIvl: 36500, perDay: 200, hardFactor: 1.2 },
+  lapse: { delays: [10], leechAction: 1, leechFails: 8, minInt: 1, mult: 0 },
+});
+
+function deckConfigs(settings: Settings, nowSec: number) {
+  const configs: Record<number, unknown> = { 1: { ...presetJson(1, "Default", 0), usn: 0 } };
+  if (settings.fsrsParams?.length) {
+    configs[FSRS_PRESET_ID] = { ...presetJson(FSRS_PRESET_ID, ROOT_DECK_NAME, nowSec), fsrsParams6: settings.fsrsParams, desiredRetention: settings.desiredRetention };
+  }
+  return configs;
 }
 
 // ------------------------------------------------------------------ export
@@ -126,14 +132,15 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
   const db = new SQL.Database();
   db.exec(SCHEMA_SQL);
 
-  const decks: Record<string, unknown> = { 1: deckJson(1, "Default", 0), [ROOT_DECK_ID]: deckJson(ROOT_DECK_ID, ROOT_DECK_NAME, nowSec) };
-  for (const c of collections) decks[c.ankiDeckId] = deckJson(c.ankiDeckId, `${ROOT_DECK_NAME}::${c.title}`, nowSec);
+  const preset = settings.fsrsParams?.length ? FSRS_PRESET_ID : 1;
+  const decks: Record<string, unknown> = { 1: deckJson(1, "Default", 0), [ROOT_DECK_ID]: deckJson(ROOT_DECK_ID, ROOT_DECK_NAME, nowSec, preset) };
+  for (const c of collections) decks[c.ankiDeckId] = deckJson(c.ankiDeckId, `${ROOT_DECK_NAME}::${c.title}`, nowSec, preset);
   const firstDeck = collections[0]?.ankiDeckId ?? ROOT_DECK_ID;
   const conf = { activeDecks: [firstDeck], curDeck: firstDeck, curModel: collections[0] ? notetypeOf(collections[0]) : NOTETYPE_ID, nextPos: 1, sortType: "noteFld", sortBackwards: false, addToCur: true, dayLearnFirst: false, schedVer: 2, rollover: settings.dayStartHour, collapseTime: 1200, estTimes: true, dueCounts: true, newSpread: 0, timeLim: 0 };
   db.run("INSERT INTO col VALUES (1, ?, ?, ?, 11, 0, 0, 0, ?, ?, ?, ?, '{}')", [
     Math.floor(crtMs / 1000), now, now, JSON.stringify(conf),
     JSON.stringify(Object.fromEntries([...new Set(collections.map(notetypeOf))].map((id) => [id, notetypeJson(firstDeck, nowSec, id)]))),
-    JSON.stringify(decks), JSON.stringify(defaultDeckConfig()),
+    JSON.stringify(decks), JSON.stringify(deckConfigs(settings, nowSec)),
   ]);
 
   const insNote = db.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, ' BibleZ ', ?, ?, ?, 0, '')");
@@ -162,7 +169,7 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
 
       for (const card of (cardsBySegment.get(seg.id) ?? []).sort((a, b) => a.stage - b.stage)) {
         const reviews = reviewsByCard.get(card.id) ?? [];
-        const { card: st, steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? collection.createdAt);
+        const { card: st, steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? collection.createdAt, settings.fsrsParams);
         const suspended = card.retiredAt !== null;
         let type = 0, queue = 0, due = 0, ivl = 0, factor = 0, left = 0, data = "";
         if (steps.length === 0) {
@@ -172,12 +179,13 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
             s: Math.round(st.stability * 10000) / 10000,
             d: Math.round(st.difficulty * 1000) / 1000,
             dr: settings.desiredRetention,
-            decay: FSRS6_DEFAULT_DECAY,
+            decay: fsrsDecay(settings.fsrsParams),
             lrt: Math.floor((st.last_review?.getTime() ?? now) / 1000),
           });
           if (st.state === State.Review) {
             type = 2; queue = 2; ivl = Math.max(1, st.scheduled_days); factor = 2500;
             due = daysBetween(crtMs, st.due.getTime(), settings.dayStartHour);
+            if (card.retiredAt === null && helpIsPending(card, reviews)) due = Math.min(due, 0); // help: due today
           } else {
             type = st.state === State.Relearning ? 3 : 1; queue = 1;
             due = Math.floor(st.due.getTime() / 1000);

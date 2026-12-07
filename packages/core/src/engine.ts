@@ -15,7 +15,7 @@ import {
   type Stage,
 } from "./model";
 import { dayStart, nextDayStart } from "./scheduler/day";
-import { replay, State, type FsrsCard } from "./scheduler/fsrs";
+import { paramsKey, replay, State, type FsrsCard, type FsrsParams } from "./scheduler/fsrs";
 import { chunkVerse } from "./text/chunk";
 import type { Verse } from "./text/parse";
 
@@ -102,7 +102,8 @@ export function createCollection(
 
 export interface CardStatus {
   card: Card;
-  fsrs: FsrsCard;
+  /** Shared between calls (cached): read only. */
+  fsrs: Readonly<FsrsCard>;
   reviewCount: number;
   isNew: boolean;
   /** Active = unlocked (and available), not retired. */
@@ -110,22 +111,98 @@ export interface CardStatus {
   due: number;
 }
 
+// Lookups by card and segment, built once per snapshot instead of scanning all
+// reviews for every card (an Anki import easily brings 20 000+ reviews).
+interface SnapshotIndex {
+  reviews: Review[];
+  reviewCount: number;
+  reviewsByCard: Map<string, Review[]>;
+  cards: Card[];
+  cardCount: number;
+  cardById: Map<string, Card>;
+  cardsBySegment: Map<string, Card[]>;
+}
+const indexes = new WeakMap<Snapshot, SnapshotIndex>();
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+function snapshotIndex(snapshot: Snapshot): SnapshotIndex {
+  let idx = indexes.get(snapshot);
+  if (!idx) {
+    idx = { reviews: [], reviewCount: 0, reviewsByCard: new Map(), cards: [], cardCount: 0, cardById: new Map(), cardsBySegment: new Map() };
+    indexes.set(snapshot, idx);
+  }
+  // Reviews are append-only: a grown array only needs its new entries indexed.
+  if (idx.reviews !== snapshot.reviews || snapshot.reviews.length < idx.reviewCount) {
+    idx.reviews = snapshot.reviews;
+    idx.reviewCount = 0;
+    idx.reviewsByCard = new Map();
+  }
+  for (; idx.reviewCount < snapshot.reviews.length; idx.reviewCount++) {
+    const r = snapshot.reviews[idx.reviewCount]!;
+    push(idx.reviewsByCard, r.cardId, r);
+  }
+  if (idx.cards !== snapshot.cards || snapshot.cards.length !== idx.cardCount) {
+    idx.cards = snapshot.cards;
+    idx.cardCount = snapshot.cards.length;
+    idx.cardById = new Map(snapshot.cards.map((c) => [c.id, c]));
+    idx.cardsBySegment = new Map();
+    for (const c of snapshot.cards) push(idx.cardsBySegment, c.segmentId, c);
+  }
+  return idx;
+}
+
+const NO_REVIEWS: readonly Review[] = [];
+const indexedReviews = (snapshot: Snapshot, cardId: string): readonly Review[] =>
+  snapshotIndex(snapshot).reviewsByCard.get(cardId) ?? NO_REVIEWS;
+
 export function reviewsOf(snapshot: Snapshot, cardId: string): Review[] {
-  return snapshot.reviews.filter((r) => r.cardId === cardId);
+  return [...indexedReviews(snapshot, cardId)];
+}
+
+export function cardsOfSegment(snapshot: Snapshot, segmentId: string): readonly Card[] {
+  return snapshotIndex(snapshot).cardsBySegment.get(segmentId) ?? [];
+}
+
+// Replaying a card's history through FSRS is the expensive part of every
+// screen. The result depends only on the reviews, the start time and the
+// retention and FSRS parameters, so it is kept per card until one of them changes.
+const replayCache = new Map<string, { key: string; fsrs: FsrsCard }>();
+
+function replayCached(cardId: string, reviews: readonly Review[], retention: number, params: FsrsParams, createdAt: number): FsrsCard {
+  const last = reviews[reviews.length - 1];
+  const key = `${retention}|${paramsKey(params)}|${createdAt}|${reviews.length}|${reviews[0]?.id ?? ""}|${last?.id ?? ""}|${last?.reviewedAt ?? ""}`;
+  const hit = replayCache.get(cardId);
+  if (hit?.key === key) return hit.fsrs;
+  const { card: fsrs } = replay(reviews, retention, createdAt, params);
+  replayCache.set(cardId, { key, fsrs });
+  return fsrs;
 }
 
 export function cardStatus(snapshot: Snapshot, card: Card, now: number, settings: Settings = DEFAULT_SETTINGS): CardStatus {
-  const reviews = reviewsOf(snapshot, card.id);
-  const { card: fsrs } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? now);
+  const reviews = indexedReviews(snapshot, card.id);
+  const fsrs = replayCached(card.id, reviews, settings.desiredRetention, settings.fsrsParams, card.unlockedAt ?? now);
   const active = card.unlockedAt !== null && card.unlockedAt <= now && card.retiredAt === null;
+  // a stage brought back as help is due right away, until it has been answered
+  const helpPending = active && helpIsPending(card, reviews);
   return {
     card,
     fsrs,
     reviewCount: reviews.length,
     isNew: reviews.length === 0,
     active,
-    due: fsrs.due.getTime(),
+    due: helpPending ? Math.min(fsrs.due.getTime(), card.helpSince!) : fsrs.due.getTime(),
   };
+}
+
+/** True while a stage brought back as help has not been answered since. */
+export function helpIsPending(card: Card, reviews: readonly Review[]): boolean {
+  const since = card.helpSince;
+  return since != null && !reviews.some((r) => r.reviewedAt >= since);
 }
 
 // ----------------------------------------------------------------- reviews
@@ -147,7 +224,7 @@ export function applyReview(
   durationMs = 0,
   settings: Settings = DEFAULT_SETTINGS,
 ): ReviewResult {
-  const card = snapshot.cards.find((c) => c.id === cardId);
+  const card = snapshotIndex(snapshot).cardById.get(cardId);
   if (!card) throw new Error(`unknown card ${cardId}`);
   const review: Review = { id: uid(now), cardId, reviewedAt: now, rating, durationMs: Math.max(0, Math.round(durationMs)) };
   snapshot.reviews.push(review);
@@ -158,12 +235,18 @@ export function applyReview(
   if (!settings.allStagesAtOnce && card.stage < 3 && card.retiredAt === null) {
     const graduated = status.fsrs.state === State.Review && status.fsrs.stability >= settings.unlockStabilityDays;
     if (graduated) {
-      const next = snapshot.cards.find((c) => c.segmentId === card.segmentId && c.stage === card.stage + 1);
+      const next = cardsOfSegment(snapshot, card.segmentId).find((c) => c.stage === card.stage + 1);
       if (next && next.unlockedAt === null) {
         next.unlockedAt = nextDayStart(now, settings.dayStartHour); // never the same day as its sibling
         card.retiredAt = now;
+        card.helpSince = null;
         changedCards.push(next, card);
         unlockedStage = next.stage;
+      } else if (next && next.retiredAt === null) {
+        // a stage brought back as help: it sits again, so it rests again
+        card.retiredAt = now;
+        card.helpSince = null;
+        changedCards.push(card);
       }
     }
   }
@@ -175,18 +258,64 @@ export function applyReview(
  * the previous stage as help. Returns that resting card, if any.
  */
 export function fallbackCandidate(snapshot: Snapshot, cardId: string): Card | null {
-  const card = snapshot.cards.find((c) => c.id === cardId);
+  const card = snapshotIndex(snapshot).cardById.get(cardId);
   if (!card || card.stage === 1) return null;
   const reviews = reviewsOf(snapshot, cardId).sort((a, b) => a.reviewedAt - b.reviewedAt);
   const lastTwo = reviews.slice(-2);
   if (lastTwo.length < 2 || lastTwo.some((r) => r.rating !== "again")) return null;
-  const prev = snapshot.cards.find((c) => c.segmentId === card.segmentId && c.stage === card.stage - 1);
+  const prev = cardsOfSegment(snapshot, card.segmentId).find((c) => c.stage === card.stage - 1);
   return prev && prev.retiredAt !== null ? prev : null;
 }
 
-export function reactivate(card: Card): Card {
+/** Brings a resting stage back as help: active again and due right away. */
+export function reactivate(card: Card, now: number = Date.now()): Card {
   card.retiredAt = null;
+  card.helpSince = now;
   return card;
+}
+
+/**
+ * Applies the stage mode to existing cards when the setting changes. Returns
+ * the cards whose unlock/retire fields changed (to be stored).
+ *  - all stages at once: every stage becomes active (like Anki)
+ *  - one stage at a time: per segment the highest stage already studied stays
+ *    active – or the next one, if that stage already sits (as after a normal
+ *    unlock) –, lower stages rest and unstudied higher ones lock again
+ */
+export function applyStageMode(snapshot: Snapshot, settings: Settings, now: number = Date.now()): Card[] {
+  const changed: Card[] = [];
+  const idx = snapshotIndex(snapshot);
+  for (const cards of idx.cardsBySegment.values()) {
+    const reviewed = (c: Card) => (idx.reviewsByCard.get(c.id)?.length ?? 0) > 0;
+    const studied = cards.filter(reviewed).sort((a, b) => b.stage - a.stage)[0];
+    let active: Stage = studied?.stage ?? 1;
+    if (studied && active < 3) {
+      const st = cardStatus(snapshot, studied, now, settings);
+      if (st.fsrs.state === State.Review && st.fsrs.stability >= settings.unlockStabilityDays) active = (active + 1) as Stage;
+    }
+    for (const card of cards) {
+      const before = [card.unlockedAt, card.retiredAt, card.helpSince ?? null].join();
+      const first = idx.reviewsByCard.get(card.id)?.reduce((m, r) => Math.min(m, r.reviewedAt), Infinity);
+      const started = first !== undefined && Number.isFinite(first) ? first : null;
+      if (settings.allStagesAtOnce) {
+        card.unlockedAt ??= now;
+        card.retiredAt = null;
+      } else if (card.stage < active) {
+        card.unlockedAt ??= started ?? now;
+        card.retiredAt ??= now;
+      } else if (card.stage === active) {
+        // a stage that was never shown starts tomorrow, like a regular unlock
+        card.unlockedAt ??= started ?? (active === 1 ? now : nextDayStart(now, settings.dayStartHour));
+        card.retiredAt = null;
+      } else {
+        card.unlockedAt = null;
+        card.retiredAt = null;
+      }
+      card.helpSince = null;
+      if ([card.unlockedAt, card.retiredAt, card.helpSince].join() !== before) changed.push(card);
+    }
+  }
+  return changed;
 }
 
 // ------------------------------------------------------------------- queue
@@ -276,10 +405,11 @@ export function buildQueue(snapshot: Snapshot, now: number = Date.now(), setting
 
   // At most one card per segment per day (no siblings), lower stage first.
   const seen = new Set<string>();
+  const cardById = snapshotIndex(snapshot).cardById;
   const reviewedToday = new Set(
     snapshot.reviews
       .filter((r) => r.reviewedAt >= todayStart)
-      .map((r) => snapshot.cards.find((c) => c.id === r.cardId)?.segmentId),
+      .map((r) => cardById.get(r.cardId)?.segmentId),
   );
   const pick = (list: CardStatus[], allowReviewedToday: boolean) =>
     list.filter((s) => {
@@ -334,7 +464,7 @@ export function collectionProgress(
     let safe = true;
     let progressSum = 0;
     for (const seg of segs) {
-      const cards = snapshot.cards.filter((c) => c.segmentId === seg.id && c.unlockedAt !== null && c.retiredAt === null);
+      const cards = cardsOfSegment(snapshot, seg.id).filter((c) => c.unlockedAt !== null && c.retiredAt === null);
       const current = cards.sort((a, b) => a.stage - b.stage)[0];
       if (!current) continue;
       const st = cardStatus(snapshot, current, now, settings);

@@ -10,7 +10,7 @@ export { parseVerses, type Verse } from "./text/parse";
 export { chunkVerse, mergeChunks, splitChunk, DEFAULT_CHUNK_OPTIONS, type ChunkOptions } from "./text/chunk";
 export { firstLetters, maskLastLetters, wordCount } from "./text/words";
 export { dayStart, nextDayStart, daysBetween } from "./scheduler/day";
-export { replay, State } from "./scheduler/fsrs";
+export { replay, State, parseFsrsParams, normalizeFsrsParams, type FsrsParams } from "./scheduler/fsrs";
 export { exportApkg, buildAnkiCollection, noteFields, ROOT_DECK_NAME, type ExportOptions, type ExportResult } from "./anki/apkg";
 export { NOTETYPE_ID, NOTETYPE_NAME } from "./anki/notetype";
 export { BOOKS, findBook, BOOK_BY_USFM, type BookInfo } from "./bible/books";

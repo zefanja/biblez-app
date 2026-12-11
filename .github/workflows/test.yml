@@ -1,0 +1,89 @@
+# Runs the checks from CLAUDE.md on every push and pull request:
+# typecheck, unit tests, browser E2E (pnpm check) and the Anki compatibility check.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck, unit tests, E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Bible sources (~55 MB, pinned commits, SHA-256 checked) – cached between runs
+      - uses: actions/cache@v4
+        with:
+          path: .cache/bibles
+          key: bibles-${{ hashFiles('packages/core/scripts/build-bibles.ts') }}
+
+      - run: pnpm bibles
+
+      # The E2E script loads Playwright from the global modules (not a repo dependency)
+      - name: Install Playwright + Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
+      - run: pnpm check
+
+      - name: Upload E2E screenshots on failure
+        if: failure()
+        run: pnpm --filter @biblez/client e2e "$RUNNER_TEMP/e2e-shots" || true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/e2e-shots
+          if-no-files-found: ignore
+
+  anki:
+    name: Anki compatibility (verify:anki)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: .github/workflows/test.yml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Anki into .venv
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install "anki==26.11"
+
+      - run: pnpm verify:anki

@@ -1,7 +1,7 @@
 // What a card looks like in the app (stage → prompt).
 
 import type { Snapshot } from "./engine";
-import type { Card, Collection, Segment, Stage } from "./model";
+import { reciteLinesOf, type Card, type Collection, type Segment, type Stage } from "./model";
 import { firstLetters, maskLastLetters } from "./text/words";
 
 export interface CardFace {
@@ -18,14 +18,15 @@ export interface CardFace {
   answer: string;
   /**
    * The answer line by line: the chunk itself, and on stage 3 also the chunks
-   * after it (ANSWER_SEGMENTS in all), like the add-on's Card 4 ("back" field).
+   * after it (Collection.reciteLines in all), like the add-on's Card 4 ("back" field).
    */
   answerLines: string[];
 }
 
-export const CONTEXT_SEGMENTS = 2;
-/** Stage 3 asks for this many chunks in a row (the add-on's "Lines to recite", default 2). */
-export const ANSWER_SEGMENTS = 2;
+/** Context before and answer on stage 3, as in the add-on's "front"/"back" fields. */
+export function reciteWindow(segments: Segment[], index: number, lines: number): { before: Segment[]; answer: Segment[] } {
+  return { before: segments.slice(Math.max(0, index - lines), index), answer: segments.slice(index, index + lines) };
+}
 
 export function segmentsOf(snapshot: Snapshot, collectionId: string): Segment[] {
   return snapshot.segments.filter((s) => s.collectionId === collectionId).sort((a, b) => a.position - b.position);
@@ -49,13 +50,14 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
   if (!collection) throw new Error(`collection missing for segment ${segment.id}`);
   const all = segmentsOf(snapshot, collection.id);
   const idx = all.findIndex((s) => s.id === segment.id);
-  const answerLines = card.stage === 3 ? all.slice(idx, idx + ANSWER_SEGMENTS).map((s) => s.text) : [segment.text];
+  const win = reciteWindow(all, idx, reciteLinesOf(collection));
+  const answerLines = card.stage === 3 ? win.answer.map((s) => s.text) : [segment.text];
   return {
     collection,
     segment,
     stage: card.stage,
     reference: segmentReference(collection, segment, all.length),
-    context: all.slice(Math.max(0, idx - CONTEXT_SEGMENTS), idx).map((s) => s.text),
+    context: win.before.map((s) => s.text),
     prompt: stageHint(card.stage, segment.text),
     answer: answerLines.join(" "),
     answerLines,

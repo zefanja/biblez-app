@@ -246,6 +246,10 @@ const de = {
   similarDeleteConfirm: "Dieses Paar löschen?",
   similarRecall: "Nicht verwechseln mit {ref}",
   similarDiff: "Unterschiede sind markiert.",
+  reciteLines: "Abschnitte auf Stufe 3",
+  reciteLinesDefault: "Abschnitte auf Stufe 3 (neue Sammlungen)",
+  reciteLinesHint: "So viele Abschnitte sagst du bei „Wie geht es weiter?“ am Stück auf; ebenso viele stehen davor als Hilfe. Wie „Lines to recite“ im Anki-Add-on.",
+  reciteLinesCollectionHint: "Gilt für diese Sammlung. Ein neuer Anki-Export übernimmt den Wert in die Notizen.",
   loading: "Lädt …",
   errorStart: "BibleZ konnte nicht starten.",
 };
@@ -497,6 +501,10 @@ const en: Record<Key, string> = {
   similarDeleteConfirm: "Delete this pair?",
   similarRecall: "Don’t mix up with {ref}",
   similarDiff: "Differences are highlighted.",
+  reciteLines: "Chunks on stage 3",
+  reciteLinesDefault: "Chunks on stage 3 (new collections)",
+  reciteLinesHint: "How many chunks you say in a row for “How does it continue?”; as many come before it as help. Like “Lines to recite” in the Anki add-on.",
+  reciteLinesCollectionHint: "Applies to this collection. A new Anki export writes the value into the notes.",
   loading: "Loading …",
   errorStart: "BibleZ could not start.",
 };

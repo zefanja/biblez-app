@@ -4,6 +4,8 @@
 
 import { ankiGuid, nextAnkiId, uid } from "./ids";
 import {
+  clampReciteLines,
+  DEFAULT_RECITE_LINES,
   DEFAULT_SETTINGS,
   STAGES,
   type AnswerMode,
@@ -44,6 +46,8 @@ export interface NewCollectionInput {
   learnReference?: boolean;
   /** Pre-split chunks per verse (from the edit screen); otherwise chunkVerse() is used. */
   chunks?: string[][];
+  /** Chunks on stage 3; default Settings.reciteLines. */
+  reciteLines?: number;
 }
 
 export interface CreatedCollection {
@@ -69,6 +73,7 @@ export function createCollection(
     learnReference: kind === "verse" ? true : (input.learnReference ?? true),
     createdAt: now,
     ankiDeckId: nextAnkiId(now),
+    reciteLines: clampReciteLines(input.reciteLines ?? settings.reciteLines ?? DEFAULT_RECITE_LINES),
   };
   const segments: Segment[] = [];
   const cards: Card[] = [];

@@ -1,9 +1,9 @@
-import { cardStatus, chunksToMemorize, collectionProgress, nextDayStart, segmentsOf, weakTransitions } from "@biblez/core";
+import { cardStatus, chunksToMemorize, MAX_RECITE_LINES, MIN_RECITE_LINES, reciteLinesOf, collectionProgress, nextDayStart, segmentsOf, weakTransitions } from "@biblez/core";
 import { Fragment, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { actions, useApp } from "../store";
-import { Icon, StageDots, Toast, useToast, VerseBars } from "../ui";
+import { Icon, StageDots, Stepper, Toast, useToast, VerseBars } from "../ui";
 
 const DAY = 86_400_000;
 
@@ -122,7 +122,14 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
             <Icon name="chevron" size={18} />
           </span>
         </a>
+        {segments.length > 1 && (
+          <div className="list-row">
+            <span>{t("reciteLines")}</span>
+            <Stepper label={t("reciteLines")} value={reciteLinesOf(collection)} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={(n) => void actions.setReciteLines(collectionId, n)} />
+          </div>
+        )}
       </div>
+      {segments.length > 1 && <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesCollectionHint")}</span>}
       <div className="list">
         {progress.verses.map((v) => {
           const weak = transitions.get(v.verseNumber);

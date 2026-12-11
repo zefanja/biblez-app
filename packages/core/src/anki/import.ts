@@ -19,7 +19,7 @@ import type { Database, SqlJsStatic } from "sql.js";
 import type { CreatedCollection } from "../engine";
 import { nextAnkiId, uid } from "../ids";
 import { normalizeFsrsParams } from "../scheduler/fsrs";
-import { DEFAULT_SETTINGS, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
+import { clampReciteLines, DEFAULT_RECITE_LINES, DEFAULT_SETTINGS, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
 
 export interface AnkiImportOptions {
   now?: number;
@@ -76,6 +76,20 @@ function rows(db: Database, sql: string, params: (string | number)[] = []): Row[
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+/** Lines in a "front"/"back" field (separated by <br>); "[Beginning]" counts as none. */
+export function fieldLines(html: string): number {
+  return html.split(/<br\s*\/?>/i).map(cleanField).filter((l) => l && l !== "[Beginning]").length;
+}
+
+/**
+ * The add-on's "Lines to recite" of a group of notes: the most lines any
+ * "back" (and "front") field holds. null when the notes don't show it.
+ */
+export function detectReciteLines(fields: Record<string, string>[]): number | null {
+  const most = Math.max(0, ...fields.map((f) => Math.max(fieldLines(f.back ?? ""), fieldLines(f.front ?? ""))));
+  return most > 0 ? clampReciteLines(most) : null;
+}
+
 export function cleanField(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, " ")
@@ -342,6 +356,8 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
         createdAt,
         ankiDeckId: nextAnkiId(now),
         ankiNotetypeId: fresh[0]!.mid,
+        // the whole group (not only new notes) shows how many lines were used
+        reciteLines: detectReciteLines(group.map((n) => n.f)) ?? settings.reciteLines ?? DEFAULT_RECITE_LINES,
       };
       const segments: Segment[] = [];
       const cards: Card[] = [];

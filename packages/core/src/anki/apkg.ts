@@ -10,8 +10,8 @@
 import { zipSync, strToU8 } from "fflate";
 import type { Database, SqlJsStatic } from "sql.js";
 import { helpIsPending, type Snapshot } from "../engine";
-import { DEFAULT_SETTINGS, type Card, type Collection, type Segment, type Settings } from "../model";
-import { ANSWER_SEGMENTS, CONTEXT_SEGMENTS, segmentsOf } from "../render";
+import { DEFAULT_SETTINGS, reciteLinesOf, type Card, type Collection, type Segment, type Settings } from "../model";
+import { reciteWindow, segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
 import { fsrsDecay, replay, State, type ReplayStep } from "../scheduler/fsrs";
 import { firstLetters, maskLastLetters } from "../text/words";
@@ -48,9 +48,8 @@ function answerLine(seg: Segment): string {
 
 export function noteFields(collection: Collection, segments: Segment[], index: number): Record<FieldName, string> {
   const seg = segments[index]!;
-  // same lines as the app's stage 3 (cardFace): context before, answer from here on
-  const prev = segments.slice(Math.max(0, index - CONTEXT_SEGMENTS), index);
-  const next = segments.slice(index, index + ANSWER_SEGMENTS);
+  // same lines as the app's cards (cardFace): context before, answer from here on
+  const { before: prev, answer: next } = reciteWindow(segments, index, reciteLinesOf(collection));
   return {
     answer: answerLine(seg),
     verse_number: seg.verseNumber,

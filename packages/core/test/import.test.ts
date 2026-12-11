@@ -3,7 +3,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   AnkiImportError, exportApkg, importAnkiPackage, initSchema, loadSnapshot, saveImport, sqlJsDriver, buildQueue,
-  DEFAULT_SETTINGS, parseFsrsParams, type AnkiImportResult,
+  DEFAULT_SETTINGS, parseFsrsParams, detectReciteLines, fieldLines, type AnkiImportResult,
 } from "../src";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
@@ -64,6 +64,15 @@ describe("Anki import (real exports of add-on cards, Anki 26.09)", async () => {
     if (resetCard) expect(reviews.filter((r) => r.cardId === resetCard.id)).toHaveLength(0);
     expect(reviews.some((r) => r.rating === "again")).toBe(true);
     expect(reviews.every((r) => r.answerMode === "anki")).toBe(true);
+  });
+
+  it("reads the add-on's 'Lines to recite' from the front/back fields", () => {
+    expect(results.modern!.created.map((c) => c.collection.reciteLines)).toEqual(results.modern!.created.map(() => 2));
+    expect(fieldLines("a<br>b<br>")).toBe(2);
+    expect(fieldLines("[Beginning]")).toBe(0);
+    expect(detectReciteLines([{ front: "[Beginning]", back: "a<br>b<br>c<br>" }, { front: "a<br>b<br>c<br>", back: "d<br>" }])).toBe(3);
+    expect(detectReciteLines([{ front: "", back: "" }])).toBeNull();
+    expect(detectReciteLines([{ back: "1<br>2<br>3<br>4<br>5<br>6<br>7<br>" }])).toBe(5);
   });
 
   it("keeps exactly one active stage per segment (the highest one studied)", () => {

@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import {
-  applyRecitation, applyReview, applyStageMode, deleteSimilarPair, saveReviews, saveSimilarPair, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
+  applyRecitation, applyReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   importAnkiPackage, makeBackup, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
   saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
@@ -150,6 +150,16 @@ export const actions = {
     }
     emit({ snapshot });
     return result;
+  },
+
+  /** Chunks on stage 3 for one collection (the next Anki export updates its notes). */
+  async setReciteLines(collectionId: string, lines: number) {
+    const value = clampReciteLines(lines);
+    await saveReciteLines(db(), collectionId, value);
+    const snapshot = cloneSnapshot(state.snapshot);
+    const c = snapshot.collections.find((x) => x.id === collectionId);
+    if (c) c.reciteLines = value;
+    emit({ snapshot });
   },
 
   async saveSimilarPair(pair: SimilarPair) {

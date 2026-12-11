@@ -1,11 +1,11 @@
-import { AnkiImportError, parseFsrsParams, type TranslationInfo } from "@biblez/core";
+import { AnkiImportError, MAX_RECITE_LINES, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { loadTranslations } from "../bible";
 import { useT } from "../i18n";
 import { actions, useApp, type FontSize, type Lang, type Theme } from "../store";
 import { remindersSupported, requestReminderPermission } from "../reminders";
 import { shareFile } from "../share";
-import { Icon, Switch, Toast, useToast } from "../ui";
+import { Icon, Stepper, Switch, Toast, useToast } from "../ui";
 
 const APP_VERSION = "0.1.0";
 
@@ -143,6 +143,9 @@ export function SettingsScreen() {
             </div>
           </div>
         )}
+        <Row label={t("reciteLinesDefault")}>
+          <Stepper label={t("reciteLinesDefault")} value={settings.reciteLines} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={(reciteLines) => actions.updateSettings({ reciteLines })} />
+        </Row>
         <Row label={t("newBrake")}>
           <select value={settings.newBrake} onChange={(e) => actions.updateSettings({ newBrake: Number(e.target.value) })} aria-label={t("newBrake")} style={{ border: "none", background: "transparent", fontWeight: 600 }}>
             {[...new Set([0, 50, 100, 150, 200, 300, settings.newBrake])].sort((a, b) => a - b).map((n) => (
@@ -163,7 +166,7 @@ export function SettingsScreen() {
           <Switch on={settings.allStagesAtOnce} />
         </button>
       </div>
-      <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("newBrakeHint")} {t("countRecitationHint")}</span>
+      <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesHint")} {t("newBrakeHint")} {t("countRecitationHint")}</span>
 
       <div className="list">
         <button className="list-row" onClick={toggleReminder} disabled={!remindersSupported} aria-pressed={ui.reminder.enabled}>

@@ -78,6 +78,8 @@ export function App() {
 
   let content: React.ReactNode;
   let tabs: "today" | "verses" | "settings" | null = null;
+  // screen as tall as the window: only its scrollable part scrolls, buttons stay at the bottom
+  let fixed = false;
   switch (page) {
     case "welcome":
       content = <Welcome />;
@@ -87,6 +89,7 @@ export function App() {
       break;
     case "study":
       content = <Study collectionId={arg} />;
+      fixed = true;
       break;
     case "verses":
       content = <Verses />;
@@ -125,7 +128,7 @@ export function App() {
 
   return (
     <div className="app">
-      <main className={`screen${tabs ? " with-tabs" : ""}`}>{content}</main>
+      <main className={`screen${tabs ? " with-tabs" : ""}${fixed ? " fixed" : ""}`}>{content}</main>
       {tabs && <Tabs active={tabs} />}
     </div>
   );

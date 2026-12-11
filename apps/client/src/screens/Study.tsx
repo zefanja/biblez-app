@@ -1,10 +1,11 @@
-import { buildQueue, cardFace, fallbackCandidate, overview, type Card, type CardStatus } from "@biblez/core";
+import { buildQueue, cardFace, fallbackCandidate, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { remindersSupported, requestReminderPermission } from "../reminders";
 import { actions, getState, useApp } from "../store";
 import { Icon, StageDots, Toast, useToast } from "../ui";
+import { chunkLabel } from "./Similar";
 
 function nextCard(collectionId: string | undefined): { next: CardStatus | undefined; remaining: number; later: number } {
   const { snapshot, settings } = getState();
@@ -127,6 +128,18 @@ export function Study({ collectionId }: { collectionId?: string }) {
           </>
         )}
       </section>
+      {revealed && similarTo(app.snapshot, face.segment.id).map(({ pair, otherId }) => {
+        const other = app.snapshot.segments.find((s) => s.id === otherId);
+        return other ? (
+          <div key={pair.id} className="tip">
+            <Icon name="bulb" size={20} />
+            <span>
+              <b>{t("similarRecall", { ref: chunkLabel(app.snapshot, other) })}</b>
+              {pair.note ? ` · ${pair.note}` : ""}
+            </span>
+          </div>
+        ) : null;
+      })}
 
       {!revealed ? (
         <div className="stack">

@@ -148,7 +148,7 @@ Notiztyp nichts geändert werden.
 | Anfangsbuchstaben tippen | später | Nutzer bewertet weiterhin selbst; das Tippen ist nur eine Hilfe |
 | Wörter ordnen | später | Nutzer bewertet selbst |
 | Laut aufsagen (Spracherkennung) | später | Vorschlag *Nochmal*/*Gut* pro Abschnitt aus der Erkennung, vom Nutzer umschaltbar |
-| Abhören (Partner) | später | Die zuhörende Person markiert, was nicht stimmte; daraus *Nochmal*/*Gut* pro Abschnitt |
+| Abhören (Partner) | ✅ (ein Gerät) | Die zuhörende Person markiert, was nicht stimmte; daraus *Nochmal*/*Gut* pro Abschnitt |
 
 Mit nur zwei Knöpfen bleibt FSRS voll funktionsfähig. Im Anki-Export
 erscheinen die Bewertungen als ease 1 (Again) und 3 (Good).

@@ -1,4 +1,4 @@
-import { buildQueue, collectionProgress, overview } from "@biblez/core";
+import { buildQueue, collectionProgress, overview, queueBreakdown } from "@biblez/core";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { useApp } from "../store";
@@ -13,6 +13,7 @@ export function Today() {
   const queue = buildQueue(snapshot, now, settings);
   const reviews = queue.now.filter((s) => !s.isNew).length;
   const fresh = queue.now.length - reviews;
+  const parts = queueBreakdown(queue, settings);
   const minutes = Math.max(1, Math.round((queue.now.length * SECONDS_PER_CARD) / 60));
   const ov = overview(snapshot, now, settings);
   const maxForecast = Math.max(1, ...ov.forecast);
@@ -35,11 +36,20 @@ export function Today() {
             </span>
             {reviews > 0 && fresh > 0 && <span className="sub">{t("plusNew", { n: fresh, m: minutes })}</span>}
           </div>
+          {reviews > 0 && (
+            <ol className="breakdown" aria-label={t("queueOrder")}>
+              {parts.consolidate > 0 && <li><span>{t("qConsolidate")}</span><b>{parts.consolidate}</b></li>}
+              {parts.keep > 0 && <li><span>{t("qKeep")}</span><b>{parts.keep}</b></li>}
+              {parts.fresh > 0 && <li className="sub"><span>{t("qFresh")}</span><b>{parts.fresh}</b></li>}
+            </ol>
+          )}
+          {queue.braked && <span className="sub small">{t("brakeActive")}</span>}
           <button className="btn light lg" onClick={() => go("study")}>{t("letsGo")}</button>
         </div>
       ) : (
         <div className="hero">
           <span className="display" style={{ fontSize: "1.4rem" }}>{t("allDone")}</span>
+          {queue.braked && <span className="sub small">{t("brakeActive")}</span>}
           <span className="sub">{ov.forecast[1] === 1 ? t("tomorrowOne") : ov.forecast[1] ? t("tomorrowCount", { n: ov.forecast[1] }) : t("nothingTomorrow")}</span>
         </div>
       )}

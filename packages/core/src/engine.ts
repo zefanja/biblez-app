@@ -13,6 +13,7 @@ import {
   type Review,
   type Segment,
   type Settings,
+  type SimilarPair,
   type Stage,
 } from "./model";
 import { dayStart, nextDayStart } from "./scheduler/day";
@@ -25,10 +26,12 @@ export interface Snapshot {
   segments: Segment[];
   cards: Card[];
   reviews: Review[];
+  /** Easily confused passages (not cards, not exported to Anki). */
+  similarPairs: SimilarPair[];
 }
 
 export function emptySnapshot(): Snapshot {
-  return { collections: [], segments: [], cards: [], reviews: [] };
+  return { collections: [], segments: [], cards: [], reviews: [], similarPairs: [] };
 }
 
 // ---------------------------------------------------------------- creation
@@ -328,6 +331,8 @@ export interface Queue {
   /** Learning cards due later today (shown once their step has passed). */
   later: CardStatus[];
   newLeftToday: number;
+  /** True when the brake for new chunks held back new chunks today (Settings.newBrake). */
+  braked: boolean;
 }
 
 const LEARN_AHEAD_MS = 20 * 60_000;
@@ -358,12 +363,23 @@ export function buildQueue(snapshot: Snapshot, now: number = Date.now(), setting
     const t = firstReview.get(c.id);
     return c.stage === 1 && t !== undefined && t >= todayStart;
   }).length;
-  const newLeftToday = Math.max(0, settings.newSegmentsPerDay - introducedToday);
+  let newLeftToday = Math.max(0, settings.newSegmentsPerDay - introducedToday);
 
   const statuses = snapshot.cards
     .filter((c) => segById.has(c.segmentId))
     .map((c) => cardStatus(snapshot, c, now, settings))
     .filter((s) => s.active);
+
+  // Brake for new chunks: too many reviews ahead in the next 7 days → nothing new today.
+  let braked = false;
+  if (settings.newBrake > 0 && newLeftToday > 0) {
+    const weekEnd = todayStart + 7 * 86_400_000;
+    const ahead = statuses.filter((s) => !s.isNew && s.due < weekEnd).length;
+    if (ahead > settings.newBrake) {
+      newLeftToday = 0;
+      braked = true;
+    }
+  }
 
   const dueReviews: CardStatus[] = [];
   const learningNow: CardStatus[] = [];
@@ -423,7 +439,7 @@ export function buildQueue(snapshot: Snapshot, now: number = Date.now(), setting
     });
 
   const nowList = [...pick(learningNow, true), ...pick(dueReviews, true), ...pick(newCards, false), ...pick(learnAhead, true)];
-  return { now: nowList, later: pick(later, true), newLeftToday };
+  return { now: nowList, later: pick(later, true), newLeftToday, braked };
 }
 
 // ---------------------------------------------------------------- progress

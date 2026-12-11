@@ -1,4 +1,4 @@
-import { SAMPLES, segmentsOf } from "@biblez/core";
+import { chunksToMemorize, SAMPLES, segmentsOf } from "@biblez/core";
 import { useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -47,7 +47,7 @@ export function Welcome() {
 /** "Read the verse calmly" – shown before a new collection is studied for the first time. */
 export function Read({ collectionId }: { collectionId: string }) {
   const t = useT();
-  const { snapshot } = useApp();
+  const { snapshot, settings } = useApp();
   const collection = snapshot.collections.find((c) => c.id === collectionId);
   if (!collection) {
     go("", true);
@@ -55,6 +55,8 @@ export function Read({ collectionId }: { collectionId: string }) {
   }
   const segments = segmentsOf(snapshot, collectionId);
   const multiVerse = collection.kind === "passage";
+  // longer texts: imprint each new chunk and chain them before stage 1
+  const canMemorize = chunksToMemorize(snapshot, collectionId, Date.now(), settings).length > 1;
 
   return (
     <>
@@ -84,7 +86,10 @@ export function Read({ collectionId }: { collectionId: string }) {
         <span>{t("readTip")}</span>
       </div>
       <div className="grow" />
-      <button className="btn primary lg" onClick={() => go(`study/${collectionId}`, true)}>{t("ready")}</button>
+      <div className="stack">
+        <button className="btn primary lg" onClick={() => go(`study/${collectionId}`, true)}>{t("ready")}</button>
+        {canMemorize && <button className="btn ghost" onClick={() => go(`memorize/${collectionId}`, true)}>{t("memorizeOffer")}</button>}
+      </div>
     </>
   );
 }

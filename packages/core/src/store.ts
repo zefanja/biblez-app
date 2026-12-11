@@ -2,7 +2,7 @@
 // sql.js (web, tests) and the Capacitor SQLite plugin (iOS/Android).
 
 import { emptySnapshot, type CreatedCollection, type Snapshot } from "./engine";
-import { DEFAULT_SETTINGS, parseAnswerMode, type Card, type Collection, type Review, type Segment, type Settings } from "./model";
+import { DEFAULT_SETTINGS, parseAnswerMode, type Card, type Collection, type Review, type Segment, type Settings, type SimilarPair } from "./model";
 
 export type SqlValue = string | number | null;
 
@@ -23,7 +23,7 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -31,6 +31,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS segment (id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collection(id) ON DELETE CASCADE, position INTEGER NOT NULL, verse_number TEXT NOT NULL, part TEXT NOT NULL, text TEXT NOT NULL, anki_note_id INTEGER NOT NULL, anki_guid TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER, help_since INTEGER)`,
   `CREATE TABLE IF NOT EXISTS review (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES card(id) ON DELETE CASCADE, reviewed_at INTEGER NOT NULL, rating TEXT NOT NULL, duration_ms INTEGER NOT NULL, answer_mode TEXT NOT NULL DEFAULT 'reveal')`,
+  // v5: easily confused passages with the learner's memory aid (not exported to Anki)
+  `CREATE TABLE IF NOT EXISTS similar_pair (id TEXT PRIMARY KEY, segment_a_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, segment_b_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ix_segment_collection ON segment(collection_id)`,
   `CREATE INDEX IF NOT EXISTS ix_card_segment ON card(segment_id)`,
   `CREATE INDEX IF NOT EXISTS ix_review_card ON review(card_id)`,
@@ -59,11 +61,12 @@ const optNum = (v: SqlValue | undefined) => (v === null || v === undefined ? nul
 
 export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   const snap = emptySnapshot();
-  const [collections, segments, cards, reviews] = await Promise.all([
+  const [collections, segments, cards, reviews, pairs] = await Promise.all([
     db.all<Row>("SELECT * FROM collection ORDER BY created_at"),
     db.all<Row>("SELECT * FROM segment ORDER BY collection_id, position"),
     db.all<Row>("SELECT * FROM card"),
     db.all<Row>("SELECT * FROM review ORDER BY reviewed_at"),
+    db.all<Row>("SELECT * FROM similar_pair ORDER BY created_at"),
   ]);
   snap.collections = collections.map((r) => ({
     id: String(r.id), title: String(r.title), kind: r.kind === "verse" ? "verse" : "passage",
@@ -82,6 +85,9 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   snap.reviews = reviews.map((r) => ({
     id: String(r.id), cardId: String(r.card_id), reviewedAt: num(r.reviewed_at), rating: r.rating === "again" ? "again" : "good",
     durationMs: num(r.duration_ms), answerMode: parseAnswerMode(r.answer_mode),
+  }));
+  snap.similarPairs = pairs.map((r) => ({
+    id: String(r.id), segmentAId: String(r.segment_a_id), segmentBId: String(r.segment_b_id), note: String(r.note ?? ""), createdAt: num(r.created_at),
   }));
   return snap;
 }
@@ -111,6 +117,20 @@ const reviewStatement = (r: Review) =>
   st("INSERT INTO review (id, card_id, reviewed_at, rating, duration_ms, answer_mode) VALUES (?, ?, ?, ?, ?, ?)",
     [r.id, r.cardId, r.reviewedAt, r.rating, r.durationMs, parseAnswerMode(r.answerMode)]);
 
+// Nothing references similar_pair, but stay with UPDATE + INSERT OR IGNORE like everywhere else.
+const pairStatements = (p: SimilarPair): Statement[] => [
+  st("UPDATE similar_pair SET segment_a_id = ?, segment_b_id = ?, note = ? WHERE id = ?", [p.segmentAId, p.segmentBId, p.note, p.id]),
+  st("INSERT OR IGNORE INTO similar_pair (id, segment_a_id, segment_b_id, note, created_at) VALUES (?, ?, ?, ?, ?)", [p.id, p.segmentAId, p.segmentBId, p.note, p.createdAt]),
+];
+
+export async function saveSimilarPair(db: SqlDriver, pair: SimilarPair): Promise<void> {
+  await db.batch(pairStatements(pair));
+}
+
+export async function deleteSimilarPair(db: SqlDriver, id: string): Promise<void> {
+  await db.batch([st("DELETE FROM similar_pair WHERE id = ?", [id])]);
+}
+
 export async function saveCollection(db: SqlDriver, created: CreatedCollection): Promise<void> {
   await db.batch(collectionStatements(created));
 }
@@ -124,6 +144,11 @@ export async function saveReview(db: SqlDriver, r: Review, changedCards: Card[] 
   await db.batch([reviewStatement(r), ...cardStatements(changedCards)]);
 }
 
+/** Stores several reviews (one recitation) and the cards they changed in one transaction. */
+export async function saveReviews(db: SqlDriver, reviews: Review[], changedCards: Card[] = []): Promise<void> {
+  if (reviews.length || changedCards.length) await db.batch([...reviews.map(reviewStatement), ...cardStatements(changedCards)]);
+}
+
 /** Stores imported collections and their review history in one transaction. */
 export async function saveImport(db: SqlDriver, created: CreatedCollection[], reviews: Review[]): Promise<void> {
   await db.batch([...created.flatMap(collectionStatements), ...reviews.map(reviewStatement)]);
@@ -131,6 +156,7 @@ export async function saveImport(db: SqlDriver, created: CreatedCollection[], re
 
 export async function deleteCollection(db: SqlDriver, collectionId: string): Promise<void> {
   await db.batch([
+    st("DELETE FROM similar_pair WHERE segment_a_id IN (SELECT id FROM segment WHERE collection_id = ?) OR segment_b_id IN (SELECT id FROM segment WHERE collection_id = ?)", [collectionId, collectionId]),
     st("DELETE FROM review WHERE card_id IN (SELECT card.id FROM card JOIN segment ON segment.id = card.segment_id WHERE segment.collection_id = ?)", [collectionId]),
     st("DELETE FROM card WHERE segment_id IN (SELECT id FROM segment WHERE collection_id = ?)", [collectionId]),
     st("DELETE FROM segment WHERE collection_id = ?", [collectionId]),
@@ -177,6 +203,8 @@ export function parseBackup(json: string): Backup {
   if (data.format !== "biblez-backup" || data.version !== 1 || !data.snapshot) throw new Error("invalid_backup");
   // backups written before answer modes existed: every review was "reveal"
   data.snapshot.reviews = (data.snapshot.reviews ?? []).map((r) => ({ ...r, answerMode: parseAnswerMode(r.answerMode) }));
+  // backups written before similar passages existed
+  data.snapshot.similarPairs = data.snapshot.similarPairs ?? [];
   return data as Backup;
 }
 
@@ -184,7 +212,9 @@ export function parseBackup(json: string): Backup {
 export async function restoreBackup(db: SqlDriver, backup: Backup): Promise<void> {
   const snap = backup.snapshot;
   const segOf = new Map(snap.segments.map((s) => [s.id, s.collectionId]));
+  const segmentIds = new Set(snap.segments.map((s) => s.id));
   await db.batch([
+    st("DELETE FROM similar_pair"),
     st("DELETE FROM review"),
     st("DELETE FROM card"),
     st("DELETE FROM segment"),
@@ -196,6 +226,7 @@ export async function restoreBackup(db: SqlDriver, backup: Backup): Promise<void
         cards: snap.cards.filter((k) => segOf.get(k.segmentId) === c.id),
       })),
     ...snap.reviews.map(reviewStatement),
+    ...(snap.similarPairs ?? []).filter((p) => segmentIds.has(p.segmentAId) && segmentIds.has(p.segmentBId)).flatMap(pairStatements),
     st("INSERT OR REPLACE INTO meta (key, value) VALUES ('settings', ?)", [JSON.stringify({ ...DEFAULT_SETTINGS, ...backup.settings })]),
   ]);
 }

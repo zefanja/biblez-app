@@ -11,7 +11,7 @@ import { zipSync, strToU8 } from "fflate";
 import type { Database, SqlJsStatic } from "sql.js";
 import { helpIsPending, type Snapshot } from "../engine";
 import { DEFAULT_SETTINGS, type Card, type Collection, type Segment, type Settings } from "../model";
-import { segmentsOf } from "../render";
+import { ANSWER_SEGMENTS, CONTEXT_SEGMENTS, segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
 import { fsrsDecay, replay, State, type ReplayStep } from "../scheduler/fsrs";
 import { firstLetters, maskLastLetters } from "../text/words";
@@ -20,7 +20,6 @@ import { sha1Hex } from "./sha1";
 
 export const ROOT_DECK_NAME = "BibleZ";
 const ROOT_DECK_ID = 1731000000002;
-const CONTEXT_LINES = 2;
 
 export interface ExportOptions {
   /** Limit the export to these collections (default: all). */
@@ -49,8 +48,9 @@ function answerLine(seg: Segment): string {
 
 export function noteFields(collection: Collection, segments: Segment[], index: number): Record<FieldName, string> {
   const seg = segments[index]!;
-  const prev = segments.slice(Math.max(0, index - CONTEXT_LINES), index);
-  const next = segments.slice(index, index + CONTEXT_LINES);
+  // same lines as the app's stage 3 (cardFace): context before, answer from here on
+  const prev = segments.slice(Math.max(0, index - CONTEXT_SEGMENTS), index);
+  const next = segments.slice(index, index + ANSWER_SEGMENTS);
   return {
     answer: answerLine(seg),
     verse_number: seg.verseNumber,

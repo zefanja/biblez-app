@@ -97,6 +97,13 @@ export interface Settings {
    * taken over on import. null = the FSRS default parameters.
    */
   fsrsParams: number[] | null;
+  /**
+   * Brake for new chunks: when more than this many reviews are due over the
+   * next 7 days, no new chunks are introduced today. 0 = off.
+   */
+  newBrake: number;
+  /** Reciting to a partner (and later by voice) writes reviews on due cards. */
+  countRecitation: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -107,4 +114,18 @@ export const DEFAULT_SETTINGS: Settings = {
   dayStartHour: 4,
   allStagesAtOnce: false,
   fsrsParams: null,
+  newBrake: 0,
+  countRecitation: true,
 };
+
+/**
+ * Two passages that are easily mixed up, with the learner's own memory aid.
+ * Not a card and never exported to Anki; kept in the backup.
+ */
+export interface SimilarPair {
+  id: string;
+  segmentAId: string;
+  segmentBId: string;
+  note: string;
+  createdAt: number;
+}

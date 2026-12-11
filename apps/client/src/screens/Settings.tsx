@@ -143,6 +143,17 @@ export function SettingsScreen() {
             </div>
           </div>
         )}
+        <Row label={t("newBrake")}>
+          <select value={settings.newBrake} onChange={(e) => actions.updateSettings({ newBrake: Number(e.target.value) })} aria-label={t("newBrake")} style={{ border: "none", background: "transparent", fontWeight: 600 }}>
+            {[...new Set([0, 50, 100, 150, 200, 300, settings.newBrake])].sort((a, b) => a - b).map((n) => (
+              <option key={n} value={n}>{n === 0 ? t("newBrakeOff") : t("newBrakeValue", { n })}</option>
+            ))}
+          </select>
+        </Row>
+        <button className="list-row" onClick={() => actions.updateSettings({ countRecitation: !settings.countRecitation })} aria-pressed={settings.countRecitation}>
+          {t("countRecitation")}
+          <Switch on={settings.countRecitation} />
+        </button>
         <button className="list-row" onClick={async () => {
           const on = !settings.allStagesAtOnce;
           await actions.updateSettings({ allStagesAtOnce: on });
@@ -152,6 +163,7 @@ export function SettingsScreen() {
           <Switch on={settings.allStagesAtOnce} />
         </button>
       </div>
+      <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("newBrakeHint")} {t("countRecitationHint")}</span>
 
       <div className="list">
         <button className="list-row" onClick={toggleReminder} disabled={!remindersSupported} aria-pressed={ui.reminder.enabled}>

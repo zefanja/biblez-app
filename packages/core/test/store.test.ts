@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyReview, createCollection, deleteCollection, initSchema, isEmpty, loadMeta, loadSettings, loadSnapshot, makeBackup,
   parseBackup, restoreBackup, saveCards, saveCollection, saveMeta, saveReview, saveSettings, SAMPLES, DEFAULT_SETTINGS, sqlJsDriver,
-  type SqlDriver,
+  SCHEMA_VERSION, type SqlDriver,
 } from "../src";
 
 async function driver(): Promise<SqlDriver> {
@@ -67,7 +67,7 @@ describe("SQLite store", () => {
     await initSchema(db);
     const snap = await loadSnapshot(db);
     expect(snap.reviews).toEqual([{ id: "old", cardId: created.cards[0]!.id, reviewedAt: 1, rating: "good", durationMs: 10, answerMode: "reveal" }]);
-    expect(await db.all("SELECT value FROM meta WHERE key = 'schema_version'")).toEqual([{ value: "4" }]);
+    expect(await db.all("SELECT value FROM meta WHERE key = 'schema_version'")).toEqual([{ value: String(SCHEMA_VERSION) }]);
   });
 
   it("reads backups written before answer modes existed", async () => {

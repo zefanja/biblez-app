@@ -4,9 +4,9 @@
 
 import { useSyncExternalStore } from "react";
 import {
-  applyReview, applyStageMode, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
+  applyRecitation, applyReview, applyStageMode, deleteSimilarPair, saveReviews, saveSimilarPair, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   importAnkiPackage, makeBackup, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
-  saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
+  saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
 
@@ -61,7 +61,7 @@ let state: AppState = {
   ready: false,
   error: null,
   dbKind: null,
-  snapshot: { collections: [], segments: [], cards: [], reviews: [] },
+  snapshot: { collections: [], segments: [], cards: [], reviews: [], similarPairs: [] },
   settings: { ...DEFAULT_SETTINGS },
   ui: DEFAULT_UI,
   version: 0,
@@ -92,6 +92,7 @@ const cloneSnapshot = (s: Snapshot): Snapshot => ({
   segments: s.segments.map((x) => ({ ...x })),
   cards: s.cards.map((k) => ({ ...k })),
   reviews: [...s.reviews],
+  similarPairs: s.similarPairs.map((p) => ({ ...p })),
 });
 
 /** Reloads everything from the database (after bulk changes or an error). */
@@ -135,6 +136,36 @@ export const actions = {
     }
     emit({ snapshot });
     return result;
+  },
+
+  /** Recitation (partner): one review per due chunk, stored in one transaction. */
+  async recite(marks: RecitationMark[], answerMode: AnswerMode, durationMs: number): Promise<RecitationResult> {
+    const snapshot = cloneSnapshot(state.snapshot);
+    const result = applyRecitation(snapshot, marks, answerMode, Date.now(), durationMs, state.settings);
+    try {
+      await saveReviews(db(), result.reviews, result.changedCards);
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+    emit({ snapshot });
+    return result;
+  },
+
+  async saveSimilarPair(pair: SimilarPair) {
+    await saveSimilarPair(db(), pair);
+    const snapshot = cloneSnapshot(state.snapshot);
+    const i = snapshot.similarPairs.findIndex((p) => p.id === pair.id);
+    if (i >= 0) snapshot.similarPairs[i] = { ...pair };
+    else snapshot.similarPairs.push({ ...pair });
+    emit({ snapshot });
+  },
+
+  async deleteSimilarPair(id: string) {
+    await deleteSimilarPair(db(), id);
+    const snapshot = cloneSnapshot(state.snapshot);
+    snapshot.similarPairs = snapshot.similarPairs.filter((p) => p.id !== id);
+    emit({ snapshot });
   },
 
   /** Brings a resting stage back as help (due right away, rests again once it sits). */

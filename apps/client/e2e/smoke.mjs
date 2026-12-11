@@ -161,6 +161,72 @@ try {
   await shot("10b-imported");
   await page.goto(`${base}/#/settings`);
 
+  // Longer texts: listen (partner), memorize and chain, similar passages
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("link", { name: /^Psalm 23 & mehr/ }).click();
+  await page.getByRole("link", { name: "Abhören" }).click();
+  await page.getByText("Du hörst ab").waitFor();
+  const marks = page.locator("button.mark");
+  const markCount = await marks.count();
+  await marks.first().click();
+  if ((await marks.first().getAttribute("aria-pressed")) !== "true") throw new Error("tapping a chunk did not mark it");
+  await shot("12-partner");
+  await page.getByRole("button", { name: `Fertig · 1× Nochmal, ${markCount - 1}× Gut` }).click();
+  await page.getByText("Auswertung").waitFor();
+  const applyBtn = page.getByRole("button", { name: /^Übernehmen/ });
+  await shot("13-partner-result");
+  if (await applyBtn.isVisible().catch(() => false)) {
+    const label = await applyBtn.textContent();
+    await applyBtn.click();
+    await page.getByText(/Wiederholungen? gespeichert\./).waitFor();
+    await page.getByRole("button", { name: "Fertig", exact: true }).click();
+    step(`listening: ${markCount} chunks marked, ${label?.trim()} written`);
+  } else {
+    await page.getByRole("button", { name: "Fertig", exact: true }).click();
+    step(`listening: ${markCount} chunks marked, nothing due to grade`);
+  }
+
+  await page.goto(`${base}/#/settings`);
+  // the daily limit goes to older collections first (Philipper: 7 chunks); leave 5 for Psalm 23
+  for (let i = 0; i < 12; i++) await page.getByRole("button", { name: "+", exact: true }).click();
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("link", { name: /^Psalm 23 6 Verse/ }).click();
+  await page.getByRole("link", { name: "Neue Abschnitte einprägen" }).click();
+  await page.getByText("Einprägen und verketten").waitFor();
+  await shot("14-memorize");
+  // each new chunk: 3× "Sitzt", plus one chain from the second chunk on
+  const newChunks = await page.locator(".chunk-row").count();
+  if (newChunks < 2) throw new Error(`expected new chunks to memorize, got ${newChunks}`);
+  const presses = newChunks * 3 + (newChunks - 1);
+  for (let i = 0; i < presses; i++) {
+    if (i === 6) {
+      await page.getByText("Kette 1a → 1b ohne Hilfe").waitFor();
+      await shot("15-chain");
+    }
+    await page.getByRole("button", { name: "Sitzt", exact: true }).click();
+  }
+  await page.getByText("Eingeprägt!").waitFor();
+  await page.getByRole("button", { name: "Weiter zu Stufe 1" }).click();
+  await page.getByRole("button", { name: "Aufdecken" }).waitFor();
+  step(`memorize and chain: ${newChunks} chunks in ${presses} steps, then stage 1`);
+
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("link", { name: /^Psalm 23 6 Verse/ }).click();
+  await page.getByRole("link", { name: /Ähnliche Stellen/ }).click();
+  await page.getByRole("button", { name: "Paar anlegen" }).click();
+  const selects = page.locator("select.field");
+  await selects.nth(0).selectOption({ index: 1 });
+  await selects.nth(1).selectOption({ index: 1 });
+  await page.getByLabel("Deine Merkhilfe").fill("Merkhilfe aus dem Test");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await page.getByText("Merkhilfe aus dem Test").waitFor();
+  await shot("16-similar");
+  await page.reload();
+  await page.getByText("Merkhilfe aus dem Test").waitFor();
+  step("similar passages: pair with memory aid saved and persisted");
+
+  await page.goto(`${base}/#/settings`);
+
   await page.getByRole("button", { name: "Dunkel" }).click();
   await page.goto(`${base}/#/`);
   await page.getByRole("heading", { name: "Heute" }).waitFor();

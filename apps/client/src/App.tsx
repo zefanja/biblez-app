@@ -3,7 +3,10 @@ import { useT } from "./i18n";
 import { Add } from "./screens/Add";
 import { CollectionDetail, Verses } from "./screens/Verses";
 import { Read, Welcome } from "./screens/Onboarding";
+import { Memorize } from "./screens/Memorize";
+import { Partner } from "./screens/Partner";
 import { Recite } from "./screens/Recite";
+import { Similar } from "./screens/Similar";
 import { SettingsScreen } from "./screens/Settings";
 import { Study } from "./screens/Study";
 import { Today } from "./screens/Today";
@@ -94,6 +97,15 @@ export function App() {
       break;
     case "recite":
       content = <Recite collectionId={arg ?? ""} />;
+      break;
+    case "memorize":
+      content = <Memorize collectionId={arg ?? ""} />;
+      break;
+    case "partner":
+      content = <Partner collectionId={arg ?? ""} />;
+      break;
+    case "similar":
+      content = <Similar collectionId={arg ?? ""} />;
       break;
     case "add":
       content = <Add />;

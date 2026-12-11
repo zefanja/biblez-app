@@ -1,8 +1,9 @@
-import { collectionProgress, segmentsOf } from "@biblez/core";
+import { cardStatus, chunksToMemorize, collectionProgress, nextDayStart, segmentsOf, weakTransitions } from "@biblez/core";
+import { Fragment, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { actions, useApp } from "../store";
-import { Icon, StageDots, VerseBars } from "../ui";
+import { Icon, StageDots, Toast, useToast, VerseBars } from "../ui";
 
 const DAY = 86_400_000;
 
@@ -57,13 +58,28 @@ export function Verses() {
 export function CollectionDetail({ collectionId }: { collectionId: string }) {
   const t = useT();
   const { snapshot, settings } = useApp();
+  const [toast, showToast, hideToast] = useToast();
+  const [helped, setHelped] = useState<Set<string>>(new Set());
   const collection = snapshot.collections.find((c) => c.id === collectionId);
   if (!collection) {
     go("verses", true);
     return null;
   }
-  const progress = collectionProgress(snapshot, collectionId, Date.now(), settings);
+  const now = Date.now();
+  const progress = collectionProgress(snapshot, collectionId, now, settings);
   const segments = segmentsOf(snapshot, collectionId);
+  const toMemorize = chunksToMemorize(snapshot, collectionId, now, settings).length;
+  const own = new Set(segments.map((s) => s.id));
+  const pairCount = snapshot.similarPairs.filter((p) => own.has(p.segmentAId) || own.has(p.segmentBId)).length;
+  const tomorrow = nextDayStart(now, settings.dayStartHour);
+  const transitions = new Map(weakTransitions(snapshot, collectionId, now).map((w) => [w.toVerse, w]));
+  // help: bring the verse start into the next session (like reactivate), if it is not due anyway
+  const canHelp = (cardId: string) => {
+    const card = snapshot.cards.find((c) => c.id === cardId);
+    if (!card || helped.has(cardId)) return null;
+    const st = cardStatus(snapshot, card, now, settings);
+    return st.active && st.due >= tomorrow ? card : null;
+  };
 
   const remove = async () => {
     if (window.confirm(t("deleteConfirm", { title: collection.title }))) {
@@ -89,8 +105,44 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
         <button className="btn soft" onClick={() => go(`recite/${collectionId}`)}>{t("recite")}</button>
       </div>
       <div className="list">
-        {progress.verses.map((v) => (
-          <div key={v.verseNumber} className="list-row" style={{ alignItems: "flex-start", padding: "12px 16px" }}>
+        <a className="list-row" href={`#/partner/${collectionId}`}>
+          {t("partnerButton")}
+          <Icon name="chevron" size={18} />
+        </a>
+        {toMemorize > 1 && (
+          <a className="list-row" href={`#/memorize/${collectionId}`}>
+            {t("memorizeButton")}
+            <Icon name="chevron" size={18} />
+          </a>
+        )}
+        <a className="list-row" href={`#/similar/${collectionId}`}>
+          {t("similarTitle")}
+          <span className="row" style={{ gap: 6 }}>
+            {pairCount > 0 && <span className="value small">{pairCount}</span>}
+            <Icon name="chevron" size={18} />
+          </span>
+        </a>
+      </div>
+      <div className="list">
+        {progress.verses.map((v) => {
+          const weak = transitions.get(v.verseNumber);
+          const help = weak ? canHelp(weak.cardId) : null;
+          return (
+          <Fragment key={v.verseNumber}>
+          {weak && (
+            <div className="transition" style={{ marginTop: 8, marginBottom: 8 }}>
+              <Icon name="info" size={16} />
+              <span style={{ flex: 1 }}>{t("transitionWeak", { a: weak.fromVerse, b: weak.toVerse, n: weak.againCount })}</span>
+              {help && (
+                <button className="btn" onClick={async () => {
+                  await actions.reactivate(help);
+                  setHelped((h) => new Set(h).add(help.id));
+                  showToast(t("transitionHelpDone", { b: weak.toVerse }));
+                }}>{t("transitionHelp")}</button>
+              )}
+            </div>
+          )}
+          <div className="list-row" style={{ alignItems: "flex-start", padding: "12px 16px" }}>
             <span className="tiny" style={{ color: "var(--accent)", fontWeight: 700, minWidth: 22, paddingTop: 4 }}>{v.verseNumber}</span>
             <span className="verse small" style={{ flex: 1, fontWeight: 400 }}>
               {segments.filter((s) => s.verseNumber === v.verseNumber).map((s) => s.text).join(" ")}
@@ -99,8 +151,11 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
               {v.safe ? <span className="badge ok">{t("isSafe")}</span> : <StageDots stage={v.stage} />}
             </span>
           </div>
-        ))}
+          </Fragment>
+          );
+        })}
       </div>
+      <Toast message={toast} onDone={hideToast} />
     </>
   );
 }

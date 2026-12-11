@@ -77,7 +77,7 @@ describe("Capacitor SQLite driver", () => {
     const db = capacitorSqliteDriver(conn);
     await initSchema(db);
     const created = createCollection({ title: "Joh 3,16", verses: SAMPLES[0]!.verses });
-    const snapshot = { collections: [created.collection], segments: created.segments, cards: created.cards, reviews: [] };
+    const snapshot = { collections: [created.collection], segments: created.segments, cards: created.cards, reviews: [], similarPairs: [] };
     await restoreBackup(db, makeBackup(snapshot, { ...(await import("../src")).DEFAULT_SETTINGS, newSegmentsPerDay: 2 }));
     expect((await loadSnapshot(db)).segments).toHaveLength(created.segments.length);
   });

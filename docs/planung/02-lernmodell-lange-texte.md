@@ -1,6 +1,6 @@
 # BibleZ – Lange Texte lernen (Vorschlag)
 
-Status: Entwurf · Stand: 2026-12-11 · Ergänzt `01-produkt-steckbrief.md`
+Status: Schritte 1–5 umgesetzt · Stand: 2026-12-11 · Ergänzt `01-produkt-steckbrief.md`
 
 Ideen aus dem Hifz (Sabaq/Sabqi/Manzil, Tikrar, Tasmi'), aus der jüdischen
 Lerntradition (laut wiederholen, Chavruta) und von Andrew Davis, übersetzt
@@ -105,6 +105,16 @@ Rezitier-Durchgang „ganzes Buch“. Grenze heute: höchstens 60 Verse pro Samm
 5. Ähnliche Stellen (neue Tabelle, Backup)
 6. Später: Aufsagen mit Spracherkennung (Sprachmodell wird dann ausgewählt)
 7. Später: Konten und Lernpartner über Geräte hinweg (eigenes Planungsdokument)
+
+### Stand der Umsetzung (2026-12-11)
+
+| Schritt | Code |
+|---|---|
+| 1 Abhören | Screen `#/partner/<id>` (`screens/Partner.tsx`), `applyRecitation` / `dueForRecitation` in `core/src/longtext.ts`, `saveReviews` (eine Transaktion). Gewertet wird nur, was in der heutigen Warteschlange steht und schon gelernt wurde; neue Abschnitte werden durch Abhören nicht eingeführt. Einstellung `countRecitation` (Standard an). |
+| 2 Heute-Aufschlüsselung | `queueBreakdown`; Bremse für Neues als `Settings.newBrake` (0 = aus) in `buildQueue`, `Queue.braked` |
+| 3 Einprägen | Screen `#/memorize/<id>`, angeboten im Lies-Screen und in der Sammlung; `chunksToMemorize` liefert die neuen Abschnitte, die die heutige Sitzung einführt. k = 3, nur Zustand im Speicher. |
+| 4 Übergänge | `weakTransitions` (≥ 2× Nochmal in 30 Tagen auf der Stufe-3-Karte am Versanfang); Hilfe über `reactivate` (fällig in der nächsten Sitzung), nur wenn die Karte nicht ohnehin fällig ist |
+| 5 Ähnliche Stellen | Tabelle `similar_pair` (Schema v5, `ON DELETE CASCADE` auf beide Abschnitte), `Snapshot.similarPairs`, im Backup (ältere Backups: leer); Screen `#/similar/<id>`, Wortvergleich `wordDiff`, Merkhilfe beim Aufdecken in der Lernkarte |
 
 ## 9. Offene Fragen
 

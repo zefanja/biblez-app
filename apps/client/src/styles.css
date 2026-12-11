@@ -103,6 +103,10 @@ h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .card.tight { padding: 14px 16px; }
 .hero { background: var(--accent); color: var(--on-accent); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 .hero .sub { color: var(--on-accent-muted); }
+.breakdown { list-style: none; margin: 0; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); display: flex; flex-direction: column; gap: 6px; counter-reset: q; }
+.breakdown li { display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; counter-increment: q; }
+.breakdown li span::before { content: counter(q) " · "; }
+.breakdown li.sub { color: var(--on-accent-muted); }
 .tip { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); color: var(--accent-strong); border-radius: 16px; padding: 12px 14px; font-size: 0.95rem; line-height: 1.45; }
 .warn { display: flex; gap: 10px; align-items: flex-start; background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 10px 12px; font-size: 0.85rem; line-height: 1.45; }
 .badge { font-size: 0.8rem; font-weight: 600; padding: 4px 10px; border-radius: 10px; white-space: nowrap; }
@@ -201,3 +205,22 @@ button.list-row { cursor: pointer; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* longer texts: memorize, listen, similar passages */
+.chunk-row { display: flex; gap: 10px; align-items: baseline; }
+.chunk-row.current { background: var(--accent-soft); border-radius: 12px; padding: 10px; margin: 0 -10px; color: var(--accent-strong); }
+.chunk-row.upcoming .verse { color: var(--muted); }
+.chunk-row .tag { font-size: 0.75rem; font-weight: 700; border-radius: 8px; padding: 2px 7px; white-space: nowrap; background: var(--line); color: var(--muted); }
+.chunk-row .tag.done { background: var(--accent-soft); color: var(--accent-strong); }
+.chunk-row.current .tag { background: var(--accent); color: var(--on-accent); }
+.steps { display: flex; gap: 6px; }
+.steps span { height: 8px; flex: 1; border-radius: 4px; background: var(--line); }
+.steps span.on { background: var(--accent); }
+.mark { font-family: "Literata", Georgia, serif; font-size: calc(var(--verse-size) * 0.75); line-height: 1.45; border-radius: 10px; padding: 6px 10px; border: 1.5px solid var(--line); background: var(--surface); text-align: left; color: var(--text); min-height: 44px; width: 100%; cursor: pointer; }
+.mark[aria-pressed="true"] { background: var(--warn-bg); border-color: var(--warn-text); color: var(--warn-text); }
+.mark.skip { border-style: dashed; color: var(--muted); cursor: default; }
+.verse-label { font-size: 0.8rem; font-weight: 700; color: var(--accent); }
+.transition { display: flex; gap: 8px; align-items: center; background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 8px 10px; margin: 0 12px; font-size: 0.82rem; font-weight: 600; }
+.transition .btn { min-height: 36px; font-size: 0.82rem; padding: 0 10px; background: var(--surface); color: var(--warn-text); border-radius: 10px; }
+.diff { background: var(--warn-bg); color: var(--warn-text); border-radius: 4px; padding: 0 2px; }
+select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px solid var(--line-strong); padding: 10px 12px; background: var(--surface); color: var(--text); font-size: 0.95rem; }

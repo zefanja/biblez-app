@@ -159,7 +159,7 @@ function convertRevlog(entries: RevlogRow[], cardId: string, usedIds: Set<string
     let id = uid(e.id);
     while (usedIds.has(id)) id = uid(e.id);
     usedIds.add(id);
-    reviews.push({ id, cardId, reviewedAt: e.id, rating: e.ease === 1 ? "again" : "good", durationMs: Math.max(0, Math.min(e.time, 600_000)) });
+    reviews.push({ id, cardId, reviewedAt: e.id, rating: e.ease === 1 ? "again" : "good", durationMs: Math.max(0, Math.min(e.time, 600_000)), answerMode: "anki" });
   }
   return reviews;
 }

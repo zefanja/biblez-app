@@ -147,7 +147,8 @@ Notiztyp nichts geändert werden.
 | **Aufdecken + selbst bewerten** | ✅ | Zwei Knöpfe: **Nochmal** / **Gut** |
 | Anfangsbuchstaben tippen | später | Nutzer bewertet weiterhin selbst; das Tippen ist nur eine Hilfe |
 | Wörter ordnen | später | Nutzer bewertet selbst |
-| Laut aufsagen (Spracherkennung) | später | offen |
+| Laut aufsagen (Spracherkennung) | später | Vorschlag *Nochmal*/*Gut* pro Abschnitt aus der Erkennung, vom Nutzer umschaltbar |
+| Abhören (Partner) | später | Die zuhörende Person markiert, was nicht stimmte; daraus *Nochmal*/*Gut* pro Abschnitt |
 
 Mit nur zwei Knöpfen bleibt FSRS voll funktionsfähig. Im Anki-Export
 erscheinen die Bewertungen als ease 1 (Again) und 3 (Good).
@@ -155,8 +156,14 @@ erscheinen die Bewertungen als ease 1 (Again) und 3 (Good).
 ### 4.6 Recite-Modus
 
 Wird aus dem Plugin übernommen: Der Abschnitt wird Vers für Vers aufgedeckt,
-die Hilfestufe richtet sich nach dem Lernstand. **Kein Einfluss auf die
-Planung** (wie bisher).
+die Hilfestufe richtet sich nach dem Lernstand. Reines Aufdecken hat **keinen
+Einfluss auf die Planung** (wie bisher).
+
+*Geändert am 2026-12-11:* Wird mit Spracherkennung aufgesagt oder abgehört
+(Antwortmodi `recite-voice` und `partner`, siehe 4.5), darf das Ergebnis
+Wiederholungen schreiben: eine pro Abschnitt, auf die gerade aktive Karte,
+und nur, wenn diese Karte fällig ist. Es entstehen keine neuen Karten.
+Erster Schritt ist das Abhören; Spracherkennung folgt später. Details: `02-lernmodell-lange-texte.md`.
 
 ---
 
@@ -274,6 +281,8 @@ card          (id, segment_id, card_type[1..4], anki_card_id, unlocked_at,
                state, due, stability, difficulty, reps, lapses, last_review)
 review        (id[ULID], card_id, reviewed_at, rating[1..4], answer_mode,
                duration_ms, device_id)            -- nur anhängen, nie ändern
+               -- answer_mode: reveal | type-initials | order-words |
+               --              recite-voice | partner | anki (aus Anki importiert)
 fsrs_config   (version, params[], desired_retention, updated_at)
 ```
 

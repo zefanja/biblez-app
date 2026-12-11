@@ -2,7 +2,7 @@
 // sql.js (web, tests) and the Capacitor SQLite plugin (iOS/Android).
 
 import { emptySnapshot, type CreatedCollection, type Snapshot } from "./engine";
-import { DEFAULT_SETTINGS, type Card, type Collection, type Review, type Segment, type Settings } from "./model";
+import { DEFAULT_SETTINGS, parseAnswerMode, type Card, type Collection, type Review, type Segment, type Settings } from "./model";
 
 export type SqlValue = string | number | null;
 
@@ -23,14 +23,14 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS collection (id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, translation TEXT, source TEXT NOT NULL, learn_reference INTEGER NOT NULL, created_at INTEGER NOT NULL, anki_deck_id INTEGER NOT NULL, anki_notetype_id INTEGER)`,
   `CREATE TABLE IF NOT EXISTS segment (id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collection(id) ON DELETE CASCADE, position INTEGER NOT NULL, verse_number TEXT NOT NULL, part TEXT NOT NULL, text TEXT NOT NULL, anki_note_id INTEGER NOT NULL, anki_guid TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER, help_since INTEGER)`,
-  `CREATE TABLE IF NOT EXISTS review (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES card(id) ON DELETE CASCADE, reviewed_at INTEGER NOT NULL, rating TEXT NOT NULL, duration_ms INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS review (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES card(id) ON DELETE CASCADE, reviewed_at INTEGER NOT NULL, rating TEXT NOT NULL, duration_ms INTEGER NOT NULL, answer_mode TEXT NOT NULL DEFAULT 'reveal')`,
   `CREATE INDEX IF NOT EXISTS ix_segment_collection ON segment(collection_id)`,
   `CREATE INDEX IF NOT EXISTS ix_card_segment ON card(segment_id)`,
   `CREATE INDEX IF NOT EXISTS ix_review_card ON review(card_id)`,
@@ -46,6 +46,9 @@ export async function initSchema(db: SqlDriver): Promise<void> {
   // v3: card.help_since (a resting stage brought back as help)
   const cardColumns = await db.all<{ name: string }>("PRAGMA table_info(card)");
   if (!cardColumns.some((c) => c.name === "help_since")) migrations.push(st("ALTER TABLE card ADD COLUMN help_since INTEGER"));
+  // v4: review.answer_mode (all earlier reviews were "uncover and rate")
+  const reviewColumns = await db.all<{ name: string }>("PRAGMA table_info(review)");
+  if (!reviewColumns.some((c) => c.name === "answer_mode")) migrations.push(st("ALTER TABLE review ADD COLUMN answer_mode TEXT NOT NULL DEFAULT 'reveal'"));
   migrations.push(st("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)", [String(SCHEMA_VERSION)]));
   await db.batch(migrations);
 }
@@ -78,7 +81,7 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   }));
   snap.reviews = reviews.map((r) => ({
     id: String(r.id), cardId: String(r.card_id), reviewedAt: num(r.reviewed_at), rating: r.rating === "again" ? "again" : "good",
-    durationMs: num(r.duration_ms),
+    durationMs: num(r.duration_ms), answerMode: parseAnswerMode(r.answer_mode),
   }));
   return snap;
 }
@@ -104,7 +107,9 @@ const cardStatements = (cards: Card[]) =>
       st("INSERT OR IGNORE INTO card (id, segment_id, stage, anki_card_id, unlocked_at, retired_at, help_since) VALUES (?, ?, ?, ?, ?, ?, ?)", [k.id, ...values]),
     ];
   });
-const reviewStatement = (r: Review) => st("INSERT INTO review VALUES (?, ?, ?, ?, ?)", [r.id, r.cardId, r.reviewedAt, r.rating, r.durationMs]);
+const reviewStatement = (r: Review) =>
+  st("INSERT INTO review (id, card_id, reviewed_at, rating, duration_ms, answer_mode) VALUES (?, ?, ?, ?, ?, ?)",
+    [r.id, r.cardId, r.reviewedAt, r.rating, r.durationMs, parseAnswerMode(r.answerMode)]);
 
 export async function saveCollection(db: SqlDriver, created: CreatedCollection): Promise<void> {
   await db.batch(collectionStatements(created));
@@ -170,6 +175,8 @@ export function makeBackup(snapshot: Snapshot, settings: Settings, now: number =
 export function parseBackup(json: string): Backup {
   const data = JSON.parse(json) as Partial<Backup>;
   if (data.format !== "biblez-backup" || data.version !== 1 || !data.snapshot) throw new Error("invalid_backup");
+  // backups written before answer modes existed: every review was "reveal"
+  data.snapshot.reviews = (data.snapshot.reviews ?? []).map((r) => ({ ...r, answerMode: parseAnswerMode(r.answerMode) }));
   return data as Backup;
 }
 

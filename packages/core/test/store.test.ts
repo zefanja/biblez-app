@@ -40,6 +40,43 @@ describe("SQLite store", () => {
     expect(restored.reviews).toEqual(snap.reviews);
   });
 
+  it("stores how a review was answered", async () => {
+    const db = await driver();
+    const created = createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses });
+    await saveCollection(db, created);
+    const snap = await loadSnapshot(db);
+    const [a, b] = snap.cards.filter((c) => c.stage === 1);
+    const first = applyReview(snap, a!.id, "good", 1000, 500);
+    const second = applyReview(snap, b!.id, "again", 2000, 800, DEFAULT_SETTINGS, "recite-voice");
+    expect(first.review.answerMode).toBe("reveal");
+    await saveReview(db, first.review, first.changedCards);
+    await saveReview(db, second.review, second.changedCards);
+    expect((await loadSnapshot(db)).reviews.map((r) => r.answerMode)).toEqual(["reveal", "recite-voice"]);
+  });
+
+  it("adds answer_mode to a v3 database and reads old rows as reveal", async () => {
+    const SQL = await initSqlJs();
+    const db = sqlJsDriver(new SQL.Database());
+    await initSchema(db);
+    const created = createCollection({ title: "x", verses: SAMPLES[0]!.verses });
+    await saveCollection(db, created);
+    // rebuild the review table as schema v3 had it (no answer_mode)
+    await db.run("DROP TABLE review");
+    await db.run("CREATE TABLE review (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES card(id) ON DELETE CASCADE, reviewed_at INTEGER NOT NULL, rating TEXT NOT NULL, duration_ms INTEGER NOT NULL)");
+    await db.run("INSERT INTO review VALUES ('old', ?, 1, 'good', 10)", [created.cards[0]!.id]);
+    await initSchema(db);
+    const snap = await loadSnapshot(db);
+    expect(snap.reviews).toEqual([{ id: "old", cardId: created.cards[0]!.id, reviewedAt: 1, rating: "good", durationMs: 10, answerMode: "reveal" }]);
+    expect(await db.all("SELECT value FROM meta WHERE key = 'schema_version'")).toEqual([{ value: "4" }]);
+  });
+
+  it("reads backups written before answer modes existed", async () => {
+    const snap = await loadSnapshot(await driver());
+    snap.reviews = [{ id: "r", cardId: "c", reviewedAt: 1, rating: "good", durationMs: 1 } as never];
+    const backup = parseBackup(JSON.stringify(makeBackup(snap, DEFAULT_SETTINGS)));
+    expect(backup.snapshot.reviews[0]!.answerMode).toBe("reveal");
+  });
+
   it("keeps a card's reviews when the card is saved again (unlock, rest, help)", async () => {
     const SQL = await initSqlJs();
     const db = sqlJsDriver(new SQL.Database());
@@ -47,8 +84,8 @@ describe("SQLite store", () => {
     const created = createCollection({ title: "x", verses: SAMPLES[0]!.verses });
     await saveCollection(db, created);
     const [c1, c2] = [created.cards[0]!, created.cards[1]!];
-    await saveReview(db, { id: "r1", cardId: c1.id, reviewedAt: 1, rating: "good", durationMs: 1 });
-    await saveReview(db, { id: "r2", cardId: c1.id, reviewedAt: 2, rating: "good", durationMs: 1 }, [{ ...c1, retiredAt: 3 }, { ...c2, unlockedAt: 4 }]);
+    await saveReview(db, { id: "r1", cardId: c1.id, reviewedAt: 1, rating: "good", durationMs: 1, answerMode: "reveal" });
+    await saveReview(db, { id: "r2", cardId: c1.id, reviewedAt: 2, rating: "good", durationMs: 1, answerMode: "reveal" }, [{ ...c1, retiredAt: 3 }, { ...c2, unlockedAt: 4 }]);
     await saveCards(db, [{ ...c1, retiredAt: null, helpSince: 5 }]);
     const snap = await loadSnapshot(db);
     expect(snap.reviews.map((r) => r.id)).toEqual(["r1", "r2"]);

@@ -54,12 +54,31 @@ export interface Card {
   helpSince?: number | null;
 }
 
+/**
+ * How a review was answered. Only the app knows this; Anki has no such field,
+ * so it never changes which card is reviewed or how it is scheduled.
+ * - reveal: shown, uncovered and rated by the learner (Nochmal / Gut)
+ * - type-initials: first letters typed as a help, rated by the learner
+ * - order-words: words put in order as a help, rated by the learner
+ * - recite-voice: recited aloud, rating suggested by speech recognition
+ * - partner: recited to someone who marked what was wrong
+ * - anki: imported from Anki's review log (how it was answered is unknown)
+ */
+export const ANSWER_MODES = ["reveal", "type-initials", "order-words", "recite-voice", "partner", "anki"] as const;
+export type AnswerMode = (typeof ANSWER_MODES)[number];
+
+/** Unknown or missing values (older databases and backups) count as "reveal". */
+export function parseAnswerMode(value: unknown): AnswerMode {
+  return typeof value === "string" && (ANSWER_MODES as readonly string[]).includes(value) ? (value as AnswerMode) : "reveal";
+}
+
 export interface Review {
   id: string;
   cardId: string;
   reviewedAt: number;
   rating: Rating;
   durationMs: number;
+  answerMode: AnswerMode;
 }
 
 export interface Settings {

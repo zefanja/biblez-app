@@ -1,5 +1,5 @@
 import { buildQueue, cardFace, fallbackCandidate, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { remindersSupported, requestReminderPermission } from "../reminders";
@@ -30,8 +30,19 @@ export function Study({ collectionId }: { collectionId?: string }) {
   const [fallback, setFallback] = useState<Card | null>(null);
   const [toast, showToast, hideToast] = useToast();
   const shownAt = useRef(Date.now());
+  const cardRef = useRef<HTMLElement>(null);
+  const answerRef = useRef<HTMLDivElement>(null);
 
   const face = useMemo(() => (current ? cardFace(app.snapshot, current) : null), [current, app.snapshot]);
+
+  // Like Anki: a new card shows its prompt (the end of the context), the
+  // revealed card scrolls to the answer line. Only the card scrolls, not the buttons.
+  useLayoutEffect(() => {
+    const box = cardRef.current;
+    if (!box) return;
+    if (revealed && answerRef.current) box.scrollTo({ top: answerRef.current.offsetTop - 12, behavior: "smooth" });
+    else if (!revealed) box.scrollTop = box.scrollHeight;
+  }, [current, revealed]);
 
   const advance = useCallback(() => {
     const n = nextCard(collectionId);
@@ -114,7 +125,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
         </div>
       )}
 
-      <section className="study-card" aria-live="polite">
+      <section className="study-card" aria-live="polite" ref={cardRef}>
         {face.context.length > 0 && <span className="verse small context">{face.context.join(" ")}</span>}
         {face.prompt !== null ? (
           <span className="verse" style={{ letterSpacing: face.stage === 2 ? "1.5px" : undefined }}>{face.prompt}</span>
@@ -123,25 +134,25 @@ export function Study({ collectionId }: { collectionId?: string }) {
         )}
         {revealed && (
           <>
-            <div className="divider" />
+            <div className="divider" ref={answerRef} />
             <span className="verse answer">
               {face.answerLines.map((line, i) => <span key={i} style={{ display: "block" }}>{line}</span>)}
             </span>
           </>
         )}
+        {revealed && similarTo(app.snapshot, face.segment.id).map(({ pair, otherId }) => {
+          const other = app.snapshot.segments.find((s) => s.id === otherId);
+          return other ? (
+            <div key={pair.id} className="tip">
+              <Icon name="bulb" size={20} />
+              <span>
+                <b>{t("similarRecall", { ref: chunkLabel(app.snapshot, other) })}</b>
+                {pair.note ? ` · ${pair.note}` : ""}
+              </span>
+            </div>
+          ) : null;
+        })}
       </section>
-      {revealed && similarTo(app.snapshot, face.segment.id).map(({ pair, otherId }) => {
-        const other = app.snapshot.segments.find((s) => s.id === otherId);
-        return other ? (
-          <div key={pair.id} className="tip">
-            <Icon name="bulb" size={20} />
-            <span>
-              <b>{t("similarRecall", { ref: chunkLabel(app.snapshot, other) })}</b>
-              {pair.note ? ` · ${pair.note}` : ""}
-            </span>
-          </div>
-        ) : null;
-      })}
 
       {!revealed ? (
         <div className="stack">

@@ -37,6 +37,11 @@ page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const step = (msg) => console.log("✓", msg);
+// Reload only after the web database finished writing to IndexedDB (it saves asynchronously).
+const reload = async () => {
+  await page.evaluate(() => window.biblezFlush?.());
+  await page.reload();
+};
 
 try {
   await page.goto(`${base}/`);
@@ -73,7 +78,7 @@ try {
   await page.getByRole("heading", { name: "Heute" }).waitFor();
   await shot("06-today"); step("today screen");
 
-  await page.reload();
+  await reload();
   await page.getByRole("heading", { name: "Heute" }).waitFor();
   const persisted = await page.getByText("Johannes 3,16").first().isVisible();
   if (!persisted) throw new Error("collection not persisted after reload");
@@ -218,7 +223,7 @@ try {
   const stage3 = page.getByRole("group", { name: "Abschnitte auf Stufe 3" });
   if ((await stage3.textContent())?.replace(/\D/g, "") !== "3") throw new Error("stage-3 chunks not stored with the collection");
   await stage3.getByRole("button", { name: "−" }).click();
-  await page.reload();
+  await reload();
   if ((await page.getByRole("group", { name: "Abschnitte auf Stufe 3" }).textContent())?.replace(/\D/g, "") !== "2") throw new Error("stage-3 change not persisted");
   step("chunks on stage 3: chosen when adding (3), changed in the collection (2), persisted");
   await page.getByRole("link", { name: /Ähnliche Stellen/ }).click();
@@ -230,11 +235,55 @@ try {
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.getByText("Merkhilfe aus dem Test").waitFor();
   await shot("16-similar");
-  await page.reload();
+  await reload();
   await page.getByText("Merkhilfe aus dem Test").waitFor();
   step("similar passages: pair with memory aid saved and persisted");
 
+  // Study on a small screen with a large font: only the card scrolls, buttons stay visible,
+  // revealing scrolls the card to the answer (like Anki)
   await page.goto(`${base}/#/settings`);
+  await page.getByRole("button", { name: "A++" }).click();
+  await page.setViewportSize({ width: 390, height: 560 });
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("link", { name: /^Psalm 23 6 Verse/ }).click();
+  await page.getByRole("button", { name: "Löschen" }).waitFor();
+  await page.getByRole("button", { name: "Lernen" }).click();
+  const revealBtn = page.getByRole("button", { name: "Aufdecken" });
+  await revealBtn.waitFor();
+  const layout = () => page.evaluate(() => {
+    const card = document.querySelector(".study-card");
+    const main = document.querySelector("main");
+    const buttons = [...document.querySelectorAll("main .btn")].map((b) => b.getBoundingClientRect().bottom);
+    return { cardScroll: card.scrollHeight - card.clientHeight, top: card.scrollTop, mainScroll: Math.max(main.scrollHeight - main.clientHeight, document.scrollingElement.scrollHeight - innerHeight), buttonsBottom: Math.max(...buttons), vh: innerHeight };
+  });
+  // answer cards until one overflows the card area
+  let l = await layout();
+  for (let i = 0; i < 20; i++) {
+    await revealBtn.click();
+    l = await layout();
+    if (l.cardScroll > 0) break;
+    await page.getByRole("button", { name: "Gut", exact: true }).click();
+    await revealBtn.waitFor();
+  }
+  if (l.cardScroll <= 0) throw new Error("no card long enough to test scrolling");
+  await page.waitForTimeout(600); // smooth scroll to the answer
+  l = await layout();
+  await shot("17-study-scroll");
+  if (l.mainScroll > 1) throw new Error(`the page scrolls (${l.mainScroll}px), not only the card`);
+  if (l.buttonsBottom > l.vh) throw new Error(`buttons below the screen (${l.buttonsBottom} > ${l.vh})`);
+  if (l.top <= 0) throw new Error("revealing did not scroll the card to the answer");
+  const answerTop = await page.evaluate(() => {
+    const card = document.querySelector(".study-card").getBoundingClientRect();
+    const hr = document.querySelector(".study-card .divider").getBoundingClientRect();
+    const box = document.querySelector(".study-card");
+    return { top: hr.top - card.top, atEnd: box.scrollTop + box.clientHeight >= box.scrollHeight - 2 };
+  });
+  // the answer line is at the top of the card – or the card is scrolled as far as it goes
+  if (answerTop.top < 0 || (answerTop.top > 60 && !answerTop.atEnd)) throw new Error(`answer not scrolled into view (${JSON.stringify(answerTop)})`);
+  step(`study: card scrolls (${l.cardScroll}px), buttons fixed, reveal scrolls to the answer`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/#/settings`);
+  await page.getByRole("button", { name: "A+", exact: true }).click();
 
   await page.getByRole("button", { name: "Dunkel" }).click();
   await page.goto(`${base}/#/`);

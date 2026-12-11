@@ -82,6 +82,7 @@ a { color: var(--accent); }
 .app { max-width: 520px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
 .screen { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: calc(24px + env(safe-area-inset-top)) 20px 24px; }
 .screen.with-tabs { padding-bottom: 104px; }
+.screen.fixed { flex: none; height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 .grow { flex: 1; }
 .row { display: flex; align-items: center; gap: 10px; }
 .between { justify-content: space-between; }
@@ -136,7 +137,7 @@ h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .bars { display: grid; gap: 4px; }
 .bars span { height: 6px; border-radius: 3px; background: var(--line); }
 
-.study-card { flex: 1; display: flex; flex-direction: column; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 24px; }
+.study-card { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; display: flex; flex-direction: column; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 24px; }
 .context { color: var(--context); }
 .answer { color: var(--accent); }
 .divider { height: 1px; background: var(--line); }

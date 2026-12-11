@@ -51,6 +51,10 @@ Alles auf einmal (Typen, Unit-Tests, Browser-Test):
 pnpm check
 ```
 
+GitHub Actions (`.github/workflows/test.yml`) führt bei jedem Push und Pull
+Request `pnpm check` und `pnpm verify:anki` aus. Bei einem fehlgeschlagenen
+Browser-Test liegen die Screenshots als Artefakt `e2e-screenshots` am Lauf.
+
 Anki-Kompatibilität (einmalig `python3 -m venv .venv && .venv/bin/pip install anki`):
 
 ```bash

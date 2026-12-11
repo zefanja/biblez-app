@@ -1,6 +1,6 @@
 import {
   chunkVerse, extractPassage, formatReference, isReference, parseReference, parseVerses, POPULAR_REFERENCES, validateReference,
-  type TranslationInfo, type Verse,
+  MAX_RECITE_LINES, MIN_RECITE_LINES, type TranslationInfo, type Verse,
 } from "@biblez/core";
 import { useEffect, useMemo, useState } from "react";
 import { go } from "../App";
@@ -8,7 +8,7 @@ import { DEFAULT_TRANSLATION, loadBook, loadIndex, loadTranslations } from "../b
 import { ChunkEditor } from "../ChunkEditor";
 import { useT, type T } from "../i18n";
 import { actions, useApp } from "../store";
-import { Icon, Switch } from "../ui";
+import { Icon, Stepper, Switch } from "../ui";
 
 const autoChunks = (verses: Verse[]) => verses.map((v) => chunkVerse(v.text));
 const EMPTY: Verse[] = [];
@@ -60,7 +60,7 @@ function useReferenceLookup(input: string, translation: TranslationInfo | undefi
 
 export function Add() {
   const t = useT();
-  const { snapshot, ui } = useApp();
+  const { snapshot, ui, settings } = useApp();
   const [mode, setMode] = useState<"reference" | "text">("reference");
   const [translations, setTranslations] = useState<TranslationInfo[]>([]);
   const [translationId, setTranslationId] = useState(ui.translation ?? DEFAULT_TRANSLATION[ui.lang]);
@@ -68,6 +68,7 @@ export function Add() {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [learnReference, setLearnReference] = useState(true);
+  const [reciteLines, setReciteLines] = useState(settings.reciteLines);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
@@ -97,8 +98,8 @@ export function Add() {
     setCreating(true);
     const id =
       mode === "reference" && translation
-        ? await actions.addCollection({ title: collectionTitle, verses, chunks, translation: translation.name, source: "bundled", learnReference })
-        : await actions.addCollection({ title: collectionTitle || verses[0]?.text.slice(0, 30) || "?", verses, chunks, source: "custom", learnReference });
+        ? await actions.addCollection({ title: collectionTitle, verses, chunks, translation: translation.name, source: "bundled", learnReference, reciteLines })
+        : await actions.addCollection({ title: collectionTitle || verses[0]?.text.slice(0, 30) || "?", verses, chunks, source: "custom", learnReference, reciteLines });
     go(`read/${id}`, true);
   };
 
@@ -181,14 +182,21 @@ export function Add() {
         </>
       )}
 
-      {verses.length > 1 && (
+      {chunkCount > 1 && (
         <div className="list">
-          <button className="list-row" onClick={() => setLearnReference(!learnReference)} aria-pressed={learnReference}>
-            {t("learnReference")}
-            <Switch on={learnReference} />
-          </button>
+          {verses.length > 1 && (
+            <button className="list-row" onClick={() => setLearnReference(!learnReference)} aria-pressed={learnReference}>
+              {t("learnReference")}
+              <Switch on={learnReference} />
+            </button>
+          )}
+          <div className="list-row">
+            <span>{t("reciteLines")}</span>
+            <Stepper label={t("reciteLines")} value={reciteLines} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={setReciteLines} />
+          </div>
         </div>
       )}
+      {chunkCount > 1 && <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesHint")}</span>}
       {mode === "text" && <span className="small muted">{t("privateText")}</span>}
       <div className="grow" />
       <button className="btn primary lg" onClick={create} disabled={creating || verses.length === 0 || duplicate}>{t("create")}</button>

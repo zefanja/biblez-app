@@ -23,6 +23,24 @@ export interface Collection {
    * from Anki; exports reuse it so Anki updates the existing notes. null = BibleZ's own.
    */
   ankiNotetypeId?: number | null;
+  /**
+   * Chunks said in a row on stage 3 ("How does it continue?"); as many come
+   * before as context. Same as "Lines to recite" in the Anki add-on.
+   * Missing = DEFAULT_RECITE_LINES.
+   */
+  reciteLines?: number;
+}
+
+export const DEFAULT_RECITE_LINES = 2;
+export const MIN_RECITE_LINES = 1;
+export const MAX_RECITE_LINES = 5;
+
+export function clampReciteLines(n: number): number {
+  return Number.isFinite(n) ? Math.min(MAX_RECITE_LINES, Math.max(MIN_RECITE_LINES, Math.round(n))) : DEFAULT_RECITE_LINES;
+}
+
+export function reciteLinesOf(collection: Pick<Collection, "reciteLines">): number {
+  return collection.reciteLines == null ? DEFAULT_RECITE_LINES : clampReciteLines(collection.reciteLines);
 }
 
 export interface Segment {
@@ -104,6 +122,8 @@ export interface Settings {
   newBrake: number;
   /** Reciting to a partner (and later by voice) writes reviews on due cards. */
   countRecitation: boolean;
+  /** Default "chunks on stage 3" for new collections (see Collection.reciteLines). */
+  reciteLines: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -116,6 +136,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fsrsParams: null,
   newBrake: 0,
   countRecitation: true,
+  reciteLines: DEFAULT_RECITE_LINES,
 };
 
 /**

@@ -105,7 +105,11 @@ Notiztyp nichts geändert werden.
   e „sondern das ewige Leben haben."
 - Der Nutzer kann die Teilung vor dem Anlegen anpassen (Abschnitte trennen oder zusammenlegen).
 - Jeder Abschnitt ist eine Anki-Notiz (`verse_part` a, b, c …). Als Kontext
-  zeigt die Vorderseite die bis zu 2 vorherigen Abschnitte, wie im Plugin.
+  zeigt die Vorderseite die bis zu N vorherigen Abschnitte; auf Stufe 3
+  („Wie geht es weiter?“) sagt man N Abschnitte am Stück auf (Felder `front`
+  und `back`, wie „Lines to recite“ im Plugin). N ist pro Sammlung
+  einstellbar (1–5, Standard 2): beim Hinzufügen, in der Sammlung und als
+  Vorgabe in den Einstellungen. Der Anki-Import liest N aus den Feldern.
 
 ### 4.3 Eine Stufe nach der anderen
 

@@ -49,6 +49,34 @@ describe("collections", () => {
     expect(face.reference).toBe("Johannes 3,16c");
     expect(face.context).toEqual(["Also hat Gott die Welt geliebt,", "daß er seinen eingeborenen Sohn gab,"]);
     expect(face.prompt).toBe("au_ da_ all_, di_ a_ ih_ glaube_,");
+    expect(face.answerLines).toEqual(["auf daß alle, die an ihn glauben,"]);
+  });
+
+  it("asks for the next two chunks on stage 3, like the add-on's Card 4", () => {
+    const snap = setup();
+    const stage3 = (i: number) => cardFace(snap, snap.cards.find((c) => c.stage === 3 && c.segmentId === snap.segments[i]!.id)!);
+    const face = stage3(2);
+    expect(face.prompt).toBeNull();
+    expect(face.answerLines).toEqual(["auf daß alle, die an ihn glauben,", "nicht verloren werden,"]);
+    expect(face.answer).toBe("auf daß alle, die an ihn glauben, nicht verloren werden,");
+    // the last chunk has nothing after it
+    expect(stage3(4).answerLines).toEqual(["sondern das ewige Leben haben."]);
+    // per collection: three chunks in a row, three before as context
+    snap.collections[0]!.reciteLines = 3;
+    expect(stage3(1).answerLines).toHaveLength(3);
+    expect(stage3(3).context).toHaveLength(3);
+    snap.collections[0]!.reciteLines = 1;
+    expect(stage3(2).answerLines).toEqual(["auf daß alle, die an ihn glauben,"]);
+    expect(stage3(2).context).toEqual(["daß er seinen eingeborenen Sohn gab,"]);
+    // collections from before the setting existed behave like the add-on's default
+    delete snap.collections[0]!.reciteLines;
+    expect(stage3(2).answerLines).toHaveLength(2);
+  });
+
+  it("takes the default for new collections from the settings", () => {
+    const s = SAMPLES[0]!;
+    expect(createCollection({ title: "x", verses: s.verses }, T0, { ...DEFAULT_SETTINGS, reciteLines: 4 }).collection.reciteLines).toBe(4);
+    expect(createCollection({ title: "x", verses: s.verses, reciteLines: 9 }, T0).collection.reciteLines).toBe(5);
   });
 });
 

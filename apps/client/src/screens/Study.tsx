@@ -124,7 +124,9 @@ export function Study({ collectionId }: { collectionId?: string }) {
         {revealed && (
           <>
             <div className="divider" />
-            <span className="verse answer">{face.answer}</span>
+            <span className="verse answer">
+              {face.answerLines.map((line, i) => <span key={i} style={{ display: "block" }}>{line}</span>)}
+            </span>
           </>
         )}
       </section>

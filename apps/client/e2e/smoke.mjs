@@ -117,6 +117,8 @@ try {
   await page.getByLabel("Stelle").fill("");
   await page.getByRole("button", { name: "Psalm 23" }).click();
   await page.getByText(/6 Verse, \d+ Abschnitte erkannt/).waitFor();
+  await page.getByRole("group", { name: "Abschnitte auf Stufe 3" }).getByRole("button", { name: "+" }).click();
+  if ((await page.getByRole("group", { name: "Abschnitte auf Stufe 3" }).textContent())?.replace(/\D/g, "") !== "3") throw new Error("stage-3 stepper did not change");
   if (!(await page.getByText("The LORD is my shepherd;", { exact: true }).count())) throw new Error("KJV Psalm 23 missing");
   await page.getByRole("button", { name: "Sammlung anlegen" }).click();
   await page.getByText("Lies den Vers in Ruhe").waitFor();
@@ -188,7 +190,8 @@ try {
 
   await page.goto(`${base}/#/settings`);
   // the daily limit goes to older collections first (Philipper: 7 chunks); leave 5 for Psalm 23
-  for (let i = 0; i < 12; i++) await page.getByRole("button", { name: "+", exact: true }).click();
+  const morePerDay = page.locator(".list-row", { hasText: "Neue Abschnitte pro Tag" }).getByRole("button", { name: "+", exact: true });
+  for (let i = 0; i < 12; i++) await morePerDay.click();
   await page.goto(`${base}/#/verses`);
   await page.getByRole("link", { name: /^Psalm 23 6 Verse/ }).click();
   await page.getByRole("link", { name: "Neue Abschnitte einprägen" }).click();
@@ -212,6 +215,12 @@ try {
 
   await page.goto(`${base}/#/verses`);
   await page.getByRole("link", { name: /^Psalm 23 6 Verse/ }).click();
+  const stage3 = page.getByRole("group", { name: "Abschnitte auf Stufe 3" });
+  if ((await stage3.textContent())?.replace(/\D/g, "") !== "3") throw new Error("stage-3 chunks not stored with the collection");
+  await stage3.getByRole("button", { name: "−" }).click();
+  await page.reload();
+  if ((await page.getByRole("group", { name: "Abschnitte auf Stufe 3" }).textContent())?.replace(/\D/g, "") !== "2") throw new Error("stage-3 change not persisted");
+  step("chunks on stage 3: chosen when adding (3), changed in the collection (2), persisted");
   await page.getByRole("link", { name: /Ähnliche Stellen/ }).click();
   await page.getByRole("button", { name: "Paar anlegen" }).click();
   const selects = page.locator("select.field");

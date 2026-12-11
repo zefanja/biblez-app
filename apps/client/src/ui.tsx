@@ -65,6 +65,17 @@ export function VerseBars({ values }: { values: number[] }) {
   );
 }
 
+/** − n + control (44px touch targets via .stepper). */
+export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <span className="stepper" role="group" aria-label={label}>
+      <button aria-label="−" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min}>−</button>
+      <span aria-live="polite">{value}</span>
+      <button aria-label="+" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max}>+</button>
+    </span>
+  );
+}
+
 export function Switch({ on }: { on: boolean }) {
   return <span className={`switch${on ? " on" : ""}`} aria-hidden="true" />;
 }

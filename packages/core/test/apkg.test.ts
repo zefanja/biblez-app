@@ -51,5 +51,17 @@ describe("Anki export", async () => {
     expect(f2.front).toBe("16 Also hat Gott die Welt geliebt,<br>daß er seinen eingeborenen Sohn gab,<br>");
     expect(f2.last_letters).toBe("au_ da_ all_, di_ a_ ih_ glaube_,");
     expect(f2.first_letters).toBe("a d a, d a i g,");
+    expect(f2.back).toBe("auf daß alle, die an ihn glauben,<br>nicht verloren werden,<br>");
+  });
+
+  it("uses the collection's chunks on stage 3 for front and back", () => {
+    const c = createCollection({ title: "Johannes 3,16", verses: SAMPLES[0]!.verses, reciteLines: 3 }, now);
+    expect(c.collection.reciteLines).toBe(3);
+    const f3 = noteFields(c.collection, c.segments, 3);
+    expect(f3.front.split("<br>").filter(Boolean)).toHaveLength(3);
+    expect(f3.back).toBe("nicht verloren werden,<br>sondern das ewige Leben haben.<br>");
+    const one = noteFields({ ...c.collection, reciteLines: 1 }, c.segments, 3);
+    expect(one.front).toBe("auf daß alle, die an ihn glauben,<br>");
+    expect(one.back).toBe("nicht verloren werden,<br>");
   });
 });

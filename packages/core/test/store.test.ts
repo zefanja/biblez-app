@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyReview, createCollection, deleteCollection, initSchema, isEmpty, loadMeta, loadSettings, loadSnapshot, makeBackup,
   parseBackup, restoreBackup, saveCards, saveCollection, saveMeta, saveReview, saveSettings, SAMPLES, DEFAULT_SETTINGS, sqlJsDriver,
-  SCHEMA_VERSION, type SqlDriver,
+  SCHEMA_VERSION, saveReciteLines, type SqlDriver,
 } from "../src";
 
 async function driver(): Promise<SqlDriver> {
@@ -38,6 +38,22 @@ describe("SQLite store", () => {
     const restored = await loadSnapshot(db);
     expect(restored.cards).toHaveLength(snap.cards.length);
     expect(restored.reviews).toEqual(snap.reviews);
+  });
+
+  it("stores and changes a collection's chunks on stage 3", async () => {
+    const db = await driver();
+    const created = createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses, reciteLines: 3 });
+    await saveCollection(db, created);
+    const res = applyReview(await loadSnapshot(db), created.cards[0]!.id, "good", Date.now(), 100);
+    await saveReview(db, res.review, res.changedCards);
+    expect((await loadSnapshot(db)).collections[0]!.reciteLines).toBe(3);
+    await saveReciteLines(db, created.collection.id, 1);
+    const snap = await loadSnapshot(db);
+    expect(snap.collections[0]!.reciteLines).toBe(1);
+    expect(snap.reviews).toHaveLength(1); // an UPDATE, nothing cascaded
+    // older rows without the column value read as "not set" (default 2)
+    await db.run("UPDATE collection SET recite_lines = NULL");
+    expect((await loadSnapshot(db)).collections[0]!.reciteLines).toBeUndefined();
   });
 
   it("stores how a review was answered", async () => {

@@ -6,6 +6,7 @@ import { ankiGuid, nextAnkiId, uid } from "./ids";
 import {
   DEFAULT_SETTINGS,
   STAGES,
+  type AnswerMode,
   type Card,
   type Collection,
   type Rating,
@@ -223,10 +224,11 @@ export function applyReview(
   now: number = Date.now(),
   durationMs = 0,
   settings: Settings = DEFAULT_SETTINGS,
+  answerMode: AnswerMode = "reveal",
 ): ReviewResult {
   const card = snapshotIndex(snapshot).cardById.get(cardId);
   if (!card) throw new Error(`unknown card ${cardId}`);
-  const review: Review = { id: uid(now), cardId, reviewedAt: now, rating, durationMs: Math.max(0, Math.round(durationMs)) };
+  const review: Review = { id: uid(now), cardId, reviewedAt: now, rating, durationMs: Math.max(0, Math.round(durationMs)), answerMode };
   snapshot.reviews.push(review);
   const status = cardStatus(snapshot, card, now, settings);
   const changedCards: Card[] = [];

@@ -63,6 +63,7 @@ describe("Anki import (real exports of add-on cards, Anki 26.09)", async () => {
     const resetCard = created.flatMap((c) => c.cards).find((k) => k.ankiCardId === expected.resetCard);
     if (resetCard) expect(reviews.filter((r) => r.cardId === resetCard.id)).toHaveLength(0);
     expect(reviews.some((r) => r.rating === "again")).toBe(true);
+    expect(reviews.every((r) => r.answerMode === "anki")).toBe(true);
   });
 
   it("keeps exactly one active stage per segment (the highest one studied)", () => {

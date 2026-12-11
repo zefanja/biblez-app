@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import {
   applyReview, applyStageMode, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   importAnkiPackage, makeBackup, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
-  saveReview, saveSettings, type AnkiImportResult, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
+  saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
 
@@ -124,9 +124,9 @@ export const actions = {
     return created.collection.id;
   },
 
-  async review(cardId: string, rating: Rating, durationMs: number): Promise<ReviewResult> {
+  async review(cardId: string, rating: Rating, durationMs: number, answerMode: AnswerMode = "reveal"): Promise<ReviewResult> {
     const snapshot = cloneSnapshot(state.snapshot);
-    const result = applyReview(snapshot, cardId, rating, Date.now(), durationMs, state.settings);
+    const result = applyReview(snapshot, cardId, rating, Date.now(), durationMs, state.settings, answerMode);
     try {
       await saveReview(db(), result.review, result.changedCards);
     } catch (e) {

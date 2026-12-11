@@ -170,8 +170,19 @@ export const actions = {
 
   /** Brings a resting stage back as help (due right away, rests again once it sits). */
   async reactivate(card: Card) {
-    await saveCards(db(), [reactivate({ ...card }, Date.now())]);
-    await reload();
+    // Only this card changes: update it in memory instead of reloading the whole
+    // database (slow with a large imported review history).
+    const snapshot = cloneSnapshot(state.snapshot);
+    const target = snapshot.cards.find((c) => c.id === card.id);
+    if (!target) return;
+    reactivate(target, Date.now());
+    try {
+      await saveCards(db(), [target]);
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+    emit({ snapshot });
   },
 
   async deleteCollection(id: string) {

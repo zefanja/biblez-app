@@ -64,7 +64,7 @@ export function AccountCard({ onToast }: { onToast: (m: string) => void }) {
           <span className="small muted" style={{ overflowWrap: "anywhere" }}>@{session.user.username} · {host(account.server)}</span>
         </span>
       </div>
-      <span className="small muted" style={{ lineHeight: 1.5 }}>{t("accSyncSoon")}</span>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>{t("accDataStays")}</span>
       <div className="grid2">
         <a className="btn soft" href={manageUrl(account.server)} target="_blank" rel="noopener noreferrer">{t("accManage")}</a>
         <button

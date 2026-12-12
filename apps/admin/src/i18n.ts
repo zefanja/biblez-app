@@ -199,7 +199,7 @@ const de = {
   currentPassword: "Aktuelles Passwort",
   passwordChanged: "Passwort geändert. Andere Geräte wurden abgemeldet.",
   signedInAs: "Angemeldet als {name} ({username})",
-  memberIntro: "Hier verwaltest du dein Konto. Bald kannst du dich damit auch in der BibleZ-App anmelden.",
+  memberIntro: "Hier verwaltest du dein Konto.",
 
   // errors (codes from the server)
   "err.wrongCredentials": "Benutzername oder Passwort stimmt nicht.",
@@ -422,7 +422,7 @@ const en: Record<Key, string> = {
   currentPassword: "Current password",
   passwordChanged: "Password changed. Other devices were signed out.",
   signedInAs: "Signed in as {name} ({username})",
-  memberIntro: "Manage your account here. Soon you will also use it to sign in to the BibleZ app.",
+  memberIntro: "Manage your account here.",
 
   "err.wrongCredentials": "User name or password is wrong.",
   "err.accountDisabled": "This account is disabled.",

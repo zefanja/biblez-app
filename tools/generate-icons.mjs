@@ -3,6 +3,7 @@
 //
 // Android: launcher (legacy, round, adaptive foreground, monochrome), notification icon, splash screens
 // Web:     favicon, apple-touch-icon, PWA icons (any + maskable)
+// iOS:     app icon 1024 in the Xcode asset catalog (apps/client/ios)
 // Stores:  Play Store 512, iOS App Store 1024 (design/icon/out/)
 
 import { execFileSync } from "node:child_process";
@@ -81,6 +82,12 @@ for (const dir of readdirSync(res).filter((d) => d.startsWith("drawable"))) {
   await render("icon-foreground.svg", file, { w, h, background: TEAL, inner: Math.round(Math.min(w, h) * 0.55) });
 }
 
+// ---- iOS splash (2732×2732, cropped to the screen by the launch storyboard), same look as Android
+const iosSplash = join(root, "apps", "client", "ios", "App", "App", "Assets.xcassets", "Splash.imageset");
+for (const name of ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"]) {
+  await render("icon-foreground.svg", join(iosSplash, name), { w: 2732, background: TEAL, inner: Math.round(2732 * 0.25) });
+}
+
 // ---- Web / PWA
 copyFileSync(join(src, "favicon.svg"), join(pub, "favicon.svg"));
 await render("icon-full.svg", join(pub, "apple-touch-icon.png"), { w: 180 });
@@ -91,6 +98,12 @@ await render("icon-maskable.svg", join(pub, "icon-maskable-512.png"), { w: 512 }
 // ---- Store artwork
 await render("icon-full.svg", join(out, "play-store-512.png"), { w: 512 });
 await render("icon-full.svg", join(out, "ios-appicon-1024.png"), { w: 1024, background: TEAL });
+
+// ---- iOS app icon (single 1024 image, no transparency; Xcode derives the other sizes)
+copyFileSync(
+  join(out, "ios-appicon-1024.png"),
+  join(root, "apps", "client", "ios", "App", "App", "Assets.xcassets", "AppIcon.appiconset", "AppIcon-512@2x.png"),
+);
 
 await browser.close();
 console.log("icons generated");

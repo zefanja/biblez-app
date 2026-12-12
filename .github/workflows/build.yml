@@ -1,0 +1,226 @@
+# Builds the app packages for Android and iOS.
+#
+# Android: signed release (.aab for Google Play + .apk) when the keystore secrets are set,
+#          otherwise a debug APK.
+# iOS:     with the App Store Connect API key secrets: signed archive (.ipa), optionally
+#          uploaded to TestFlight; without them: an unsigned simulator build (proves it compiles).
+#
+# Runs on version tags (v1.2.3 → also creates a GitHub release with the APK), manually
+# (Actions → Build → Run workflow) and on pull requests that touch the native projects.
+# Secrets and setup: docs/ENTWICKLUNG.md, section "Builds in GitHub Actions".
+name: Build
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/build.yml"
+      - "apps/client/android/**"
+      - "apps/client/ios/**"
+      - "apps/client/package.json"
+      - "apps/client/capacitor.config.ts"
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Upload the iOS build to TestFlight (needs the App Store Connect secrets)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: pnpm install --frozen-lockfile
+
+      # Bible sources (~55 MB, pinned commits, SHA-256 checked) – cached between runs
+      - uses: actions/cache@v4
+        with:
+          path: .cache/bibles
+          key: bibles-${{ hashFiles('packages/core/scripts/build-bibles.ts') }}
+
+      - run: pnpm bibles
+
+      - name: Web build + Capacitor sync
+        run: |
+          pnpm --filter @biblez/client build
+          cd apps/client && npx cap sync android
+
+      - name: Restore upload keystore
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "BIBLEZ_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Gradle build
+        working-directory: apps/client/android
+        env:
+          BIBLEZ_KEYSTORE_PASSWORD: ${{ secrets.BIBLEZ_KEYSTORE_PASSWORD }}
+          BIBLEZ_KEY_ALIAS: ${{ secrets.BIBLEZ_KEY_ALIAS }}
+          BIBLEZ_KEY_PASSWORD: ${{ secrets.BIBLEZ_KEY_PASSWORD }}
+        run: |
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            ./gradlew bundleRelease assembleRelease
+          else
+            echo "::notice::No keystore secrets – building a debug APK"
+            ./gradlew assembleDebug
+          fi
+
+      - name: Collect packages
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p dist-android
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            cp apps/client/android/app/build/outputs/bundle/release/app-release.aab "dist-android/BibleZ-$VERSION.aab"
+            cp "$(ls apps/client/android/app/build/outputs/apk/release/app-release*.apk | head -1)" "dist-android/BibleZ-$VERSION.apk"
+          else
+            cp apps/client/android/app/build/outputs/apk/debug/app-debug.apk "dist-android/BibleZ-$VERSION-debug.apk"
+          fi
+          ls -la dist-android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist-android/
+          if-no-files-found: error
+
+  ios:
+    name: iOS
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      HAS_APPLE_KEY: ${{ secrets.APPSTORE_KEY_ID != '' && secrets.APPSTORE_ISSUER_ID != '' && secrets.APPSTORE_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
+      UPLOAD: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.testflight == true }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: xcodebuild -version
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/cache@v4
+        with:
+          path: .cache/bibles
+          key: bibles-${{ hashFiles('packages/core/scripts/build-bibles.ts') }}
+
+      - run: pnpm bibles
+
+      - name: Web build + Capacitor sync (pod install)
+        run: |
+          pnpm --filter @biblez/client build
+          cd apps/client && npx cap sync ios
+
+      - name: Simulator build (unsigned)
+        if: env.HAS_APPLE_KEY != 'true'
+        working-directory: apps/client/ios/App
+        run: |
+          echo "::notice::No App Store Connect secrets – building an unsigned simulator app"
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -n 30
+          VERSION=$(node -p "require('../../../../package.json').version")
+          mkdir -p "$GITHUB_WORKSPACE/dist-ios"
+          cd "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator"
+          zip -qry "$GITHUB_WORKSPACE/dist-ios/BibleZ-$VERSION-simulator.zip" App.app
+
+      - name: Signed archive (+ TestFlight upload)
+        if: env.HAS_APPLE_KEY == 'true'
+        working-directory: apps/client/ios/App
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s' "$KEY_P8" > "$KEY_PATH"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY_PATH -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER_ID"
+          VERSION=$(node -p "require('../../../../package.json').version")
+          DEST=export
+          [ "$UPLOAD" = "true" ] && DEST=upload
+
+          # build number must grow with every upload: the workflow run number
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/BibleZ.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            $AUTH archive | tail -n 30
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/BibleZ.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" $AUTH
+          mkdir -p "$GITHUB_WORKSPACE/dist-ios"
+          cp "$RUNNER_TEMP"/export/*.ipa "$GITHUB_WORKSPACE/dist-ios/BibleZ-$VERSION.ipa" 2>/dev/null || true
+          [ "$DEST" = "upload" ] && echo "::notice::Uploaded build ${{ github.run_number }} to App Store Connect (TestFlight)"
+          rm -f "$KEY_PATH"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: dist-ios/
+          if-no-files-found: warn
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: dist
+
+      - name: Create release with the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/*.apk \
+            --repo "${{ github.repository }}" --title "BibleZ ${{ github.ref_name }}" --generate-notes

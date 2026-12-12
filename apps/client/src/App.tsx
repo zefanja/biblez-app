@@ -1,6 +1,7 @@
 import { collectionProgress } from "@biblez/core";
 import { useEffect, useSyncExternalStore } from "react";
 import { useT } from "./i18n";
+import { AccountScreen } from "./screens/Account";
 import { Add } from "./screens/Add";
 import { CollectionDetail, Verses } from "./screens/Verses";
 import { Read, Welcome } from "./screens/Onboarding";
@@ -178,6 +179,10 @@ export function App() {
       content = <Progress />;
       tabs = "progress";
       wide = true;
+      break;
+    case "account":
+      content = <AccountScreen />;
+      section = "settings";
       break;
     case "settings":
       content = <SettingsScreen />;

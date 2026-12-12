@@ -5,6 +5,7 @@ export * from "./longtext";
 export * from "./progress";
 export * from "./sort";
 export * from "./store";
+export * from "./sync";
 export { sqlJsDriver } from "./store-sqljs";
 export { capacitorSqliteDriver, type CapacitorSqliteConnection } from "./store-capacitor";
 export * from "./samples";

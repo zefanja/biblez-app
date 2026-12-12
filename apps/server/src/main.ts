@@ -1,0 +1,56 @@
+// BibleZ account server: JSON API under /api, admin dashboard under /admin.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { bootstrapAdmin } from "./accounts";
+import { APP_ORIGINS, createApp } from "./app";
+import { config } from "./config";
+import { openDb } from "./db";
+
+const db = openDb(config.db);
+const app = createApp(db, { secureCookies: config.secureCookies, appOrigins: [...APP_ORIGINS, ...config.appOrigins] });
+
+if (config.adminDir) {
+  const index = readFileSync(join(config.adminDir, "index.html"), "utf8");
+  app.get("/", (c) => c.redirect("/admin/"));
+  app.get("/admin", (c) => c.redirect("/admin/"));
+  app.use(
+    "/admin/assets/*",
+    serveStatic({ root: config.adminDir, rewriteRequestPath: (p) => p.replace(/^\/admin/, ""), onFound: (_p, c) => c.header("Cache-Control", "public, max-age=31536000, immutable") }),
+  );
+  app.use("/admin/*", serveStatic({ root: config.adminDir, rewriteRequestPath: (p) => p.replace(/^\/admin/, "") }));
+  // hash routing: every other path under /admin gets the app shell
+  app.get("/admin/*", (c) => {
+    c.header("Cache-Control", "no-cache");
+    return c.html(index);
+  });
+}
+
+const boot = bootstrapAdmin(db, config.adminUser);
+if (boot) {
+  const until = new Date(boot.setupExpiresAt).toISOString().slice(0, 10);
+  console.log(
+    [
+      "",
+      "────────────────────────────────────────────────────────",
+      " BibleZ: erstes Admin-Konto angelegt / first admin created",
+      `   Benutzername / user name:      ${boot.username}`,
+      `   Einrichtungscode / setup code: ${boot.setupCode}`,
+      `   gültig bis / valid until:      ${until}`,
+      " Öffne /admin/ → „Konto einrichten“ / “Set up account”.",
+      "────────────────────────────────────────────────────────",
+      "",
+    ].join("\n"),
+  );
+}
+
+serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
+  console.log(`BibleZ server on http://${config.host}:${info.port} (db: ${config.db}${config.adminDir ? `, dashboard: ${config.adminDir}` : ", no dashboard build"})`);
+});
+
+for (const sig of ["SIGINT", "SIGTERM"] as const)
+  process.on(sig, () => {
+    db.close();
+    process.exit(0);
+  });

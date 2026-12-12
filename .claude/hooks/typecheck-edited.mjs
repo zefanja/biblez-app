@@ -13,7 +13,7 @@ const file = input.tool_input?.file_path;
 if (!file || !/\.(ts|tsx)$/.test(file)) process.exit(0);
 
 const rel = relative(root, file);
-const pkg = ["packages/core", "apps/client"].find((p) => rel.startsWith(p + "/"));
+const pkg = ["packages/core", "apps/client", "apps/server", "apps/admin"].find((p) => rel.startsWith(p + "/"));
 if (!pkg) process.exit(0);
 
 try {

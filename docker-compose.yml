@@ -1,6 +1,9 @@
-# BibleZ web app – e.g. as a Portainer stack from this Git repository.
+# BibleZ – e.g. as a Portainer stack from this Git repository.
 # Portainer: Stacks → Add stack → Repository, compose path "docker-compose.yml",
 # enable "Automatic updates" (polling) so every new commit on main is rebuilt and redeployed.
+#
+#   biblez         web app (nginx); forwards /api and /admin to the account server
+#   biblez-server  accounts, groups, admin dashboard (/admin); data in the volume biblez-data
 services:
   biblez:
     build:
@@ -13,3 +16,27 @@ services:
     restart: unless-stopped
     ports:
       - "${BIBLEZ_PORT:-8080}:80"
+    depends_on:
+      - biblez-server
+
+  biblez-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: server
+    image: biblez-server:latest
+    pull_policy: build
+    container_name: biblez-server
+    restart: unless-stopped
+    environment:
+      # user name of the first admin (created on the first start; the setup code is in the log)
+      BIBLEZ_ADMIN_USER: "${BIBLEZ_ADMIN_USER:-admin}"
+      # auto: Secure cookies when the request came in over HTTPS (X-Forwarded-Proto)
+      BIBLEZ_SECURE_COOKIES: "${BIBLEZ_SECURE_COOKIES:-auto}"
+      # further origins that may sign in with a token (the Android/iOS apps are always allowed)
+      BIBLEZ_APP_ORIGINS: "${BIBLEZ_APP_ORIGINS:-}"
+    volumes:
+      - biblez-data:/data
+
+volumes:
+  biblez-data:

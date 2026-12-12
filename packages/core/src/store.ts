@@ -1,6 +1,7 @@
 // SQLite persistence behind a tiny driver interface, so the same code runs on
 // sql.js (web, tests) and the Capacitor SQLite plugin (iOS/Android).
 
+import { collectionDeleteStatements, quietly, syncSchema } from "./sync";
 import { emptySnapshot, type CreatedCollection, type Snapshot } from "./engine";
 import { clampReciteLines, DEFAULT_SETTINGS, parseAnswerMode, type AnkiNotetypeLayout, type Card, type Collection, type Review, type Segment, type Settings, type SimilarPair } from "./model";
 
@@ -23,7 +24,7 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -40,6 +41,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS review_undo (review_id TEXT PRIMARY KEY REFERENCES review(id) ON DELETE CASCADE, undone_at INTEGER NOT NULL)`,
   // v9: shape of the user's Anki note types (JSON), so exports match them exactly
   `CREATE TABLE IF NOT EXISTS anki_notetype (id INTEGER PRIMARY KEY, layout TEXT NOT NULL)`,
+  // v11: sync between devices – outbox of changed rows and the triggers that fill it (sync.ts)
+  ...syncSchema(),
 ];
 
 export async function initSchema(db: SqlDriver): Promise<void> {
@@ -208,15 +211,13 @@ export async function saveImport(db: SqlDriver, created: CreatedCollection[], re
   await db.batch([...created.flatMap(collectionStatements), ...reviews.map(reviewStatement), ...notetypeStatements(notetypes)]);
 }
 
+/**
+ * Deletes a collection with its chunks, cards and reviews. For sync only the collection's
+ * own deletion is recorded (one tombstone); its children go quietly.
+ */
 export async function deleteCollection(db: SqlDriver, collectionId: string): Promise<void> {
-  await db.batch([
-    st("DELETE FROM similar_pair WHERE segment_a_id IN (SELECT id FROM segment WHERE collection_id = ?) OR segment_b_id IN (SELECT id FROM segment WHERE collection_id = ?)", [collectionId, collectionId]),
-    st("DELETE FROM review_undo WHERE review_id IN (SELECT review.id FROM review JOIN card ON card.id = review.card_id JOIN segment ON segment.id = card.segment_id WHERE segment.collection_id = ?)", [collectionId]),
-    st("DELETE FROM review WHERE card_id IN (SELECT card.id FROM card JOIN segment ON segment.id = card.segment_id WHERE segment.collection_id = ?)", [collectionId]),
-    st("DELETE FROM card WHERE segment_id IN (SELECT id FROM segment WHERE collection_id = ?)", [collectionId]),
-    st("DELETE FROM segment WHERE collection_id = ?", [collectionId]),
-    st("DELETE FROM collection WHERE id = ?", [collectionId]),
-  ]);
+  const all = collectionDeleteStatements(collectionId);
+  await db.batch([...quietly(all.slice(0, -1)), all[all.length - 1]!]);
 }
 
 export async function loadMeta<T>(db: SqlDriver, key: string, fallback: T): Promise<T> {
@@ -270,6 +271,8 @@ export async function restoreBackup(db: SqlDriver, backup: Backup): Promise<void
   const snap = backup.snapshot;
   const segOf = new Map(snap.segments.map((s) => [s.id, s.collectionId]));
   const segmentIds = new Set(snap.segments.map((s) => s.id));
+  // sync: every row deleted here is recorded; rows that come back with the backup turn
+  // into updates again (the outbox keeps one entry per row), the rest stay tombstones
   await db.batch([
     st("DELETE FROM similar_pair"),
     st("DELETE FROM review_undo"),

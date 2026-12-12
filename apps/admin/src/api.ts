@@ -1,0 +1,133 @@
+// Types mirror apps/server/src/accounts.ts (JSON over /api).
+
+export type Role = "admin" | "member";
+export type GroupRole = "leader" | "member";
+export type Status = "pending" | "active" | "disabled";
+
+export interface User {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string | null;
+  role: Role;
+  status: Status;
+  minor: boolean;
+  parentalConsentAt: number | null;
+  note: string;
+  lastLoginAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+  setupExpiresAt: number | null;
+  groups: { id: string; name: string; role: GroupRole }[];
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: number;
+  updatedAt: number;
+  memberCount: number;
+  leaderCount: number;
+}
+
+export interface GroupDetail extends Group {
+  members: { id: string; username: string; displayName: string; status: Status; role: GroupRole; addedAt: number }[];
+}
+
+export interface AuditEntry {
+  id: number;
+  at: number;
+  actorName: string | null;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  targetName: string | null;
+  detail: string;
+}
+
+export interface Overview {
+  people: number;
+  active: number;
+  pending: number;
+  disabled: number;
+  admins: number;
+  minors: number;
+  groups: number;
+  withoutGroup: number;
+  expiredCodes: number;
+  activeLast30: number;
+  recent: AuditEntry[];
+}
+
+export interface Access {
+  user: User;
+  setupCode: string;
+  setupExpiresAt: number;
+}
+
+/** Error with the server's code (e.g. "usernameTaken"); i18n has a text for each. */
+export class ApiError extends Error {
+  constructor(
+    public code: string,
+    public status: number,
+  ) {
+    super(code);
+  }
+}
+
+let onSignedOut: () => void = () => {};
+export function setSignedOutHandler(fn: () => void) {
+  onSignedOut = fn;
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: method === "GET" ? {} : { "content-type": "application/json" },
+      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+    });
+  } catch {
+    throw new ApiError("offline", 0);
+  }
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    if (res.status === 401 && json.error === "notSignedIn") onSignedOut();
+    throw new ApiError(json.error ?? "internal", res.status);
+  }
+  return json as T;
+}
+
+export const api = {
+  me: () => call<{ user: User; leads: Group[] }>("GET", "/me"),
+  login: (username: string, password: string) => call<{ user: User }>("POST", "/auth/login", { username, password }),
+  setup: (username: string, code: string, password: string) => call<{ user: User }>("POST", "/auth/setup", { username, code, password }),
+  logout: () => call<{ ok: true }>("POST", "/auth/logout"),
+  changePassword: (current: string, next: string) => call<{ ok: true }>("POST", "/me/password", { current, next }),
+
+  overview: () => call<Overview>("GET", "/admin/overview"),
+  audit: (limit = 200) => call<{ entries: AuditEntry[] }>("GET", `/admin/audit?limit=${limit}`),
+
+  users: (f: { q?: string; status?: string; group?: string } = {}) => {
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+    return call<{ users: User[] }>("GET", `/admin/users${qs ? `?${qs}` : ""}`);
+  },
+  user: (id: string) => call<{ user: User }>("GET", `/admin/users/${id}`),
+  createUser: (data: Record<string, unknown>) => call<Access>("POST", "/admin/users", data),
+  updateUser: (id: string, data: Record<string, unknown>) => call<{ user: User }>("PATCH", `/admin/users/${id}`, data),
+  resetAccess: (id: string) => call<Access>("POST", `/admin/users/${id}/reset`),
+  disable: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/disable`),
+  enable: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/enable`),
+  deleteUser: (id: string) => call<{ ok: true }>("DELETE", `/admin/users/${id}`),
+
+  groups: () => call<{ groups: Group[] }>("GET", "/groups"),
+  group: (id: string) => call<{ group: GroupDetail }>("GET", `/groups/${id}`),
+  createGroup: (name: string, description: string) => call<{ group: Group }>("POST", "/admin/groups", { name, description }),
+  updateGroup: (id: string, data: { name?: string; description?: string }) => call<{ group: Group }>("PATCH", `/admin/groups/${id}`, data),
+  deleteGroup: (id: string) => call<{ ok: true }>("DELETE", `/admin/groups/${id}`),
+  setMember: (groupId: string, userId: string, role: GroupRole) => call<{ group: GroupDetail }>("PUT", `/admin/groups/${groupId}/members/${userId}`, { role }),
+  removeMember: (groupId: string, userId: string) => call<{ group: GroupDetail }>("DELETE", `/admin/groups/${groupId}/members/${userId}`),
+};

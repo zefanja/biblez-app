@@ -1,6 +1,6 @@
 # Bible Memorizer App – Produkt-Steckbrief
 
-Status: **v0.5** (Planung abgeschlossen, Umsetzung begonnen) · Stand: 2026-11-20
+Status: **v0.5** (Planung abgeschlossen, Umsetzung begonnen) · Stand: 2026-12-12
 
 Dieses Dokument hält die bisherigen Entscheidungen fest, leitet daraus das
 Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen.
@@ -17,7 +17,7 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E4 | Anki-Kompatibilität | **Export auf Knopfdruck, mit Lernverlauf** |
 | E5 | Antwortmodus im MVP | **Aufdecken + selbst bewerten** |
 | E6 | Bewertungsknöpfe | **Nur „Nochmal" / „Gut"** (in Anki: ease 1 / 3) |
-| E7 | Sync zwischen Geräten | **Später** (v1: lokal + Backup als Datei) |
+| E7 | Sync zwischen Geräten | **Mit Konto** über den Server der Gemeinde, nur Änderungen (15); ohne Konto lokal + Backup als Datei |
 | E8 | Wer programmiert? | **LLM (Claude)** → Stack, der sich in der Cloud automatisch testen lässt |
 | E9 | Sprachen im MVP | **Deutsch + Englisch** (Oberfläche und Bibeltexte) |
 | E10 | Bibelstelle mitlernen | **Ja**: bei Einzelversen immer, bei Abschnitten optional |
@@ -35,6 +35,8 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E22 | Dunkelmodus, Schriftgröße | **In v1** |
 | E23 | Übersichtstabelle | **Entfällt** (keine Option beim Anlegen; Card 3 wird nie erzeugt) |
 | E24 | Noch gesperrte Stufen im Export | als **neue** Karten (Anki führt sie nach seinen eigenen Regeln ein) |
+| E25 | Konten | **Nur manuell** durch Admins angelegt, keine Selbstregistrierung; die App bleibt ohne Konto nutzbar (15) |
+| E26 | Verwaltung | **Dashboard wie in Gemeinden:** Personen, Gruppen mit Leitung/Mitglied, Admins; selbst gehostet (15) |
 
 ---
 
@@ -388,7 +390,7 @@ fsrs_config   (version, params[], desired_retention, updated_at)
 **Wichtig für die Architektur:** `review` ist ein Protokoll, an das nur
 angehängt wird. Der Kartenzustand ist eine Ableitung davon. Daraus folgt:
 - Anki-Export mit vollständigem Verlauf ist trivial.
-- Sync zwischen Geräten (später) ist nahezu konfliktfrei: Wiederholungen
+- Sync zwischen Geräten ist nahezu konfliktfrei: Wiederholungen
   zusammenführen und Zustand neu berechnen.
 - Neue FSRS-Parameter oder ein Bugfix im Planer lassen sich durch Neuberechnung
   rückwirkend anwenden.
@@ -424,7 +426,9 @@ monorepo (pnpm)
   Teilen-Menü (Export an AnkiDroid/AnkiMobile), Dateizugriff für Backups.
 - Tests: `core` mit Vitest (Logik, FSRS, Export), Oberfläche mit Playwright,
   Anki-Kompatibilität mit dem Python-Paket `anki` (Import ohne Oberfläche in CI).
-- Version 1 ohne Server.
+- Die Lern-App braucht keinen Server. Optional gibt es einen selbst gehosteten
+  **Kontoserver** (`apps/server`, Node + SQLite) mit Verwaltungs-Dashboard
+  (`apps/admin`), siehe 15.
 
 ---
 
@@ -480,6 +484,9 @@ mit echten Lerndaten überprüfen.
 - [x] LPCG-Gedichtkarten, ältere Bible-Memorizer-Notiztypen (Layout bleibt beim Export erhalten) (4.7)
 - [x] Kurze Sammlungen als „Einzelne Lernverse“ gruppiert, Versliste sortierbar (4.7)
 
+- [x] Kontoserver + Verwaltungs-Dashboard: Konten nur durch Admins, Einrichtungscode, Gruppen mit Leitung, Protokoll (15)
+- [x] Anmeldung in der App (optional, Einstellungen → Konto), auch Einrichten mit Code; Token statt Cookie (15)
+
 **Als Nächstes:**
 1. NeÜ: Erlaubnis anfragen (optional)
 2. Capacitor: ~~Android-Projekt~~ ✅, ~~App-Icon~~ ✅, ~~Teilen-Menü~~ ✅, ~~Release-Signatur~~ ✅; ~~SQLite-Plugin~~ ✅, ~~lokale Erinnerung~~ ✅ (nur an Tagen mit Fälligem); offen: iOS
@@ -519,6 +526,16 @@ mit echten Lerndaten überprüfen.
 - **Sync später:** Konten für Kinder brauchen die Zustimmung der Eltern
   (Deutschland: unter 16; USA: unter 13). Alternative ohne personenbezogene
   Daten: anonymer Sync-Code oder QR-Code statt E-Mail-Konto.
+- **Konten (15):** Die App selbst bleibt ohne Konto nutzbar. Konten gibt es nur
+  auf einem selbst gehosteten Server der Gemeinde, angelegt von deren Admins.
+  Gespeichert wird so wenig wie möglich: Name, Benutzername, E-Mail nur optional
+  (bei Kindern weglassen), keine Fotos, kein Geburtsdatum. Bei Minderjährigen
+  bestätigt der Admin die Einwilligung der Eltern (Zeitpunkt und wer wird
+  gespeichert). Verantwortlich im Sinne der DSGVO ist dann die Gemeinde, die den
+  Server betreibt.
+- **Sync (15):** Nur angemeldet liegen die Lerndaten (Verse, Lernstand,
+  Wiederholungen, Lerneinstellungen) zusätzlich auf dem Server der Gemeinde, pro
+  Konto getrennt. Sie werden mit dem Konto gelöscht. Admins sehen sie im Dashboard nicht.
 
 ## 14. Gestaltung (Prototyp v0.1)
 
@@ -538,3 +555,70 @@ Prototyp: Design-Canvas „BibleZ Prototyp" (6 Screens, der erste Start ist klic
 Grundsätze: große Touch-Flächen (≥ 44 px, Hauptknöpfe 56 px), eine
 Hauptaktion pro Screen, keine Emojis, kein Druck (kein Streak, keine roten
 Zähler), Bibeltext immer in Serifenschrift.
+
+## 15. Konten und Verwaltung (E25, E26)
+
+Erster Baustein für Gruppen (E2) und Sync (E7). Stand 2026-12-12.
+
+**Grundsätze**
+- Konten entstehen **nur manuell**: Ein Admin legt die Person im Dashboard an.
+  Es gibt keine Registrierung, keine Einladungs-Mails, keinen „Passwort
+  vergessen“-Link per E-Mail.
+- Der Admin sieht nie ein Passwort. Er bekommt einen **Einrichtungscode**
+  (z. B. `K7QM-4XPA-R2VD`, 14 Tage gültig, einmal nutzbar), gibt ihn weiter
+  (kopieren oder als Zugangskarte drucken), und die Person wählt damit ihr
+  eigenes Passwort. Passwort vergessen → Admin setzt den Zugang zurück → neuer Code.
+- Der erste Admin entsteht beim ersten Start des Servers; sein Code steht im Log.
+
+**Modell (wie in Gemeinde-Verwaltungen)**
+
+```
+user        (id, username, display_name, email?, role[admin|member], minor,
+             parental_consent_at?, note, password_hash?, disabled_at?, last_login_at, …)
+grp         (id, name, description)
+membership  (group_id, user_id, role[leader|member])
+setup_code  (user_id, code_hash, expires_at)     -- nur der Hash
+session     (token_hash, user_id, expires_at)    -- nur der Hash
+audit_log   (at, actor, action, target, detail)  -- wer hat was geändert
+```
+
+- Status einer Person ergibt sich: **wartet auf Einrichtung** (noch kein
+  Passwort), **aktiv**, **deaktiviert**.
+- **Admin** verwaltet alles. **Leitung** einer Gruppe sieht ihre Gruppe (nur
+  lesend). **Mitglied** verwaltet das eigene Konto (Passwort).
+- Der letzte aktive Admin kann nicht entfernt, deaktiviert oder herabgestuft werden.
+
+**Dashboard (`/admin`)**: Übersicht (Kennzahlen, Hinweise auf abgelaufene Codes
+und Personen ohne Gruppe, letzte Änderungen) · Personen (Suche, Filter nach
+Status und Gruppe, anlegen, bearbeiten, Zugang zurücksetzen, deaktivieren,
+löschen) · Gruppen (anlegen, Mitglieder und Rollen) · Protokoll · Mein Konto.
+
+**Anmeldung in der App**
+- Die App bleibt ohne Konto voll nutzbar; nichts fragt nach einer Anmeldung.
+  Das Konto steht unter Einstellungen → Konto und ist ausdrücklich „optional“.
+- Anmelden mit Benutzername + Passwort oder erstmals mit dem Einrichtungscode.
+  Die Server-Adresse ist in der Web-App schon eingetragen, in den nativen Apps
+  gibt man sie ein.
+- Abmelden lässt alle Lerndaten auf dem Gerät. Setzt die Gemeinde den Zugang
+  zurück oder deaktiviert das Konto, ist man beim nächsten Start abgemeldet
+  (mit Hinweis). Offline bleibt man angemeldet.
+- „Verwalten“ öffnet das Dashboard (Passwort ändern).
+
+**Sync der Lerndaten (7)**
+- Angemeldet gleicht die App Verse, Lernstand, Wiederholungen und
+  Lerneinstellungen mit dem Server ab: beim Start, kurz nach jeder Änderung, beim
+  Zurückkehren in die App und auf Knopfdruck („Jetzt abgleichen“).
+- **So wenig Daten wie möglich:** Es gehen nur geänderte Zeilen über die Leitung,
+  ohne Feldnamen, größere Pakete komprimiert. Eine gelöschte Sammlung ist ein
+  einziger Eintrag. Ein neues Gerät bekommt nur den aktuellen Stand.
+- Wiederholungen werden nur angehängt, deshalb gehen keine verloren. Sonst gewinnt
+  die neueste Änderung.
+- Haben Konto und Gerät bei der ersten Anmeldung beide schon Verse, wählt man:
+  „Beides behalten“ oder „Nur die Daten aus dem Konto“.
+- Abmelden beendet den Abgleich; die Daten bleiben auf dem Gerät.
+
+**Noch offen**
+- Was Gruppenleitungen sehen dürfen (z. B. Fortschritt ihrer Gruppe) – erst mit
+  Sync und nur mit Zustimmung der Mitglieder.
+- Gemeinsame Sammlungen für eine Gruppe („Monatsvers“).
+- Lizenz des Servers: MIT wie der Rest oder AGPLv3 (siehe 12).

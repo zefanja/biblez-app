@@ -1,5 +1,6 @@
 # Runs the checks from CLAUDE.md on every push and pull request:
-# typecheck, unit tests, browser E2E (pnpm check) and the Anki compatibility check.
+# typecheck, unit tests (core + account server), browser E2E for app and admin dashboard
+# (pnpm check) and the Anki compatibility check.
 name: Tests
 
 on:
@@ -50,7 +51,9 @@ jobs:
 
       - name: Upload E2E screenshots on failure
         if: failure()
-        run: pnpm --filter @biblez/client e2e "$RUNNER_TEMP/e2e-shots" || true
+        run: |
+          pnpm --filter @biblez/client e2e "$RUNNER_TEMP/e2e-shots" || true
+          pnpm --filter @biblez/admin e2e "$RUNNER_TEMP/e2e-shots/admin" || true
 
       - uses: actions/upload-artifact@v4
         if: failure()

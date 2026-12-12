@@ -13,3 +13,4 @@ keystore.properties
 *.jks
 *.keystore
 .claude/.cache/
+apps/server/data/

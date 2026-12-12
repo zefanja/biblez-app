@@ -40,14 +40,18 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === fingerprint) process.ex
 
 const touches = (re) => changed.some((f) => re.test(f));
 const core = touches(/^packages\/core\//);
-const client = touches(/^apps\/client\//) || core; // the client builds on core
 const anki = touches(/^packages\/core\/(src\/(anki|scheduler)\/|src\/(store|engine|model|ids)[\w-]*\.ts$|scripts\/export-)|^tools\/(anki_|verify-anki)/);
+// [name, changed?, has unit tests?]; the client builds on core, server and admin stand alone.
+const packages = [
+  ["core", core, true],
+  ["client", touches(/^apps\/client\//) || core, true],
+  ["server", touches(/^apps\/server\//), true],
+  ["admin", touches(/^apps\/admin\//), false],
+].filter(([, changedHere]) => changedHere);
 
 const steps = [];
-if (core) steps.push(["core typecheck", "pnpm --filter @biblez/core exec tsc --noEmit --pretty false"]);
-if (client) steps.push(["client typecheck", "pnpm --filter @biblez/client exec tsc --noEmit --pretty false"]);
-if (core) steps.push(["core tests", "pnpm --filter @biblez/core exec vitest run --reporter=dot"]);
-if (client) steps.push(["client tests", "pnpm --filter @biblez/client exec vitest run --reporter=dot"]);
+for (const [name] of packages) steps.push([`${name} typecheck`, `pnpm --filter @biblez/${name} exec tsc --noEmit --pretty false`]);
+for (const [name, , tests] of packages) if (tests) steps.push([`${name} tests`, `pnpm --filter @biblez/${name} exec vitest run --reporter=dot`]);
 if (anki && ankiAvailable()) steps.push(["verify:anki", "pnpm verify:anki"]);
 
 const failures = [];

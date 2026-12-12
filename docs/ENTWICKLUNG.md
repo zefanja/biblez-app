@@ -9,6 +9,8 @@ Notiztyp in `packages/core/src/anki/notetype.ts` ist eine Kopie aus dessen
 ```
 packages/core   Logik ohne UI: Abschnitte, Stufen-Engine, FSRS, Anki-Export, SQLite-Store
 apps/client     React + Vite (Web/PWA), Capacitor für iOS/Android
+apps/server     Kontoserver: Personen, Gruppen, Anmeldung (Node 22 + Hono + node:sqlite)
+apps/admin      Verwaltungs-Dashboard (React + Vite), vom Server unter /admin ausgeliefert
 tools/          anki_verify.py – prüft Exporte mit dem echten Anki
 docs/planung    Produkt-Steckbrief
 ```
@@ -39,7 +41,13 @@ Dann `http://localhost:5173/` öffnen. Die Daten liegen im Browser
 pnpm --filter @biblez/core test
 ```
 
-Browser-Test (baut die App und klickt sie in Chromium durch):
+Kontoserver (API):
+
+```bash
+pnpm --filter @biblez/server test
+```
+
+Browser-Test (baut App und Dashboard und klickt beide in Chromium durch):
 
 ```bash
 pnpm e2e
@@ -66,9 +74,137 @@ Lernverlauf, importiert sie in eine frische Anki-Sammlung mit FSRS und
 vergleicht jede Karte: Zustand, Fälligkeit, Stabilität, Schwierigkeit,
 Verlauf, ausgesetzte Stufen, Duplikate bei erneutem Import.
 
+## Konten und Verwaltung
+
+Die App selbst braucht weiterhin kein Konto. Der Kontoserver ist die Grundlage
+für den Sync der Lerndaten und für Gruppen. Konten entstehen **nur manuell** durch
+Admins im Dashboard; eine Selbstregistrierung gibt es nicht.
+
+Lokal starten (zwei Terminals):
+
+```bash
+pnpm dev:server   # API auf :3000, Datenbank in apps/server/data/biblez.db
+pnpm dev:admin    # Dashboard auf http://localhost:5174/admin/ (leitet /api an :3000 weiter)
+```
+
+Beim ersten Start einer leeren Datenbank legt der Server das Konto `admin` an
+und schreibt den **Einrichtungscode** ins Log. Unter „Ich habe einen
+Einrichtungscode“ wählt man damit das eigene Passwort.
+
+Ablauf und Modell:
+
+- **Person anlegen** (nur Admins): Name, Benutzername, E-Mail (optional), Rolle
+  (Mitglied/Admin), Gruppen, Notiz. Bei Minderjährigen (unter 16) muss die
+  Einwilligung der Eltern bestätigt werden (Steckbrief §13).
+- Der Server erzeugt einen **Einrichtungscode** (12 Zeichen, 14 Tage gültig,
+  einmal nutzbar, nur als SHA-256 gespeichert). Der Admin gibt ihn weiter
+  (kopieren oder als Zugangskarte drucken) und sieht das Passwort nie.
+- **Zugang zurücksetzen** erzeugt einen neuen Code, löscht das Passwort und meldet
+  alle Geräte ab. **Deaktivieren** sperrt die Anmeldung, die Daten bleiben.
+- **Gruppen** mit Rollen *Leitung* / *Mitglied*. Leitungen sehen ihre Gruppen
+  (nur lesend), Admins verwalten alles.
+- Schutz: Der letzte aktive Admin kann nicht entfernt werden, niemand kann sich
+  selbst sperren, löschen oder die eigene Rolle ändern.
+- **Protokoll**: Jede Änderung wird mit Person und Zeitpunkt festgehalten.
+
+Technik:
+
+- Passwörter mit scrypt; Sitzungen als zufälliges Token im Cookie
+  (`HttpOnly`, `SameSite=Strict`, `Secure` hinter HTTPS), 30 Tage, gespeichert
+  nur als SHA-256. Dasselbe Token geht als `Authorization: Bearer`, für die
+  App-Anmeldung später.
+- Schreibende Anfragen nur als JSON vom eigenen Origin (CSRF-Schutz);
+  fehlgeschlagene Anmeldungen werden gebremst (10 pro 15 Minuten).
+- Fehler kommen als stabiler Code (`{ "error": "usernameTaken" }`), das
+  Dashboard übersetzt sie (`apps/admin/src/i18n.ts`, DE/EN).
+- Schema-Migrationen in `apps/server/src/db.ts` (`PRAGMA user_version`); nur
+  neue anhängen, nie eine ausgelieferte ändern.
+- Notfall-Befehle (z. B. alle Admins ausgesperrt):
+
+  ```bash
+  pnpm --filter @biblez/server cli list
+  pnpm --filter @biblez/server cli reset <benutzername>
+  pnpm --filter @biblez/server cli create-admin <benutzername> [anzeigename]
+  ```
+
+### Anmeldung in der App
+
+Die App funktioniert ohne Konto. Unter **Einstellungen → Konto** kann man sich
+optional anmelden; das Konto ist für den Sync der Lerndaten und spätere
+Gemeinde-Funktionen da.
+
+- Code: `apps/client/src/account.ts` (API-Aufrufe), `screens/Account.tsx`
+  (Karte in den Einstellungen, Anmelde-Bildschirm `#/account`). Zustand in
+  `AppState.account`, gespeichert in der `meta`-Tabelle (Schlüssel `account`),
+  **nicht** im Backup – das Token bleibt auf dem Gerät.
+- Die App meldet sich mit `client: "app"` an und bekommt das Token im JSON
+  (kein Cookie); danach `Authorization: Bearer`. Auch Einrichten mit Code geht
+  direkt in der App.
+- Server-Adresse: zur Build-Zeit `VITE_BIBLEZ_SERVER`, sonst im Web der eigene
+  Origin (wenn dort `/api/health` mit `service: "biblez"` antwortet), sonst gibt
+  man sie ein. Server und Benutzername bleiben nach dem Abmelden gespeichert.
+- Beim Start und wenn die App wieder sichtbar wird (höchstens alle 6 Stunden)
+  prüft sie die Sitzung im Hintergrund. Offline ändert sich nichts. Hat der
+  Server die Sitzung beendet (Zugang zurückgesetzt, Konto deaktiviert), ist man
+  abgemeldet und sieht einen Hinweis; die Lerndaten bleiben.
+- Native Apps haben einen anderen Origin (`https://localhost` auf Android,
+  `capacitor://localhost` auf iOS). Der Server erlaubt diese per CORS, nur mit
+  Bearer-Token; Cookies anderer Origins ignoriert er. Weitere Origins:
+  `BIBLEZ_APP_ORIGINS` (kommagetrennt). Für die nativen Apps muss der Server
+  über **HTTPS** erreichbar sein.
+- Lokal: `pnpm dev:server` und `pnpm dev` – Vite leitet `/api` an :3000 weiter.
+
+### Sync der Lerndaten
+
+Angemeldet gleicht die App ihre Lerndaten mit dem Server ab. Ziel: **so wenig
+Daten wie möglich**, nur Änderungen.
+
+- **Was:** Tabellen `collection`, `segment`, `card`, `review`, `review_undo`,
+  `similar_pair`, `anki_notetype` und die Lerneinstellungen (`meta.settings`).
+  Nicht: Oberfläche (`meta.ui`), Konto, Erinnerungen.
+- **Änderungen merken** (`packages/core/src/sync.ts`): SQLite-Trigger schreiben
+  nur *welche* Zeile sich geändert hat in `sync_outbox` (Tabelle + id; mehrere
+  Änderungen einer Zeile ergeben einen Eintrag). Beim Senden werden die aktuellen
+  Werte gelesen. Ohne Konto sind die Trigger aus (Meta-Schlüssel `sync_on` fehlt).
+  Nach dem Abmelden merken sie weiter, damit erneutes Anmelden mit demselben Konto
+  nur die Änderungen schickt.
+- **Format:** Zeilen als Wert-Arrays in fester Spaltenreihenfolge (`SYNC_TABLES`),
+  ohne Feldnamen. Spalten nur **hinten anhängen**, Tabellen nie umbenennen.
+  Ab 2 KB geht der Body gzip-komprimiert, die Antwort ebenso.
+- **Sammlung löschen** schickt einen einzigen Grabstein für die Sammlung; ihre
+  Abschnitte, Karten und Wiederholungen werden „leise“ gelöscht (`quietly()`), der
+  Server und die anderen Geräte löschen sie mit (Feld `s` = Sammlung).
+- **Abholen** per Cursor (Folgenummer des Servers): nur Zeilen, die sich seither
+  geändert haben, ohne die eben selbst gesendeten. Ein neues Gerät (Cursor 0)
+  bekommt nur den aktuellen Stand, keine Grabsteine. Seitenweise (2000 hoch,
+  5000 runter); Zeilen, deren Sammlung noch fehlt, parken in `sync_inbox`.
+- **Konflikte:** Wiederholungen und Rücknahmen werden nur angehängt (kein
+  Konflikt); sonst gewinnt die neueste Änderung (`m`, Zeitpunkt der Änderung).
+  Lokale Änderungen, die noch nicht gesendet sind, überschreibt ein Abgleich nicht.
+- **Erste Anmeldung:** Server leer → alles hochladen; Gerät leer → herunterladen;
+  beide haben Daten → die Person wählt „Beides behalten“ oder „Nur die Daten aus
+  dem Konto“ (ersetzt die Verse auf dem Gerät).
+- **Wann** (`apps/client/src/sync.ts`): beim Start, 4 Sekunden nach einer
+  Änderung (nur wenn etwas wartet), beim Verlassen der App, beim Zurückkehren
+  (höchstens einmal pro Minute), wenn das Netz wiederkommt, und per „Jetzt abgleichen“.
+- **Server** (`apps/server/src/sync.ts`): Tabelle `sync_row` (pro Person eine Zeile
+  je Datensatz, Inhalt undurchsichtig als JSON). `POST /api/sync`
+  `{ v, cursor, changes }` → `{ cursor, changes, more }`; `GET /api/sync` →
+  `{ rows, collections, lastChangeAt }`. Kennt ein Gerät einen höheren Cursor als
+  der Server (Sicherung zurückgespielt), antwortet er `syncReset` und das Gerät
+  lädt alles neu hoch.
+
+Tests: `pnpm --filter @biblez/server test` (API und Sync mit Vitest),
+`packages/core/test/sync.test.ts` (zwei Geräte gegen einen Test-Server),
+`pnpm --filter @biblez/client e2e:account` (App-Anmeldung über Origin-Grenzen und
+Sync zwischen zwei Browsern, braucht gebaute App und gebauten Server) und `pnpm e2e:admin` (baut Server und Dashboard, klickt das Dashboard in Chromium
+durch). Beides läuft in `pnpm check`.
+
 ## Docker / Portainer
 
-`Dockerfile` (Node-Build → nginx), `docker/nginx.conf`, `docker-compose.yml`.
+`Dockerfile` (Node-Build → nginx; Target `server` für den Kontoserver),
+`docker/nginx.conf` (leitet `/api` und `/admin` an den Server weiter),
+`docker-compose.yml` (beide Container, Volume für die Kontodaten).
 Anleitung für Portainer mit automatischen Updates aus dem Repository:
 [DEPLOY.md](DEPLOY.md).
 

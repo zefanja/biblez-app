@@ -348,7 +348,9 @@ try {
   await shot("21-desktop-after-study");
   step(`wide layout: rail on tablet, sidebar with ${sideCollections} collection(s) on desktop, focus mode, Esc`);
   await page.setViewportSize({ width: 390, height: 844 });
-  if ((await page.locator(".nav-collection").count()) !== 0) throw new Error("phone: sidebar collections still rendered");
+  // the sidebar collections disappear once the media query reports the narrow window
+  await page.waitForFunction(() => document.querySelectorAll(".nav-collection").length === 0, null, { timeout: 3000 })
+    .catch(() => { throw new Error("phone: sidebar collections still rendered"); });
 
   await page.goto(`${base}/#/settings`);
   await page.getByRole("button", { name: "A+", exact: true }).click();

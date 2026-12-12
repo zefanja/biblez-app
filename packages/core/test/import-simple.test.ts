@@ -147,6 +147,9 @@ describe("Anki import of simple verse notes (front/back, Anki 26)", async () => 
         // the verse was studied: stage 3 active, lower stages rest, the reference card may start
         expect(stage(3).every((k) => k.unlockedAt !== null && k.retiredAt === null)).toBe(true);
         expect([...stage(1), ...stage(2)].every((k) => k.retiredAt !== null)).toBe(true);
+        // resting since stage 3 began, not since the import (the progress chart reads this)
+        const firstStage3 = Math.min(...reviews.filter((r) => stage(3).some((k) => k.id === r.cardId)).map((r) => r.reviewedAt));
+        expect([...stage(1), ...stage(2)].every((k) => k.retiredAt === firstStage3)).toBe(true);
         expect(ref.unlockedAt).not.toBeNull();
       } else {
         expect(stage(1).every((k) => k.unlockedAt !== null && k.retiredAt === null)).toBe(true);

@@ -59,6 +59,39 @@ interface CardHistory {
   times: number[];
   stability: number[];
   waiting: Waiting[];
+  /** When the card stopped being studied: see `retiredAt`. Infinity = still active. */
+  retired: number;
+}
+
+/**
+ * When a resting stage really stopped: its retiredAt, or the first review of a higher
+ * stage of the same chunk if that came earlier. Imports from Anki retire the lower
+ * stages at the time of the import, although the chunk was studied on a higher
+ * stage long before; without this, history charts would count those stages as
+ * active (and the chunk as not safe) for the whole time. Never before the card's own
+ * last review, so a stage brought back as help counts as active while it was studied.
+ */
+export function effectiveRetirement(snapshot: Snapshot): Map<string, number> {
+  const firstReview = new Map<string, number>();
+  const lastReview = new Map<string, number>();
+  for (const r of snapshot.reviews) {
+    const f = firstReview.get(r.cardId);
+    if (f === undefined || r.reviewedAt < f) firstReview.set(r.cardId, r.reviewedAt);
+    if (r.reviewedAt > (lastReview.get(r.cardId) ?? -Infinity)) lastReview.set(r.cardId, r.reviewedAt);
+  }
+  const bySegment = new Map<string, Card[]>();
+  for (const c of snapshot.cards) if (!isReferenceCard(c)) bySegment.set(c.segmentId, [...(bySegment.get(c.segmentId) ?? []), c]);
+  const out = new Map<string, number>();
+  for (const cards of bySegment.values()) {
+    for (const c of cards) {
+      if (c.retiredAt === null) continue;
+      let at = c.retiredAt;
+      for (const h of cards) if (h.stage > c.stage) at = Math.min(at, firstReview.get(h.id) ?? Infinity);
+      // not before its own last review (a stage brought back as help was studied again)
+      out.set(c.id, Math.max(at, lastReview.get(c.id) ?? -Infinity));
+    }
+  }
+  return out;
 }
 
 function cardHistories(snapshot: Snapshot, settings: Settings): Map<string, CardHistory> {
@@ -69,19 +102,20 @@ function cardHistories(snapshot: Snapshot, settings: Settings): Map<string, Card
     else byCard.set(r.cardId, [r]);
   }
   const out = new Map<string, CardHistory>();
+  const retirement = effectiveRetirement(snapshot);
   for (const card of snapshot.cards) {
     const reviews = byCard.get(card.id) ?? [];
     const { steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? reviews[0]?.reviewedAt ?? 0, settings.fsrsParams);
     const times = steps.map((s) => s.review.reviewedAt);
     const stability = steps.map((s) => s.after.stability);
     const waiting: Waiting[] = [];
-    const retired = card.retiredAt ?? Infinity;
+    const retired = retirement.get(card.id) ?? card.retiredAt ?? Infinity;
     steps.forEach((s, i) => {
       const from = s.after.due.getTime();
       const until = Math.min(times[i + 1] ?? Infinity, retired);
       if (from < until) waiting.push({ from, until });
     });
-    out.set(card.id, { card, times, stability, waiting });
+    out.set(card.id, { card, times, stability, waiting, retired });
   }
   return out;
 }
@@ -111,7 +145,7 @@ function safeVersesAt(snapshot: Snapshot, cardsBySegment: Map<string, CardHistor
   for (const seg of snapshot.segments) {
     const key = `${seg.collectionId}|${seg.verseNumber}`;
     const active = (cardsBySegment.get(seg.id) ?? [])
-      .filter((h) => !isReferenceCard(h.card) && h.card.unlockedAt !== null && h.card.unlockedAt <= at && (h.card.retiredAt === null || h.card.retiredAt > at))
+      .filter((h) => !isReferenceCard(h.card) && h.card.unlockedAt !== null && h.card.unlockedAt <= at && h.retired > at)
       .sort((a, b) => a.card.stage - b.card.stage)[0];
     const ok = active?.card.stage === 3 && stabilityAt(active, at) >= settings.safeStabilityDays;
     verses.set(key, (verses.get(key) ?? true) && ok);

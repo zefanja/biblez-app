@@ -66,6 +66,11 @@ export function SettingsScreen() {
         r.skippedDuplicates ? t("ankiImportSkipped", { n: r.skippedDuplicates }) : "",
         r.ignoredTableCards ? t("ankiImportTable", { n: r.ignoredTableCards }) : "",
         r.convertedNotes ? t("ankiImportConverted", { n: r.convertedNotes }) : "",
+        r.mergedNotes ? t("ankiImportMerged", { n: r.mergedNotes }) : "",
+        r.lpcgLines ? t("ankiImportLpcg", { n: r.lpcgLines }) : "",
+        r.lpcgIncomplete.length
+          ? t("ankiImportLpcgIncomplete", { list: r.lpcgIncomplete.map((p) => `${p.title} (${p.lines.join(", ")})`).join("; ") })
+          : "",
         r.fsrs ? t("ankiImportFsrs", { preset: r.fsrs.preset, r: Math.round(r.fsrs.desiredRetention * 100) }) : "",
         r.fsrsParamsMissing ? t("ankiImportFsrsMissing") : "",
       ].filter(Boolean).join("\n");

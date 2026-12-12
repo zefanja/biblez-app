@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import {
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
-  importAnkiPackage, makeBackup, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
+  ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
   saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
@@ -261,12 +261,20 @@ export const actions = {
       ...state.snapshot.segments.map((s) => s.ankiGuid),
       ...state.snapshot.collections.flatMap((c) => [c.ankiRefGuid, c.ankiSourceGuid].filter((g): g is string => !!g)),
     ]);
-    return importAnkiPackage(await getSqlJs(), bytes, { existingGuids, settings: state.settings });
+    const SQL = await getSqlJs();
+    // remember the exact shape of the user's note types right away: this also repairs
+    // collections imported before (their export then matches Anki's note type again)
+    const layouts = ankiNotetypeLayouts(SQL, bytes);
+    if (layouts.length) {
+      await saveAnkiNotetypes(db(), layouts);
+      await reload();
+    }
+    return importAnkiPackage(SQL, bytes, { existingGuids, settings: state.settings });
   },
 
   /** Stores the import; Anki's personal FSRS parameters (if any) become the scheduling settings. */
   async commitAnkiImport(result: AnkiImportResult) {
-    await saveImport(db(), result.created, result.reviews);
+    await saveImport(db(), result.created, result.reviews, result.notetypes);
     const fsrs = result.report.fsrs;
     if (fsrs) await saveSettings(db(), { ...state.settings, fsrsParams: fsrs.params, desiredRetention: fsrs.desiredRetention });
     await reload();

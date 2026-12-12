@@ -33,6 +33,9 @@ describe("chunkVerse", () => {
     }
   });
   it("splits long clauses before a conjunction or preposition", () => {
+    // closing single guillemets stay with their clause, punctuation after them too
+    expect(chunkVerse("Nicht jeder, der zu mir sagt: ›Herr, Herr!‹, wird ins Himmelreich kommen, sondern nur der, der den Willen meines Vaters tut.").join(" | "))
+      .toBe("Nicht jeder, der zu mir sagt: ›Herr, Herr!‹, | wird ins Himmelreich kommen, sondern nur der, | der den Willen meines Vaters tut.");
     expect(chunkVerse("Er erquicket meine Seele; er führet mich auf rechter Straße um seines Namens willen.")).toEqual([
       "Er erquicket meine Seele;",
       "er führet mich auf rechter Straße",

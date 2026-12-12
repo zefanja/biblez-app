@@ -10,6 +10,7 @@ import {
   isReferenceCard,
   REFERENCE_STAGE,
   STAGES,
+  type AnkiNotetypeLayout,
   type AnswerMode,
   type Card,
   type Collection,
@@ -32,10 +33,12 @@ export interface Snapshot {
   reviews: Review[];
   /** Easily confused passages (not cards, not exported to Anki). */
   similarPairs: SimilarPair[];
+  /** Note types of the user's Anki collection, by id (see AnkiNotetypeLayout). */
+  ankiNotetypes?: AnkiNotetypeLayout[];
 }
 
 export function emptySnapshot(): Snapshot {
-  return { collections: [], segments: [], cards: [], reviews: [], similarPairs: [] };
+  return { collections: [], segments: [], cards: [], reviews: [], similarPairs: [], ankiNotetypes: [] };
 }
 
 // ---------------------------------------------------------------- creation

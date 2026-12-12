@@ -163,6 +163,23 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /**
+ * The exact shape of a note type in the user's Anki collection (field order,
+ * template names and formats, styling), read on import. The export writes
+ * imported notes with it, so Anki sees its own note type again and updates the
+ * notes instead of making a copy ("Bible Memorizer+") with conflicts. Older
+ * add-on versions order fields and name templates differently.
+ */
+export interface AnkiNotetypeLayout {
+  id: number;
+  name: string;
+  fields: string[];
+  sortField: number;
+  css: string;
+  /** In Anki's order (ord 0, 1, …). */
+  templates: { name: string; qfmt: string; afmt: string }[];
+}
+
+/**
  * Two passages that are easily mixed up, with the learner's own memory aid.
  * Not a card and never exported to Anki; kept in the backup.
  */

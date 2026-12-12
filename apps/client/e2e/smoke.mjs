@@ -365,7 +365,7 @@ try {
   await page.goto(`${base}/#/settings`);
   await page.locator('input[accept*=".apkg"]').setInputFiles(simple);
   await page.getByText(/Importiert: \d+ Abschnitte, \d+ Wiederholungen\./).waitFor();
-  if (!dialogText.includes("5 einfache Karte(n)") || !dialogText.includes("Röm 12,1-2")) throw new Error(`unexpected confirm text: ${dialogText}`);
+  if (!dialogText.includes("7 einfache Karte(n)") || !dialogText.includes("4 Zeile(n)") || !dialogText.includes("5. Mose 31,6 💪") || !dialogText.includes("Psalm 23 (Lücke) (2, 4)")) throw new Error(`unexpected confirm text: ${dialogText}`);
   await page.goto(`${base}/#/verses`);
   await page.getByText("Röm 8,28", { exact: true }).first().click();
   await page.getByText("Stelle abfragen (Text → Stelle)").waitFor();

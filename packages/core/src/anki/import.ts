@@ -33,6 +33,7 @@ import { nextAnkiId, uid } from "../ids";
 import { normalizeFsrsParams } from "../scheduler/fsrs";
 import { clampReciteLines, DEFAULT_RECITE_LINES, DEFAULT_SETTINGS, REFERENCE_STAGE, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
 import { REF_FIELD_NAMES } from "./notetype";
+import type { AnkiNotetypeLayout } from "../model";
 
 export interface AnkiImportOptions {
   now?: number;
@@ -49,6 +50,18 @@ export interface AnkiImportReport {
   skippedDuplicates: number;
   /** Simple notes (reference on one side, verse on the other) converted into collections. */
   convertedNotes: number;
+  /**
+   * Simple notes of a verse that the file also has as add-on notes: not converted
+   * a second time, their "text → reference" history goes to that collection's reference card.
+   */
+  mergedNotes: number;
+  /** Lines of the LPCG add-on ("Lyrics/Poetry Cloze Generator"), taken over as chunks. */
+  lpcgLines: number;
+  /**
+   * LPCG poems whose lines are not all in the file (Sequence not 1…n): not imported,
+   * the chunks would not fit together.
+   */
+  lpcgIncomplete: { title: string; lines: number[] }[];
   /** Notes that are neither add-on notes nor simple verse notes. */
   ignoredNotes: number;
   /** Overview-table cards (Card 3) – BibleZ has no table. */
@@ -70,6 +83,8 @@ export interface AnkiImportResult {
   created: CreatedCollection[];
   reviews: Review[];
   report: AnkiImportReport;
+  /** Shape of the file's add-on note types: store them so exports match (saveImport). */
+  notetypes: AnkiNotetypeLayout[];
 }
 
 export class AnkiImportError extends Error {
@@ -79,8 +94,32 @@ export class AnkiImportError extends Error {
 }
 
 const REQUIRED_FIELDS = ["answer", "verse_number", "verse_part", "title"];
-const ORD_TO_STAGE: Record<number, Stage> = { 0: 1, 1: 2, 3: 3 };
-const TABLE_ORD = 2;
+/** The add-on's usual order; a note type is checked by template content (templateRole) first. */
+const ORD_TO_STAGE: Record<number, Stage | "table"> = { 0: 1, 1: 2, 2: "table", 3: 3 };
+
+/**
+ * What an add-on template asks, from its front: Card 1 masks word endings,
+ * Card 2 shows first letters, Card 3 the table, Card 4 only the context.
+ * Older add-on versions name the templates differently, so names don't count.
+ */
+export function templateRole(qfmt: string): Stage | "table" | null {
+  if (/\{\{[#^]?\s*last_letters\s*\}\}/.test(qfmt)) return 1;
+  if (/\{\{\s*first_letters\s*\}\}/.test(qfmt)) return 2;
+  if (/\{\{[#^]?\s*table\s*\}\}/.test(qfmt)) return "table";
+  if (/\{\{\s*front\s*\}\}/.test(qfmt)) return 3;
+  return null;
+}
+
+/** ord → stage of a note type (its templates by content, else the usual order). */
+export function ordRoles(layout: Pick<AnkiNotetypeLayout, "templates"> | undefined): Map<number, Stage | "table"> {
+  const roles = new Map<number, Stage | "table">();
+  layout?.templates.forEach((t, ord) => {
+    const role = templateRole(t.qfmt);
+    if (role !== null && ![...roles.values()].includes(role)) roles.set(ord, role);
+  });
+  if (roles.size < 3) return new Map(Object.entries(ORD_TO_STAGE).map(([o, r]) => [Number(o), r]));
+  return roles;
+}
 
 type Row = Record<string, unknown>;
 
@@ -184,6 +223,56 @@ function frontTemplates(db: Database, tables: Set<string>): Map<number, Map<numb
   return out;
 }
 
+const decode = (v: number | Uint8Array | undefined) => (v instanceof Uint8Array ? new TextDecoder().decode(v) : "");
+
+/** The exact shape of note types (fields, templates, styling), by id. */
+function readLayouts(db: Database, tables: Set<string>, ids: Iterable<number>): AnkiNotetypeLayout[] {
+  const wanted = new Set(ids);
+  const out: AnkiNotetypeLayout[] = [];
+  if (tables.has("notetypes")) {
+    for (const r of rows(db, "SELECT id, name, config FROM notetypes")) {
+      const id = Number(r.id);
+      if (!wanted.has(id)) continue;
+      try {
+        const cfg = protoFields(r.config as Uint8Array);
+        const fields = rows(db, "SELECT name FROM fields WHERE ntid = ? ORDER BY ord", [id]).map((f) => String(f.name));
+        const templates = rows(db, "SELECT name, config FROM templates WHERE ntid = ? ORDER BY ord", [id]).map((t) => {
+          const tc = protoFields(t.config as Uint8Array);
+          return { name: String(t.name), qfmt: decode(tc.get(1)?.[0]), afmt: decode(tc.get(2)?.[0]) };
+        });
+        out.push({ id, name: String(r.name), fields, sortField: Number(cfg.get(2)?.[0] ?? 0), css: decode(cfg.get(3)?.[0]), templates });
+      } catch { /* unreadable note type: exported in BibleZ's own shape */ }
+    }
+  } else {
+    const col = rows(db, "SELECT models FROM col")[0];
+    type Model = { id: number; name: string; sortf?: number; css?: string; flds: { name: string; ord: number }[]; tmpls: { name: string; ord: number; qfmt: string; afmt: string }[] };
+    for (const m of Object.values(JSON.parse(String(col?.models ?? "{}")) as Record<string, Model>)) {
+      if (!wanted.has(Number(m.id))) continue;
+      out.push({
+        id: Number(m.id), name: String(m.name), sortField: Number(m.sortf ?? 0), css: String(m.css ?? ""),
+        fields: [...m.flds].sort((a, b) => a.ord - b.ord).map((f) => f.name),
+        templates: [...m.tmpls].sort((a, b) => a.ord - b.ord).map((t) => ({ name: t.name, qfmt: t.qfmt, afmt: t.afmt })),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The add-on note types of an Anki package, without importing anything: lets
+ * the app repair collections imported before it kept them (see saveAnkiNotetypes).
+ */
+export function ankiNotetypeLayouts(SQL: SqlJsStatic, bytes: Uint8Array): AnkiNotetypeLayout[] {
+  const { db } = openCollection(SQL, bytes);
+  try {
+    const tables = new Set(rows(db, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
+    const ids = [...notetypeFields(db)].filter(([, names]) => isBibleMemorizer(names)).map(([id]) => id);
+    return readLayouts(db, tables, ids);
+  } finally {
+    db.close();
+  }
+}
+
 /** True when a card template shows the field (not only tests for it with {{#…}}). */
 function showsField(qfmt: string, field: string): boolean {
   const esc = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -202,16 +291,31 @@ function fieldText(html: string): string {
 
 const REFERENCE_MAX_LENGTH = 40;
 
-/** "Joh 3,16" or "Joh 3,16 (Luther)": the reference in a field, without notes in brackets. */
-function referenceIn(field: string): { title: string; ref: Reference } | null {
+/** Emojis (also keycaps like 7️⃣ and joined ones like 🧑‍🤝‍🧑), e.g. as a memory aid after a reference. */
+const withoutEmojis = (s: string) =>
+  s.replace(/[0-9#*]\uFE0F?\u20E3/gu, "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s+/g, " ").trim();
+
+/**
+ * "Joh 3,16", "Joh 3,16 (Luther)" or "Sprüche 12,27 🦌": the reference in a
+ * field. The title keeps an emoji (the learner's memory aid), notes in brackets go.
+ */
+export function referenceIn(field: string): { title: string; ref: Reference } | null {
   const text = cleanField(field);
   if (!text || text.length > REFERENCE_MAX_LENGTH) return null;
-  for (const candidate of [text, text.replace(/\s*[([].*?[)\]]\s*/g, " ").trim()]) {
+  const noBrackets = text.replace(/\s*[([].*?[)\]]\s*/g, " ").trim();
+  for (const [candidate, title] of [[text, text], [noBrackets, noBrackets], [withoutEmojis(noBrackets), noBrackets]] as const) {
     const ref = parseReference(candidate);
-    if (isReference(ref)) return { title: candidate, ref };
+    if (isReference(ref)) return { title, ref };
   }
   return null;
 }
+
+/** Same passage (book, chapters, verses), however it is written. */
+const referenceKey = (r: Reference) => [r.book, r.startChapter, r.startVerse, r.endChapter, r.endVerse].join("|");
+
+/** Fields of the "Lyrics/Poetry Cloze Generator" (LPCG) add-on: one note per line. */
+const LPCG_FIELDS = ["Line", "Context", "Title", "Sequence"];
+const isLpcg = (names: string[]) => LPCG_FIELDS.every((f) => names.includes(f));
 
 export interface SimpleVerseNote {
   title: string;
@@ -419,6 +523,8 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
     const allFields = notetypeFields(db);
     const tables = new Set(rows(db, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
     const notetypes = new Map([...allFields].filter(([, names]) => isBibleMemorizer(names)));
+    const layouts = readLayouts(db, tables, notetypes.keys());
+    const rolesOf = new Map([...notetypes.keys()].map((id) => [id, ordRoles(layouts.find((l) => l.id === id))]));
     const refNotetypes = new Map([...allFields].filter(([, names]) => isReferenceNotetype(names)));
     const allNotes = rows(db, "SELECT id, mid, guid, flds FROM notes ORDER BY id");
     const fieldsOf = (n: Row): Record<string, string> => {
@@ -427,22 +533,28 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       return Object.fromEntries(names.map((name, i) => [name, values[i] ?? ""]));
     };
     const notes = allNotes.filter((n) => notetypes.has(Number(n.mid)));
+    // converted notes (simple, LPCG) go into the file's add-on note type, if it has one,
+    // so the user's Anki does not get a second "Bible Memorizer" note type on export
+    const usersNotetype = layouts.find((l) => notes.some((n) => Number(n.mid) === l.id))?.id ?? layouts[0]?.id ?? null;
     const refNotes = allNotes.filter((n) => refNotetypes.has(Number(n.mid)));
+    const lpcgNotetypes = new Set([...allFields].filter(([, names]) => isLpcg(names)).map(([id]) => id));
+    const lpcgNotes = allNotes.filter((n) => lpcgNotetypes.has(Number(n.mid)));
     const simpleNotes = allNotes
-      .filter((n) => !notetypes.has(Number(n.mid)) && !refNotetypes.has(Number(n.mid)))
+      .filter((n) => !notetypes.has(Number(n.mid)) && !refNotetypes.has(Number(n.mid)) && !lpcgNotetypes.has(Number(n.mid)))
       .flatMap((n) => {
         const verse = simpleVerseNote(fieldsOf(n));
         return verse ? [{ id: Number(n.id), mid: Number(n.mid), guid: String(n.guid), verse }] : [];
       });
-    if (!notes.length && !simpleNotes.length) throw new AnkiImportError("no_bible_memorizer_notes");
+    if (!notes.length && !simpleNotes.length && !lpcgNotes.length) throw new AnkiImportError("no_bible_memorizer_notes");
 
     const report: AnkiImportReport = {
-      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0, convertedNotes: 0,
-      ignoredNotes: allNotes.length - notes.length - refNotes.length - simpleNotes.length, ignoredTableCards: 0, fsrs: null, fsrsParamsMissing: false,
+      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0, convertedNotes: 0, mergedNotes: 0, lpcgLines: 0, lpcgIncomplete: [],
+      ignoredNotes: allNotes.length - notes.length - refNotes.length - simpleNotes.length - lpcgNotes.length,
+      ignoredTableCards: 0, fsrs: null, fsrsParamsMissing: false,
     };
 
     // cards and revlog of the relevant notes
-    const noteIds = new Set([...notes, ...refNotes, ...simpleNotes].map((n) => Number(n.id)));
+    const noteIds = new Set([...notes, ...refNotes, ...simpleNotes, ...lpcgNotes].map((n) => Number(n.id)));
     const cardsByNote = new Map<number, Row[]>();
     const relevantCards: Row[] = [];
     for (const c of rows(db, "SELECT id, nid, ord, did, odid, data FROM cards")) {
@@ -475,6 +587,23 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
     const reviewsOfAnkiCard = (ankiCardId: number, cardId: string) => convertRevlog([...(revlogByCard.get(ankiCardId) ?? [])], cardId, usedReviewIds);
     const firstAt = (reviews: Review[]) => reviews.reduce<number | null>((m, r) => (m === null || r.reviewedAt < m ? r.reviewedAt : m), null);
 
+    /** A chunk studied on stage 3 elsewhere: stage 3 active from its first review, stages 1 and 2 rest. */
+    const startOnStage3 = (cards: Card[], first: number) => {
+      for (const c of cards) {
+        if (c.stage === 1 || c.stage === 2) {
+          c.unlockedAt = Math.min(c.unlockedAt ?? first, first);
+          c.retiredAt = settings.allStagesAtOnce ? null : now;
+        } else if (c.stage === 3) {
+          c.unlockedAt = first;
+        }
+      }
+    };
+    const addToReport = (title: string, segments: number, reviews: number) => {
+      report.collections.push({ title, segments, reviews });
+      report.segments += segments;
+      report.reviews += reviews;
+    };
+
     // reference notes written by the BibleZ export, by title
     const refByTitle = new Map<string, Row>();
     for (const n of refNotes) {
@@ -491,6 +620,11 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       const createdAt = Math.min(...fresh.map((n) => n.key[0]));
       const verseNumbers = fresh.map((n) => cleanField(n.f.verse_number ?? "") || "1");
       const allZero = verseNumbers.every((v) => v === "0");
+      // text pasted without a verse number gets "1" (or "0") from the add-on: for a
+      // single verse the title tells the real one ("Römer 4,20" → 20)
+      const named = referenceIn(title)?.ref;
+      const singleVerse = named && named.startVerse !== null && named.startChapter === named.endChapter && (named.endVerse ?? named.startVerse) === named.startVerse;
+      const renumber = singleVerse && new Set(verseNumbers).size === 1 && (verseNumbers[0] === "1" || verseNumbers[0] === "0") ? String(named.startVerse) : null;
       const collection: Collection = {
         id: uid(createdAt),
         title,
@@ -509,10 +643,13 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       let collectionReviews = 0;
 
       fresh.forEach((n, position) => {
-        const verseNumber = allZero ? "1" : verseNumbers[position]!;
+        const fieldNumber = allZero ? "1" : verseNumbers[position]!;
+        const verseNumber = renumber ?? fieldNumber;
         let text = cleanField(n.f.answer ?? "");
-        const prefix = new RegExp(`^${verseNumber.replace(/[^\w]/g, "\\$&")}\\s+`);
-        if (prefix.test(text)) text = text.replace(prefix, "");
+        for (const number of new Set([fieldNumber, verseNumber])) {
+          const prefix = new RegExp(`^${number.replace(/[^\w]/g, "\\$&")}\\s+`);
+          if (prefix.test(text)) text = text.replace(prefix, "");
+        }
         const segment: Segment = {
           id: uid(createdAt), collectionId: collection.id, position, verseNumber,
           part: cleanField(n.f.verse_part ?? "") || "a", text, ankiNoteId: n.id, ankiGuid: n.guid,
@@ -521,10 +658,11 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
 
         // one card per stage, with the Anki card id where Anki had generated it
         const ankiCards = cardsByNote.get(n.id) ?? [];
-        report.ignoredTableCards += ankiCards.filter((c) => Number(c.ord) === TABLE_ORD).length;
+        const roles = rolesOf.get(n.mid)!;
+        report.ignoredTableCards += ankiCards.filter((c) => roles.get(Number(c.ord)) === "table").length;
         const perStage = new Map<Stage, { card: Card; reviews: Review[] }>();
         for (const stage of STAGES) {
-          const anki = ankiCards.find((c) => ORD_TO_STAGE[Number(c.ord)] === stage);
+          const anki = ankiCards.find((c) => roles.get(Number(c.ord)) === stage);
           const card: Card = { id: uid(createdAt), segmentId: segment.id, stage, ankiCardId: anki ? Number(anki.id) : nextAnkiId(now), unlockedAt: null, retiredAt: null };
           const reviews = anki ? convertRevlog(revlogByCard.get(Number(anki.id)) ?? [], card.id, usedReviewIds) : [];
           perStage.set(stage, { card, reviews });
@@ -573,6 +711,13 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       report.reviews += collectionReviews;
     }
 
+    // add-on collections by reference: a simple note of the same verse is merged into them
+    const addonByReference = new Map<string, CreatedCollection>();
+    for (const c of created) {
+      const r = referenceIn(c.collection.title);
+      if (r && !addonByReference.has(referenceKey(r.ref))) addonByReference.set(referenceKey(r.ref), c);
+    }
+
     // simple notes: converted into the same scheme as a new collection
     const templates = frontTemplates(db, tables);
     for (const n of simpleNotes) {
@@ -581,15 +726,6 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
         continue;
       }
       const { verse } = n;
-      const made = createCollection(
-        { title: verse.title, verses: verse.verses, source: "custom", reciteLines: settings.reciteLines },
-        now,
-        settings,
-      );
-      const { collection, segments, cards } = made;
-      collection.createdAt = n.id; // Anki note id = creation time: keeps the user's order
-      collection.ankiSourceGuid = n.guid;
-      if (!cards.some((c) => c.stage === REFERENCE_STAGE)) cards.push(addReferenceCard(collection, segments, now, settings));
 
       // direction of each Anki card: which field its front shows
       const fronts = templates.get(n.mid);
@@ -604,23 +740,47 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       const most = (dir: "toText" | "toReference") =>
         ankiCards.filter((c) => direction(Number(c.ord)) === dir)
           .sort((a, b) => (revlogByCard.get(Number(b.id))?.length ?? 0) - (revlogByCard.get(Number(a.id))?.length ?? 0))[0];
+      const toText = most("toText");
+      const toReference = most("toReference");
+
+      // the same verse as add-on notes: no second copy; it gains the reference card instead
+      const addon = addonByReference.get(referenceKey(verse.reference));
+      if (addon) {
+        let ref = addon.cards.find((c) => c.stage === REFERENCE_STAGE);
+        if (!ref) {
+          ref = addReferenceCard(addon.collection, addon.segments, now, settings);
+          addon.cards.push(ref);
+        }
+        addon.collection.ankiSourceGuid ??= n.guid;
+        const studied = toReference && !allReviews.some((r) => r.cardId === ref!.id);
+        const refReviews = studied ? reviewsOfAnkiCard(Number(toReference.id), ref.id) : [];
+        allReviews.push(...refReviews);
+        ref.unlockedAt ??= firstAt(refReviews) ?? (settings.allStagesAtOnce || referenceReady(addon.cards) ? now : null);
+        const entry = report.collections.find((c) => c.title === addon.collection.title);
+        if (entry) entry.reviews += refReviews.length;
+        report.reviews += refReviews.length;
+        report.mergedNotes++;
+        continue;
+      }
+
+      const made = createCollection(
+        { title: verse.title, verses: verse.verses, source: "custom", reciteLines: settings.reciteLines },
+        now,
+        settings,
+      );
+      const { collection, segments, cards } = made;
+      collection.createdAt = n.id; // Anki note id = creation time: keeps the user's order
+      collection.ankiSourceGuid = n.guid;
+      collection.ankiNotetypeId = usersNotetype;
+      if (!cards.some((c) => c.stage === REFERENCE_STAGE)) cards.push(addReferenceCard(collection, segments, now, settings));
       let collectionReviews = 0;
 
       // reference → text: the verse keeps its schedule on stage 3 of every chunk
-      const toText = most("toText");
       if (toText) {
-        const stage3 = cards.filter((c) => c.stage === 3);
-        const copies = stage3.map((c) => reviewsOfAnkiCard(Number(toText.id), c.id));
+        const copies = cards.filter((c) => c.stage === 3).map((c) => reviewsOfAnkiCard(Number(toText.id), c.id));
         const first = firstAt(copies.flat());
         if (first !== null) {
-          for (const c of cards) {
-            if (c.stage === 1 || c.stage === 2) {
-              c.unlockedAt = Math.min(c.unlockedAt ?? first, first);
-              c.retiredAt = settings.allStagesAtOnce ? null : now;
-            } else if (c.stage === 3) {
-              c.unlockedAt = first;
-            }
-          }
+          startOnStage3(cards, first);
           for (const r of copies) {
             allReviews.push(...r);
             collectionReviews += r.length;
@@ -630,7 +790,6 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
 
       // text → reference: the reference card keeps the history (and ids are new: no 1:1 export)
       const ref = cards.find((c) => c.stage === REFERENCE_STAGE)!;
-      const toReference = most("toReference");
       const refReviews = toReference ? reviewsOfAnkiCard(Number(toReference.id), ref.id) : [];
       allReviews.push(...refReviews);
       collectionReviews += refReviews.length;
@@ -638,13 +797,84 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
 
       created.push(made);
       report.convertedNotes++;
-      report.collections.push({ title: collection.title, segments: segments.length, reviews: collectionReviews });
-      report.segments += segments.length;
-      report.reviews += collectionReviews;
+      addToReport(collection.title, segments.length, collectionReviews);
+    }
+
+    // LPCG notes: one note per line, recited from the lines before (like stage 3)
+    const lpcgGroups = new Map<string, { id: number; guid: string; f: Record<string, string> }[]>();
+    for (const n of lpcgNotes) {
+      const f = fieldsOf(n);
+      const key = `${cleanField(f.Title ?? "")}\x1f${cleanField(f.Author ?? "")}`;
+      lpcgGroups.set(key, [...(lpcgGroups.get(key) ?? []), { id: Number(n.id), guid: String(n.guid), f }]);
+    }
+    for (const group of lpcgGroups.values()) {
+      group.sort((a, b) => (Number(cleanField(a.f.Sequence ?? "")) || 0) - (Number(cleanField(b.f.Sequence ?? "")) || 0) || a.id - b.id);
+      if (group.some((n) => existing.has(n.guid))) {
+        report.skippedDuplicates += group.length;
+        continue;
+      }
+      const title = cleanField(group[0]!.f.Title ?? "");
+      const author = cleanField(group[0]!.f.Author ?? "");
+      const sequence = group.map((n) => Number(cleanField(n.f.Sequence ?? "")));
+      if (sequence.some((q, i) => q !== i + 1)) {
+        report.lpcgIncomplete.push({ title: title || author || "LPCG", lines: sequence });
+        continue;
+      }
+      const named = referenceIn(title) ?? referenceIn(author);
+      const lines = group.map((n) => fieldText(n.f.Line ?? "").split("\n").filter((l) => l && l !== "[Beginning]"));
+      // a verse number at the start of a line begins a verse; other lines continue it
+      const verses: Verse[] = [];
+      const chunks: string[][] = [];
+      const kept: number[] = [];
+      let number = String(named?.ref.startVerse ?? 1);
+      // the last verse number in the context of the first note (when its line starts mid-verse)
+      const contextNumbers = fieldText(group[0]!.f.Context ?? "").split("\n").map((l) => l.match(/^(\d{1,3})\s/)?.[1]).filter(Boolean);
+      if (contextNumbers.length) number = contextNumbers[contextNumbers.length - 1]!;
+      lines.forEach((l, i) => {
+        const line = (l[0] ?? "").replace(/\s*□\s*$/u, "").trim();
+        if (!line) return;
+        const m = line.match(/^(\d{1,3})\s+(.+)$/);
+        const text = m ? m[2]! : line;
+        if (m || !verses.length) {
+          if (m) number = m[1]!;
+          verses.push({ number, text });
+          chunks.push([text]);
+        } else {
+          verses[verses.length - 1]!.text += ` ${text}`;
+          chunks[chunks.length - 1]!.push(text);
+        }
+        kept.push(i);
+      });
+      if (!verses.length) continue;
+      const recite = Math.max(...lines.map((l) => l.length));
+      const made = createCollection(
+        { title: named?.title ?? (title || author || "LPCG"), verses, chunks, source: "custom", reciteLines: recite > 0 ? recite : settings.reciteLines },
+        now,
+        settings,
+      );
+      made.collection.createdAt = group[0]!.id;
+      made.collection.ankiSourceGuid = group[0]!.guid;
+      made.collection.ankiNotetypeId = usersNotetype;
+      let collectionReviews = 0;
+      made.segments.forEach((seg, i) => {
+        const note = group[kept[i]!]!;
+        const anki = (cardsByNote.get(note.id) ?? []).sort((a, b) => Number(a.ord) - Number(b.ord))[0];
+        const stage3 = made.cards.find((c) => c.segmentId === seg.id && c.stage === 3)!;
+        const reviews = anki ? reviewsOfAnkiCard(Number(anki.id), stage3.id) : [];
+        const first = firstAt(reviews);
+        if (first !== null) startOnStage3(made.cards.filter((c) => c.segmentId === seg.id), first);
+        allReviews.push(...reviews);
+        collectionReviews += reviews.length;
+      });
+      const ref = made.cards.find((c) => c.stage === REFERENCE_STAGE);
+      if (ref) ref.unlockedAt = settings.allStagesAtOnce || referenceReady(made.cards) ? now : null;
+      created.push(made);
+      report.lpcgLines += made.segments.length;
+      addToReport(made.collection.title, made.segments.length, collectionReviews);
     }
 
     if (!created.length) throw new AnkiImportError("nothing_new");
-    return { created, reviews: allReviews, report };
+    return { created, reviews: allReviews, report, notetypes: layouts };
   } finally {
     db.close();
   }

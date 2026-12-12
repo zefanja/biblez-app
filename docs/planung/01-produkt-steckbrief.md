@@ -199,7 +199,9 @@ Erster Schritt ist das Abhören; Spracherkennung folgt später. Details: `02-ler
 **Einfache Karten aus Anki (Vorder-/Rückseite):**
 - Erkannt wird jede Notiz, bei der **genau ein Feld eine Bibelstelle** ist
   (Stellen-Parser, höchstens 40 Zeichen, Zusätze in Klammern wie „(Luther)“
-  werden ignoriert) und ein anderes Feld mindestens drei Wörter Text enthält.
+  und Emojis als Merkhilfe werden ignoriert – der Titel behält das Emoji) und
+  ein anderes Feld mindestens drei Wörter Text enthält. Der Parser kennt auch
+  „5. Mose“, „Phil 2,3+4“, „Ps 22.23“ und Teilverse wie „Mt 5,37a“.
   Lückentext-Notizen (Cloze) werden nicht umgewandelt.
 - Der Text wird **umgewandelt wie eine neu angelegte Sammlung**: Versnummer
   vorne und eine Stelle in Klammern hinten entfernt, Abschnitte, Anfangsbuchstaben,
@@ -220,6 +222,32 @@ Erster Schritt ist das Abhören; Spracherkennung folgt später. Details: `02-ler
   nach Anki geht, löscht die alten einfachen Notizen dort selbst.
 - Die GUID der ursprünglichen Notiz wird gespeichert (`anki_source_guid`),
   damit ein zweiter Import sie nicht noch einmal umwandelt.
+- **Doppelte Verse:** Gibt es in derselben Datei schon eine Bible-Memorizer-
+  Sammlung derselben Stelle, wird die einfache Notiz nicht umgewandelt, sondern
+  dort zusammengeführt: ihr Verlauf „Text → Stelle“ geht auf die Stellen-Karte
+  dieser Sammlung.
+- Umgewandelte Sammlungen bekommen den Bible-Memorizer-Notiztyp des Nutzers
+  (falls die Datei einen hat), damit beim Export kein zweiter entsteht.
+
+**Gedichtkarten aus „Lyrics/Poetry Cloze Generator“ (LPCG):**
+- Notizen mit gleichem Titel und Autor werden nach „Sequence“ sortiert zu
+  einer Sammlung zusammengesetzt. Jede Zeile (erste Zeile des Feldes „Line“)
+  wird ein Abschnitt; eine Versnummer am Zeilenanfang beginnt einen neuen Vers.
+- Der Verlauf einer Zeile geht auf die Stufe-3-Karte ihres Abschnitts.
+- Kein 1:1-Export, wie bei den einfachen Karten.
+- **Unvollständige Gedichte werden nicht übernommen** (mit dem Nutzer so
+  vereinbart): Ist „Sequence“ einer Gruppe nicht lückenlos 1…n, passen die
+  Abschnitte nicht zusammen. Der Importdialog nennt sie mit ihren Zeilen.
+- Redaktionelle Markierungen wie die ´…` der NGÜ bleiben im Text (gewünscht).
+
+**Notiztyp-Layout aus Anki:** Ältere Versionen des Bible-Memorizer-Add-ons
+haben eine andere Feldreihenfolge und andere Vorlagennamen (z. B. „Card 4“ an
+ord 0 mit den Wortenden). Der Import ordnet die Karten deshalb nach dem
+Inhalt der Vorlage zu (Wortenden → Stufe 1, Anfangsbuchstaben → Stufe 2,
+Tabelle, nur Kontext → Stufe 3) und speichert das Layout (Felder, Vorlagen,
+CSS, Sortierfeld; Tabelle `anki_notetype`, Schema v9). Der Export schreibt
+genau dieses Layout, sonst legt Anki beim Import einen zweiten Notiztyp
+„Bible Memorizer+“ an und meldet die Notizen als Konflikt.
 
 ---
 
@@ -436,6 +464,7 @@ mit echten Lerndaten überprüfen.
 - [x] Freie Übersetzungen (6) + Stellenangaben-Parser + Vorschläge (15 bekannte Stellen)
 - [x] Import aus Anki (Bible-Memorizer-Karten mit Lernverlauf), Rundweg zurück nach Anki ohne Duplikate
 - [x] Einfache Verskarten (Stelle / Vers) aus Anki umwandeln, Stellen-Karte „Text → Stelle“ (4.7)
+- [x] LPCG-Gedichtkarten, ältere Bible-Memorizer-Notiztypen (Layout bleibt beim Export erhalten) (4.7)
 
 **Als Nächstes:**
 1. NeÜ: Erlaubnis anfragen (optional)

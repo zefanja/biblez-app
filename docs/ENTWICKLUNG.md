@@ -149,6 +149,24 @@ still. Nach jeder Änderung (Wiederholung, neue Sammlung, Einstellungen) wird
 neu geplant (`apps/client/src/reminders.ts`). Kanal „Tägliche Erinnerung“,
 Statusleisten-Icon `ic_stat_biblez` (aus `design/icon/icon-notification.svg`).
 
+## Fortschritt
+
+Der Tab „Fortschritt“ (`apps/client/src/screens/Progress.tsx`) zeigt den
+Rückblick: Heatmap der Lerntage (53 Wochen), sichere Verse am Ende jedes
+Monats, erledigte fällige Tage, Wiederholungen samt Lernzeit und den Anteil
+„Gut“. Alles wird aus dem Wiederholungsprotokoll abgeleitet
+(`progressHistory()` in `packages/core/src/progress.ts`, per `replay()`),
+es wird nichts zusätzlich gespeichert.
+
+| Tag in der Heatmap | Bedeutung |
+|--------------------|-----------|
+| Farbstufe 1–4 | Wiederholungen an dem Tag (1–9, 10–24, 25–49, ab 50) |
+| umrandet | nichts fällig – keine Lücke |
+| grau | etwas war fällig und blieb offen |
+
+Ein Tag gilt als erledigt, wenn am Ende des Lerntags nichts Fälliges übrig
+war; neue Abschnitte zählen nicht als fällig.
+
 ## Import aus Anki
 
 Einstellungen → „Aus Anki importieren“ liest ein Anki-Stapelpaket (`.apkg`, auch

@@ -1,0 +1,199 @@
+// Looking back: what was learned on which day, and how the number of safely
+// memorized verses grew. Everything is derived from the append-only review log
+// (replayed through FSRS), so nothing new has to be stored.
+
+import type { Snapshot } from "./engine";
+import { DEFAULT_SETTINGS, isReferenceCard, type Card, type Review, type Settings } from "./model";
+import { dayStart, nextDayStart } from "./scheduler/day";
+import { replay } from "./scheduler/fsrs";
+
+/** One learning day (starts at `settings.dayStartHour`). */
+export interface ProgressDay {
+  /** Start of the learning day (ms). */
+  start: number;
+  /** Reviews written on this day. */
+  reviews: number;
+  /** At least one review was due on this day (new chunks do not count). */
+  due: boolean;
+  /**
+   * Nothing due was left over at the end of the day (for today: right now).
+   * A day without anything due is complete too.
+   */
+  complete: boolean;
+  /** Before the first review ever, or after today: not part of the history. */
+  outside: boolean;
+}
+
+export interface SafePoint {
+  /** End of the month (ms), the last point is `now`. */
+  at: number;
+  safe: number;
+}
+
+export interface ProgressHistory {
+  firstReviewAt: number | null;
+  /** Learning days from `from` up to and including today, oldest first. */
+  days: ProgressDay[];
+  /** Safely memorized verses at the end of each month since the first review. */
+  safeByMonth: SafePoint[];
+  /** Reviews from `from` until now. */
+  reviews: number;
+  /** Of these, answered with "good". */
+  good: number;
+  /** Time spent on these reviews. */
+  durationMs: number;
+}
+
+/** Longest history shown, in days. */
+const MAX_DAYS = 800;
+
+/** A stretch in which a card waited to be reviewed: from its due date until it was reviewed (or retired). */
+interface Waiting {
+  from: number;
+  until: number;
+}
+
+interface CardHistory {
+  card: Card;
+  /** Review times and the stability after each one, oldest first. */
+  times: number[];
+  stability: number[];
+  waiting: Waiting[];
+}
+
+function cardHistories(snapshot: Snapshot, settings: Settings): Map<string, CardHistory> {
+  const byCard = new Map<string, Review[]>();
+  for (const r of snapshot.reviews) {
+    const list = byCard.get(r.cardId);
+    if (list) list.push(r);
+    else byCard.set(r.cardId, [r]);
+  }
+  const out = new Map<string, CardHistory>();
+  for (const card of snapshot.cards) {
+    const reviews = byCard.get(card.id) ?? [];
+    const { steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? reviews[0]?.reviewedAt ?? 0, settings.fsrsParams);
+    const times = steps.map((s) => s.review.reviewedAt);
+    const stability = steps.map((s) => s.after.stability);
+    const waiting: Waiting[] = [];
+    const retired = card.retiredAt ?? Infinity;
+    steps.forEach((s, i) => {
+      const from = s.after.due.getTime();
+      const until = Math.min(times[i + 1] ?? Infinity, retired);
+      if (from < until) waiting.push({ from, until });
+    });
+    out.set(card.id, { card, times, stability, waiting });
+  }
+  return out;
+}
+
+function stabilityAt(h: CardHistory, at: number): number {
+  let s = 0;
+  for (let i = 0; i < h.times.length && h.times[i]! <= at; i++) s = h.stability[i]!;
+  return s;
+}
+
+function bySegment(histories: Map<string, CardHistory>): Map<string, CardHistory[]> {
+  const cardsBySegment = new Map<string, CardHistory[]>();
+  for (const h of histories.values()) {
+    const list = cardsBySegment.get(h.card.segmentId);
+    if (list) list.push(h);
+    else cardsBySegment.set(h.card.segmentId, [h]);
+  }
+  return cardsBySegment;
+}
+
+/**
+ * Safely memorized verses at `at`, by the same rule as collectionProgress: every
+ * chunk on stage 3 and stable enough (the reference card does not count here).
+ */
+function safeVersesAt(snapshot: Snapshot, cardsBySegment: Map<string, CardHistory[]>, at: number, settings: Settings): number {
+  const verses = new Map<string, boolean>();
+  for (const seg of snapshot.segments) {
+    const key = `${seg.collectionId}|${seg.verseNumber}`;
+    const active = (cardsBySegment.get(seg.id) ?? [])
+      .filter((h) => !isReferenceCard(h.card) && h.card.unlockedAt !== null && h.card.unlockedAt <= at && (h.card.retiredAt === null || h.card.retiredAt > at))
+      .sort((a, b) => a.card.stage - b.card.stage)[0];
+    const ok = active?.card.stage === 3 && stabilityAt(active, at) >= settings.safeStabilityDays;
+    verses.set(key, (verses.get(key) ?? true) && ok);
+  }
+  let n = 0;
+  for (const ok of verses.values()) if (ok) n++;
+  return n;
+}
+
+/**
+ * The learning history from `from` (default: one year back) up to today.
+ * Days are learning days (they start at `settings.dayStartHour`).
+ */
+export function progressHistory(
+  snapshot: Snapshot,
+  now: number = Date.now(),
+  settings: Settings = DEFAULT_SETTINGS,
+  from: number = now - 365 * 86_400_000,
+): ProgressHistory {
+  const histories = cardHistories(snapshot, settings);
+  const firstReviewAt = snapshot.reviews.reduce<number | null>((m, r) => (m === null || r.reviewedAt < m ? r.reviewedAt : m), null);
+  const today = dayStart(now, settings.dayStartHour);
+  const firstDay = firstReviewAt === null ? Infinity : dayStart(firstReviewAt, settings.dayStartHour);
+
+  // learning days from `from` until today
+  const starts: number[] = [];
+  const earliest = dayStart(Math.max(from, now - MAX_DAYS * 86_400_000), settings.dayStartHour);
+  for (let s = earliest; s <= today; s = nextDayStart(s, settings.dayStartHour)) starts.push(s);
+
+  const index = new Map(starts.map((s, i) => [s, i]));
+  const days: ProgressDay[] = starts.map((start) => ({ start, reviews: 0, due: false, complete: true, outside: start < firstDay }));
+
+  let reviews = 0;
+  let good = 0;
+  let durationMs = 0;
+  for (const r of snapshot.reviews) {
+    if (r.reviewedAt > now) continue;
+    const i = index.get(dayStart(r.reviewedAt, settings.dayStartHour));
+    if (i !== undefined) days[i]!.reviews++;
+    if (r.reviewedAt >= from) {
+      reviews++;
+      if (r.rating === "good") good++;
+      durationMs += r.durationMs;
+    }
+  }
+
+  // due / complete: walk each waiting stretch over the days it touches
+  const first = starts[0] ?? today;
+  for (const h of histories.values()) {
+    for (const w of h.waiting) {
+      if (w.until <= first || w.from > now) continue;
+      for (let i = Math.max(0, index.get(dayStart(Math.max(w.from, first), settings.dayStartHour)) ?? 0); i < days.length; i++) {
+        const day = days[i]!;
+        const end = i === days.length - 1 ? now : nextDayStart(day.start, settings.dayStartHour);
+        if (w.from >= end) break;
+        if (w.until <= day.start) break;
+        day.due = true;
+        if (w.until > end) day.complete = false;
+      }
+    }
+  }
+  for (const d of days) if (d.outside) Object.assign(d, { due: false, complete: true });
+
+  // safe verses at the end of each month since the first review (the last point: now)
+  const safeByMonth: SafePoint[] = [];
+  if (firstReviewAt !== null) {
+    const cardsBySegment = bySegment(histories);
+    const f = new Date(firstReviewAt);
+    for (let m = new Date(f.getFullYear(), f.getMonth() + 1, 1); m.getTime() <= now; m.setMonth(m.getMonth() + 1)) {
+      const at = m.getTime() - 1;
+      safeByMonth.push({ at, safe: safeVersesAt(snapshot, cardsBySegment, at, settings) });
+    }
+    safeByMonth.push({ at: now, safe: safeVersesAt(snapshot, cardsBySegment, now, settings) });
+  }
+
+  return { firstReviewAt, days, safeByMonth, reviews, good, durationMs };
+}
+
+/** Of the last `n` days with something due (today only once it is done), how many were completed. */
+export function completedDueDays(days: readonly ProgressDay[], n = 28): { complete: number; due: number } {
+  const window = days.slice(-n);
+  const last = window[window.length - 1];
+  const counted = window.filter((d) => d.due && !(d === last && !d.complete));
+  return { complete: counted.filter((d) => d.complete).length, due: counted.length };
+}

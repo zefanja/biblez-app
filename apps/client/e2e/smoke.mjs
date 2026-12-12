@@ -295,6 +295,26 @@ try {
   if (answerTop.top < 0 || (answerTop.top > 60 && !answerTop.atEnd)) throw new Error(`answer not scrolled into view (${JSON.stringify(answerTop)})`);
   step(`study: card scrolls (${l.cardScroll}px), buttons fixed, reveal scrolls to the answer`);
   await page.setViewportSize({ width: 390, height: 844 });
+
+  // progress: reached by its tab, heatmap of 53 weeks with today's reviews, numbers and chart
+  await page.goto(`${base}/#/`);
+  await page.getByRole("link", { name: "Fortschritt" }).click();
+  await page.getByRole("heading", { name: "Fortschritt", level: 1 }).waitFor();
+  const hm = await page.evaluate(() => ({
+    cells: document.querySelectorAll(".heatmap .hm-cell").length,
+    learned: document.querySelectorAll(".heatmap .hm-cell.level").length,
+    todayTitle: [...document.querySelectorAll(".heatmap .hm-cell.level")].at(-1)?.getAttribute("title") ?? "",
+    scrolledRight: (() => { const s = document.querySelector(".heatmap-scroll"); return s.scrollLeft + s.clientWidth >= s.scrollWidth - 2; })(),
+    page: document.documentElement.scrollWidth <= window.innerWidth,
+  }));
+  if (hm.cells !== 53 * 7) throw new Error(`heatmap has ${hm.cells} cells, expected ${53 * 7}`);
+  if (hm.learned < 1 || !/\d+ Wiederholungen/.test(hm.todayTitle)) throw new Error(`no learning day in the heatmap (${JSON.stringify(hm)})`);
+  if (!hm.scrolledRight) throw new Error("heatmap does not start at the newest week");
+  if (!hm.page) throw new Error("progress screen is wider than the window");
+  await page.getByText("Auf Anhieb gewusst").waitFor();
+  await page.locator(".safe-chart").waitFor();
+  await shot("18-progress"); step(`progress: heatmap with ${hm.learned} learning day(s), numbers, chart`);
+
   await page.goto(`${base}/#/settings`);
   await page.getByRole("button", { name: "A+", exact: true }).click();
 

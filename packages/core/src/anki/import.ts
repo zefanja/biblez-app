@@ -57,6 +57,11 @@ export interface AnkiImportReport {
   mergedNotes: number;
   /** Lines of the LPCG add-on ("Lyrics/Poetry Cloze Generator"), taken over as chunks. */
   lpcgLines: number;
+  /**
+   * LPCG poems whose lines are not all in the file (Sequence not 1…n): not imported,
+   * the chunks would not fit together.
+   */
+  lpcgIncomplete: { title: string; lines: number[] }[];
   /** Notes that are neither add-on notes nor simple verse notes. */
   ignoredNotes: number;
   /** Overview-table cards (Card 3) – BibleZ has no table. */
@@ -543,7 +548,7 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
     if (!notes.length && !simpleNotes.length && !lpcgNotes.length) throw new AnkiImportError("no_bible_memorizer_notes");
 
     const report: AnkiImportReport = {
-      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0, convertedNotes: 0, mergedNotes: 0, lpcgLines: 0,
+      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0, convertedNotes: 0, mergedNotes: 0, lpcgLines: 0, lpcgIncomplete: [],
       ignoredNotes: allNotes.length - notes.length - refNotes.length - simpleNotes.length - lpcgNotes.length,
       ignoredTableCards: 0, fsrs: null, fsrsParamsMissing: false,
     };
@@ -810,6 +815,11 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       }
       const title = cleanField(group[0]!.f.Title ?? "");
       const author = cleanField(group[0]!.f.Author ?? "");
+      const sequence = group.map((n) => Number(cleanField(n.f.Sequence ?? "")));
+      if (sequence.some((q, i) => q !== i + 1)) {
+        report.lpcgIncomplete.push({ title: title || author || "LPCG", lines: sequence });
+        continue;
+      }
       const named = referenceIn(title) ?? referenceIn(author);
       const lines = group.map((n) => fieldText(n.f.Line ?? "").split("\n").filter((l) => l && l !== "[Beginning]"));
       // a verse number at the start of a line begins a verse; other lines continue it

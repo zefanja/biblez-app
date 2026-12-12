@@ -234,8 +234,11 @@ Erster Schritt ist das Abhören; Spracherkennung folgt später. Details: `02-ler
   einer Sammlung zusammengesetzt. Jede Zeile (erste Zeile des Feldes „Line“)
   wird ein Abschnitt; eine Versnummer am Zeilenanfang beginnt einen neuen Vers.
 - Der Verlauf einer Zeile geht auf die Stufe-3-Karte ihres Abschnitts.
-- Kein 1:1-Export, wie bei den einfachen Karten. Fehlen in der Datei Zeilen
-  einer Gruppe, entstehen nur die vorhandenen.
+- Kein 1:1-Export, wie bei den einfachen Karten.
+- **Unvollständige Gedichte werden nicht übernommen** (mit dem Nutzer so
+  vereinbart): Ist „Sequence“ einer Gruppe nicht lückenlos 1…n, passen die
+  Abschnitte nicht zusammen. Der Importdialog nennt sie mit ihren Zeilen.
+- Redaktionelle Markierungen wie die ´…` der NGÜ bleiben im Text (gewünscht).
 
 **Notiztyp-Layout aus Anki:** Ältere Versionen des Bible-Memorizer-Add-ons
 haben eine andere Feldreihenfolge und andere Vorlagennamen (z. B. „Card 4“ an

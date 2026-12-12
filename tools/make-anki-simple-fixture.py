@@ -127,6 +127,12 @@ def add_lpcg(col: Collection, deck: int) -> list:
         note["Title"], note["Sequence"], note["Prompt"] = "Zwei Wege zur Wahl", str(i + 1), "[...2]"
         col.add_note(note, deck)
         notes.append(note)
+    # only lines 2 and 4 of a poem: incomplete, not imported
+    for seq, line in [(2, "2 Er weidet mich auf grünen Auen"), (4, "3 Er erquickt meine Seele.")]:
+        note = col.new_note(nt)
+        note["Line"], note["Context"] = f"<p>{line}</p>", "<p>…</p>"
+        note["Title"], note["Sequence"], note["Prompt"] = "Psalm 23 (Lücke)", str(seq), "[...1]"
+        col.add_note(note, deck)
     return notes
 
 

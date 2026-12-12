@@ -1,10 +1,10 @@
 {
  "anki": "26.11",
- "answered": 44,
+ "answered": 45,
  "notes": [
   {
-   "id": 1797067107284,
-   "guid": "J60s^?`?PL",
+   "id": 1797068243718,
+   "guid": "@9N=@D&Y%",
    "notetype": "Basic",
    "referenceField": "Front",
    "fields": {
@@ -13,23 +13,18 @@
    },
    "cards": [
     {
-     "id": 1797067107284,
+     "id": 1797068243719,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797067107290,
+       "id": 1797068243729,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797067107316,
-       "ease": 1,
-       "type": 0
-      },
-      {
-       "id": 1797067107318,
-       "ease": 4,
+       "id": 1797068243758,
+       "ease": 3,
        "type": 0
       }
      ]
@@ -37,8 +32,8 @@
    ]
   },
   {
-   "id": 1797067107285,
-   "guid": "mPnO-,&=}m",
+   "id": 1797068243720,
+   "guid": "tg-iKgbOI.",
    "notetype": "Basic",
    "referenceField": "Back",
    "fields": {
@@ -47,27 +42,22 @@
    },
    "cards": [
     {
-     "id": 1797067107285,
+     "id": 1797068243720,
      "ord": 0,
      "frontShowsReference": false,
      "revlog": [
       {
-       "id": 1797067107291,
+       "id": 1797068243730,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1797067107312,
-       "ease": 3,
-       "type": 0
-      },
-      {
-       "id": 1797067107321,
+       "id": 1797068243750,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1797067107323,
+       "id": 1797068243752,
        "ease": 4,
        "type": 0
       }
@@ -76,8 +66,8 @@
    ]
   },
   {
-   "id": 1797067107286,
-   "guid": "mNqha!@`=W",
+   "id": 1797068243721,
+   "guid": "K,=V!FH4#Q",
    "notetype": "Basic (and reversed card)",
    "referenceField": "Front",
    "fields": {
@@ -86,34 +76,44 @@
    },
    "cards": [
     {
-     "id": 1797067107286,
+     "id": 1797068243721,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797067107292,
+       "id": 1797068243731,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797067107322,
+       "id": 1797068243764,
        "ease": 3,
        "type": 0
       }
      ]
     },
     {
-     "id": 1797067107287,
+     "id": 1797068243722,
      "ord": 1,
      "frontShowsReference": false,
      "revlog": [
       {
-       "id": 1797067107304,
+       "id": 1797068243744,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797067107320,
+       "id": 1797068243760,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797068243763,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797068243771,
        "ease": 3,
        "type": 0
       }
@@ -122,8 +122,8 @@
    ]
   },
   {
-   "id": 1797067107287,
-   "guid": "lz&XfbL1CF",
+   "id": 1797068243722,
+   "guid": "K0E$(Uk*d.",
    "notetype": "Einfach",
    "referenceField": "Vorderseite",
    "fields": {
@@ -132,12 +132,12 @@
    },
    "cards": [
     {
-     "id": 1797067107288,
+     "id": 1797068243723,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797067107293,
+       "id": 1797068243732,
        "ease": 4,
        "type": 0
       }
@@ -146,8 +146,8 @@
    ]
   },
   {
-   "id": 1797067107288,
-   "guid": "b@6=inl;R9",
+   "id": 1797068243723,
+   "guid": "mUm-#5dO_.",
    "notetype": "Basic",
    "referenceField": "Front",
    "fields": {
@@ -156,7 +156,7 @@
    },
    "cards": [
     {
-     "id": 1797067107289,
+     "id": 1797068243724,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": []
@@ -164,8 +164,8 @@
    ]
   },
   {
-   "id": 1797067107289,
-   "guid": "l-;YZNt1dS",
+   "id": 1797068243724,
+   "guid": "p}PS{1lnnh",
    "notetype": "Basic",
    "referenceField": "Front",
    "fields": {
@@ -174,17 +174,17 @@
    },
    "cards": [
     {
-     "id": 1797067107290,
+     "id": 1797068243725,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797067107294,
+       "id": 1797068243733,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797067107325,
+       "id": 1797068243773,
        "ease": 3,
        "type": 0
       }
@@ -193,8 +193,8 @@
    ]
   },
   {
-   "id": 1797067107290,
-   "guid": "eaSsijhFxq",
+   "id": 1797068243725,
+   "guid": "OjgR$o0BN4",
    "notetype": "Basic",
    "referenceField": "Front",
    "fields": {
@@ -203,51 +203,22 @@
    },
    "cards": [
     {
-     "id": 1797067107291,
+     "id": 1797068243726,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797067107295,
+       "id": 1797068243734,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797067107314,
-       "ease": 3,
-       "type": 0
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": 1797067107291,
-   "guid": "O(IXe~hA5Q",
-   "notetype": "Basic",
-   "referenceField": "Back",
-   "fields": {
-    "Front": "Er zweifelte nicht an der Verheißung Gottes durch Unglauben, sondern wurde gestärkt im Glauben.",
-    "Back": "Römer 4,20"
-   },
-   "cards": [
-    {
-     "id": 1797067107292,
-     "ord": 0,
-     "frontShowsReference": false,
-     "revlog": [
-      {
-       "id": 1797067107296,
+       "id": 1797068243765,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1797067107311,
-       "ease": 1,
-       "type": 0
-      },
-      {
-       "id": 1797067107313,
+       "id": 1797068243767,
        "ease": 4,
        "type": 0
       }
@@ -256,8 +227,42 @@
    ]
   },
   {
-   "id": 1797067107292,
-   "guid": "Md~2/?Bxy+",
+   "id": 1797068243726,
+   "guid": "h5eB.B,<=I",
+   "notetype": "Basic",
+   "referenceField": "Back",
+   "fields": {
+    "Front": "Er zweifelte nicht an der Verheißung Gottes durch Unglauben, sondern wurde gestärkt im Glauben.",
+    "Back": "Römer 4,20"
+   },
+   "cards": [
+    {
+     "id": 1797068243727,
+     "ord": 0,
+     "frontShowsReference": false,
+     "revlog": [
+      {
+       "id": 1797068243735,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797068243753,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797068243761,
+       "ease": 3,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797068243727,
+   "guid": "u!o-vm0%1<",
    "notetype": "Basic",
    "referenceField": null,
    "fields": {
@@ -266,18 +271,18 @@
    },
    "cards": [
     {
-     "id": 1797067107293,
+     "id": 1797068243728,
      "ord": 0,
      "frontShowsReference": false,
      "revlog": [
       {
-       "id": 1797067107297,
+       "id": 1797068243736,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797067107324,
-       "ease": 3,
+       "id": 1797068243762,
+       "ease": 4,
        "type": 0
       }
      ]
@@ -287,73 +292,61 @@
  ],
  "oldAddonNotes": [
   {
-   "id": 1797067107293,
-   "guid": "B]p%*wPDau",
+   "id": 1797068243728,
+   "guid": "H#gfkj&vEJ",
    "cards": [
     {
-     "id": 1797067107294,
+     "id": 1797068243729,
      "ord": 0,
      "template": "Card 4",
      "reviews": 1
     },
     {
-     "id": 1797067107295,
-     "ord": 1,
-     "template": "Card 2",
-     "reviews": 2
-    },
-    {
-     "id": 1797067107296,
-     "ord": 3,
-     "template": "Card 1",
-     "reviews": 2
-    }
-   ]
-  },
-  {
-   "id": 1797067107294,
-   "guid": "o|ZGr{7Sf<",
-   "cards": [
-    {
-     "id": 1797067107297,
-     "ord": 0,
-     "template": "Card 4",
-     "reviews": 2
-    },
-    {
-     "id": 1797067107298,
+     "id": 1797068243730,
      "ord": 1,
      "template": "Card 2",
      "reviews": 3
     },
     {
-     "id": 1797067107299,
+     "id": 1797068243731,
      "ord": 3,
      "template": "Card 1",
      "reviews": 1
+    }
+   ]
+  },
+  {
+   "id": 1797068243729,
+   "guid": "l&c+]Cf-h&",
+   "cards": [
+    {
+     "id": 1797068243732,
+     "ord": 0,
+     "template": "Card 4",
+     "reviews": 2
+    },
+    {
+     "id": 1797068243733,
+     "ord": 1,
+     "template": "Card 2",
+     "reviews": 2
+    },
+    {
+     "id": 1797068243734,
+     "ord": 3,
+     "template": "Card 1",
+     "reviews": 3
     }
    ]
   }
  ],
  "lpcgNotes": [
   {
-   "id": 1797067107295,
-   "guid": "u[Xe}[Y>5p",
+   "id": 1797068243730,
+   "guid": "ChfJ.WB:BP",
    "cards": [
     {
-     "id": 1797067107300,
-     "ord": 0,
-     "template": "LPCG1",
-     "reviews": 6
-    }
-   ]
-  },
-  {
-   "id": 1797067107296,
-   "guid": "g&J,o6^<M6",
-   "cards": [
-    {
-     "id": 1797067107301,
+     "id": 1797068243735,
      "ord": 0,
      "template": "LPCG1",
      "reviews": 3
@@ -361,11 +354,23 @@
    ]
   },
   {
-   "id": 1797067107297,
-   "guid": "x/-w{[,oDo",
+   "id": 1797068243731,
+   "guid": "h%1G-33;S3",
    "cards": [
     {
-     "id": 1797067107302,
+     "id": 1797068243736,
+     "ord": 0,
+     "template": "LPCG1",
+     "reviews": 3
+    }
+   ]
+  },
+  {
+   "id": 1797068243732,
+   "guid": "u+(!QmL<[t",
+   "cards": [
+    {
+     "id": 1797068243737,
      "ord": 0,
      "template": "LPCG1",
      "reviews": 2
@@ -373,11 +378,11 @@
    ]
   },
   {
-   "id": 1797067107298,
-   "guid": "OON{LQl.F)",
+   "id": 1797068243733,
+   "guid": "OiryWG/dqr",
    "cards": [
     {
-     "id": 1797067107303,
+     "id": 1797068243738,
      "ord": 0,
      "template": "LPCG1",
      "reviews": 1

@@ -42,6 +42,7 @@ describe("Anki import of simple verse notes (front/back, Anki 26)", async () => 
     expect(report.convertedNotes).toBe(convertedNotes.length);
     expect(report.mergedNotes).toBe(1);
     expect(report.lpcgLines).toBe(expected.lpcgNotes.length);
+    expect(report.lpcgIncomplete).toEqual([{ title: "Psalm 23 (Lücke)", lines: [2, 4] }]);
     expect(report.ignoredNotes).toBe(expected.notes.length - verseNotes.length);
     expect(created.map((c) => c.collection.title)).toEqual([
       "Römer 4,20 🙂", "Joh 3,16", "Röm 8,28", "Ps 23,1", "Röm 12,1-2", "Mt 6,33", "5. Mose 31,6 💪", "Philipper 2,3+4", "Zwei Wege zur Wahl",

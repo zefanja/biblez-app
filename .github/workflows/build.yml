@@ -34,6 +34,11 @@ concurrency:
 permissions:
   contents: read
 
+# bash with pipefail: a failing xcodebuild must not be hidden by "| tail"
+defaults:
+  run:
+    shell: bash
+
 jobs:
   android:
     name: Android

@@ -114,7 +114,17 @@ export function App() {
     root.lang = app.ui.lang;
   }, [app.ui.theme, app.ui.fontSize, app.ui.lang]);
 
-  if (!app.ready) return <div className="screen center muted">{t("loading")}</div>;
+  // the start screen in index.html stays until the data is loaded, then fades out
+  useEffect(() => {
+    if (!app.ready) return;
+    const boot = document.getElementById("boot");
+    if (!boot) return;
+    boot.classList.add("done");
+    const timer = setTimeout(() => boot.remove(), 300);
+    return () => clearTimeout(timer);
+  }, [app.ready]);
+
+  if (!app.ready) return null;
   if (app.error) {
     return (
       <div className="screen">

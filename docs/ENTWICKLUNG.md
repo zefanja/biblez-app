@@ -182,6 +182,13 @@ Original-Notiztyp/-Notizgenerator des Add-ons zwei Exporte
 Rundweg Anki → BibleZ → Anki (keine neuen Notizen, kein zweiter Notiztyp,
 keine Konflikte).
 
+Einfache Verskarten (Vorder-/Rückseite mit Stelle und Vers, z. B. „Basic“,
+„Basic (and reversed card)“ oder ein deutscher Notiztyp „Einfach“) wandelt der
+Import in Abschnitte um (Steckbrief 4.7). Ihre Testdaten erzeugt
+`.venv/bin/python tools/make-anki-simple-fixture.py`
+(`anki-simple-*.apkg` und `anki-simple-expected.json`). `pnpm verify:anki`
+prüft außerdem, dass echtes Anki den Notiztyp „BibleZ Stelle“ übernimmt.
+
 ## App-Icon
 
 Motiv „Spross im Herzen“ (Ps 119,11 + Lk 8,11). Master-Grafiken in

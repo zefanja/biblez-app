@@ -1,0 +1,196 @@
+{
+ "anki": "26.11",
+ "answered": 14,
+ "notes": [
+  {
+   "id": 1797061464240,
+   "guid": "PH0z}Ju,uB",
+   "notetype": "Basic",
+   "referenceField": "Front",
+   "fields": {
+    "Front": "Joh 3,16",
+    "Back": "Denn also hat Gott die Welt geliebt, dass er seinen eingeborenen Sohn gab, damit jeder, der an ihn glaubt, nicht verloren geht, sondern ewiges Leben hat."
+   },
+   "cards": [
+    {
+     "id": 1797061464242,
+     "ord": 0,
+     "frontShowsReference": true,
+     "revlog": [
+      {
+       "id": 1797061464245,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797061464252,
+       "ease": 3,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797061464242,
+   "guid": "fbVa>i0xzx",
+   "notetype": "Basic",
+   "referenceField": "Back",
+   "fields": {
+    "Front": "28 Wir wissen aber, dass denen, die Gott lieben, alle Dinge zum Guten mitwirken. (Röm 8,28)",
+    "Back": "Röm 8,28"
+   },
+   "cards": [
+    {
+     "id": 1797061464243,
+     "ord": 0,
+     "frontShowsReference": false,
+     "revlog": [
+      {
+       "id": 1797061464246,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797061464251,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797061464253,
+       "ease": 4,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797061464243,
+   "guid": "IZK`<RXFSj",
+   "notetype": "Basic (and reversed card)",
+   "referenceField": "Front",
+   "fields": {
+    "Front": "Ps 23,1",
+    "Back": "Der HERR ist mein Hirte, mir wird nichts mangeln."
+   },
+   "cards": [
+    {
+     "id": 1797061464244,
+     "ord": 0,
+     "frontShowsReference": true,
+     "revlog": [
+      {
+       "id": 1797061464247,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797061464256,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797061464257,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797061464258,
+       "ease": 4,
+       "type": 0
+      }
+     ]
+    },
+    {
+     "id": 1797061464245,
+     "ord": 1,
+     "frontShowsReference": false,
+     "revlog": [
+      {
+       "id": 1797061464250,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797061464254,
+       "ease": 3,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797061464244,
+   "guid": "rE&_[%Gq(n",
+   "notetype": "Einfach",
+   "referenceField": "Vorderseite",
+   "fields": {
+    "Vorderseite": "Röm 12,1-2 <i>(Elberfelder)</i>",
+    "Rückseite": "<b>1</b> Ich ermahne euch nun, Brüder, durch die Erbarmungen Gottes, eure Leiber darzustellen als ein lebendiges Opfer.<br><b>2</b> Und seid nicht gleichförmig dieser Welt, sondern werdet verwandelt durch die Erneuerung des Sinnes."
+   },
+   "cards": [
+    {
+     "id": 1797061464246,
+     "ord": 0,
+     "frontShowsReference": true,
+     "revlog": [
+      {
+       "id": 1797061464248,
+       "ease": 4,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797061464245,
+   "guid": "BIPRBRDMef",
+   "notetype": "Basic",
+   "referenceField": "Front",
+   "fields": {
+    "Front": "Mt 6,33",
+    "Back": "Trachtet aber zuerst nach dem Reich Gottes und nach seiner Gerechtigkeit."
+   },
+   "cards": [
+    {
+     "id": 1797061464247,
+     "ord": 0,
+     "frontShowsReference": true,
+     "revlog": []
+    }
+   ]
+  },
+  {
+   "id": 1797061464246,
+   "guid": "o#M~{f:1%8",
+   "notetype": "Basic",
+   "referenceField": null,
+   "fields": {
+    "Front": "Hauptstadt von Frankreich?",
+    "Back": "Paris"
+   },
+   "cards": [
+    {
+     "id": 1797061464248,
+     "ord": 0,
+     "frontShowsReference": false,
+     "revlog": [
+      {
+       "id": 1797061464249,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797061464255,
+       "ease": 3,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

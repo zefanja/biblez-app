@@ -12,14 +12,27 @@
 //   studied active and lets the lower ones rest (one stage at a time).
 //   FSRS: the personal parameters and desired retention of the deck preset the
 //   cards were studied with are reported, so the app can schedule like Anki did.
+//   Reference notes ("BibleZ Stelle", written by the BibleZ export) become the
+//   reference card of the collection with the same title, keeping ids and history.
+//
+// Simple notes (front/back, e.g. "Basic" with the reference on one side and the
+// verse on the other) are *converted* (product brief §4.7): the text is chunked
+// like a new collection, so they follow the same scheme. They are not exported
+// 1:1 again (the user agreed): BibleZ writes chunk notes and a reference note.
+//   card "reference → text": its history goes to every chunk's stage-3 card
+//     (stage 3 active, lower stages rest), so the verse keeps its schedule
+//   card "text → reference": its history goes to the reference card
 
 import { unzipSync } from "fflate";
 import { decompress } from "fzstd";
 import type { Database, SqlJsStatic } from "sql.js";
-import type { CreatedCollection } from "../engine";
+import { parseReference, isReference, type Reference } from "../bible/reference";
+import { addReferenceCard, createCollection, referenceReady, type CreatedCollection } from "../engine";
+import { parseVerses, type Verse } from "../text/parse";
 import { nextAnkiId, uid } from "../ids";
 import { normalizeFsrsParams } from "../scheduler/fsrs";
-import { clampReciteLines, DEFAULT_RECITE_LINES, DEFAULT_SETTINGS, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
+import { clampReciteLines, DEFAULT_RECITE_LINES, DEFAULT_SETTINGS, REFERENCE_STAGE, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
+import { REF_FIELD_NAMES } from "./notetype";
 
 export interface AnkiImportOptions {
   now?: number;
@@ -34,7 +47,9 @@ export interface AnkiImportReport {
   segments: number;
   reviews: number;
   skippedDuplicates: number;
-  /** Notes of other note types (not from the Bible Memorizer add-on). */
+  /** Simple notes (reference on one side, verse on the other) converted into collections. */
+  convertedNotes: number;
+  /** Notes that are neither add-on notes nor simple verse notes. */
   ignoredNotes: number;
   /** Overview-table cards (Card 3) – BibleZ has no table. */
   ignoredTableCards: number;
@@ -123,8 +138,8 @@ function openCollection(SQL: SqlJsStatic, bytes: Uint8Array): { db: Database; fo
   throw new AnkiImportError("not_anki");
 }
 
-/** Note types whose fields look like the add-on's: id → field names in order. */
-function bibleNotetypes(db: Database): Map<number, string[]> {
+/** Field names (in order) of every note type: id → names. */
+function notetypeFields(db: Database): Map<number, string[]> {
   const found = new Map<number, string[]>();
   const tables = new Set(rows(db, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
   if (tables.has("notetypes")) {
@@ -133,16 +148,125 @@ function bibleNotetypes(db: Database): Map<number, string[]> {
       const id = Number(r.ntid);
       fields.set(id, [...(fields.get(id) ?? []), String(r.name)]);
     }
-    for (const [id, names] of fields) if (REQUIRED_FIELDS.every((f) => names.includes(f))) found.set(id, names);
+    for (const [id, names] of fields) found.set(id, names);
   } else {
     const col = rows(db, "SELECT models FROM col")[0];
     const models = JSON.parse(String(col?.models ?? "{}")) as Record<string, { id: number; flds: { name: string; ord: number }[] }>;
     for (const m of Object.values(models)) {
-      const names = [...m.flds].sort((a, b) => a.ord - b.ord).map((f) => f.name);
-      if (REQUIRED_FIELDS.every((f) => names.includes(f))) found.set(Number(m.id), names);
+      found.set(Number(m.id), [...m.flds].sort((a, b) => a.ord - b.ord).map((f) => f.name));
     }
   }
   return found;
+}
+
+const isBibleMemorizer = (names: string[]) => REQUIRED_FIELDS.every((f) => names.includes(f));
+const isReferenceNotetype = (names: string[]) => REF_FIELD_NAMES.every((f) => names.includes(f)) && !isBibleMemorizer(names);
+
+/** Front templates of every note type: id → ord → qfmt. */
+function frontTemplates(db: Database, tables: Set<string>): Map<number, Map<number, string>> {
+  const out = new Map<number, Map<number, string>>();
+  const put = (id: number, ord: number, qfmt: string) => {
+    if (!out.has(id)) out.set(id, new Map());
+    out.get(id)!.set(ord, qfmt);
+  };
+  if (tables.has("templates")) {
+    for (const r of rows(db, "SELECT ntid, ord, config FROM templates")) {
+      try {
+        const q = protoFields(r.config as Uint8Array).get(1)?.[0];
+        if (q instanceof Uint8Array) put(Number(r.ntid), Number(r.ord), new TextDecoder().decode(q));
+      } catch { /* unreadable template: direction unknown */ }
+    }
+  } else {
+    const col = rows(db, "SELECT models FROM col")[0];
+    const models = JSON.parse(String(col?.models ?? "{}")) as Record<string, { id: number; tmpls?: { ord: number; qfmt: string }[] }>;
+    for (const m of Object.values(models)) for (const t of m.tmpls ?? []) put(Number(m.id), Number(t.ord), String(t.qfmt));
+  }
+  return out;
+}
+
+/** True when a card template shows the field (not only tests for it with {{#…}}). */
+function showsField(qfmt: string, field: string): boolean {
+  const esc = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\{\\{(?:[^#/^}]*:)?\\s*${esc}\\s*\\}\\}`).test(qfmt);
+}
+
+/** Field HTML as plain text that keeps line breaks (for verse numbers on new lines). */
+function fieldText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>|<\/(?:div|p|li)>/gi, "\n")
+    .split("\n")
+    .map(cleanField)
+    .filter(Boolean)
+    .join("\n");
+}
+
+const REFERENCE_MAX_LENGTH = 40;
+
+/** "Joh 3,16" or "Joh 3,16 (Luther)": the reference in a field, without notes in brackets. */
+function referenceIn(field: string): { title: string; ref: Reference } | null {
+  const text = cleanField(field);
+  if (!text || text.length > REFERENCE_MAX_LENGTH) return null;
+  for (const candidate of [text, text.replace(/\s*[([].*?[)\]]\s*/g, " ").trim()]) {
+    const ref = parseReference(candidate);
+    if (isReference(ref)) return { title: candidate, ref };
+  }
+  return null;
+}
+
+export interface SimpleVerseNote {
+  title: string;
+  reference: Reference;
+  verses: Verse[];
+  referenceField: string;
+  textField: string;
+}
+
+/**
+ * A simple note is a verse card when exactly one field holds a reference and
+ * another one at least three words of text (cloze notes are left out).
+ */
+export function simpleVerseNote(fields: Record<string, string>): SimpleVerseNote | null {
+  const refs = Object.entries(fields).flatMap(([name, value]) => {
+    const r = referenceIn(value);
+    return r ? [{ name, ...r }] : [];
+  });
+  if (refs.length !== 1) return null;
+  const { name: referenceField, title, ref } = refs[0]!;
+  const texts = Object.entries(fields)
+    .filter(([name, value]) => name !== referenceField && cleanField(value).split(" ").length >= 3 && !/\{\{c\d+::/.test(value))
+    .sort((a, b) => cleanField(b[1]).length - cleanField(a[1]).length);
+  const text = texts[0];
+  if (!text) return null;
+  const verses = simpleVerses(fieldText(text[1]), ref);
+  if (!verses.length) return null;
+  return { title, reference: ref, verses, referenceField, textField: text[0] };
+}
+
+/** "… haben. (Joh 3,16)" → "… haben." (line breaks are kept) */
+function stripTrailingReference(text: string): string {
+  const trailing = text.trim().match(/^([\s\S]*\S)\s*[([]([^()[\]]+)[)\]]$/);
+  return trailing && isReference(parseReference(trailing[2]!)) ? trailing[1]! : text.trim();
+}
+
+/** "16 Also hat Gott …" → "Also hat Gott …", on one line, without a trailing reference. */
+function stripMarks(text: string, verseNumber: string | null): string {
+  let t = stripTrailingReference(text).replace(/\s+/g, " ").trim();
+  if (verseNumber && t.startsWith(`${verseNumber} `)) t = t.slice(verseNumber.length + 1).trim();
+  return t;
+}
+
+/** The verses of a simple note: one for a single verse, split by verse numbers for a range. */
+function simpleVerses(text: string, ref: Reference): Verse[] {
+  const start = ref.startVerse === null ? null : String(ref.startVerse);
+  const single = start !== null && ref.endChapter === ref.startChapter && (ref.endVerse ?? ref.startVerse) === ref.startVerse;
+  if (!single) {
+    const parsed = parseVerses(stripTrailingReference(text));
+    if (parsed.length >= 2 && (start === null || parsed[0]!.number === start)) {
+      return parsed.map((v) => ({ number: v.number, text: v.text })).filter((v) => v.text);
+    }
+  }
+  const flat = stripMarks(text, start);
+  return flat ? [{ number: start ?? "1", text: flat }] : [];
 }
 
 /** The add-on's sort field "id" is "<creation ms>-<index>". */
@@ -292,18 +416,33 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
   const existing = options.existingGuids ?? new Set<string>();
   const { db, format } = openCollection(SQL, bytes);
   try {
-    const notetypes = bibleNotetypes(db);
+    const allFields = notetypeFields(db);
+    const tables = new Set(rows(db, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
+    const notetypes = new Map([...allFields].filter(([, names]) => isBibleMemorizer(names)));
+    const refNotetypes = new Map([...allFields].filter(([, names]) => isReferenceNotetype(names)));
     const allNotes = rows(db, "SELECT id, mid, guid, flds FROM notes ORDER BY id");
+    const fieldsOf = (n: Row): Record<string, string> => {
+      const names = allFields.get(Number(n.mid)) ?? [];
+      const values = String(n.flds).split("\x1f");
+      return Object.fromEntries(names.map((name, i) => [name, values[i] ?? ""]));
+    };
     const notes = allNotes.filter((n) => notetypes.has(Number(n.mid)));
-    if (!notes.length) throw new AnkiImportError("no_bible_memorizer_notes");
+    const refNotes = allNotes.filter((n) => refNotetypes.has(Number(n.mid)));
+    const simpleNotes = allNotes
+      .filter((n) => !notetypes.has(Number(n.mid)) && !refNotetypes.has(Number(n.mid)))
+      .flatMap((n) => {
+        const verse = simpleVerseNote(fieldsOf(n));
+        return verse ? [{ id: Number(n.id), mid: Number(n.mid), guid: String(n.guid), verse }] : [];
+      });
+    if (!notes.length && !simpleNotes.length) throw new AnkiImportError("no_bible_memorizer_notes");
 
     const report: AnkiImportReport = {
-      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0,
-      ignoredNotes: allNotes.length - notes.length, ignoredTableCards: 0, fsrs: null, fsrsParamsMissing: false,
+      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0, convertedNotes: 0,
+      ignoredNotes: allNotes.length - notes.length - refNotes.length - simpleNotes.length, ignoredTableCards: 0, fsrs: null, fsrsParamsMissing: false,
     };
 
     // cards and revlog of the relevant notes
-    const noteIds = new Set(notes.map((n) => Number(n.id)));
+    const noteIds = new Set([...notes, ...refNotes, ...simpleNotes].map((n) => Number(n.id)));
     const cardsByNote = new Map<number, Row[]>();
     const relevantCards: Row[] = [];
     for (const c of rows(db, "SELECT id, nid, ord, did, odid, data FROM cards")) {
@@ -312,7 +451,6 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       cardsByNote.set(nid, [...(cardsByNote.get(nid) ?? []), c]);
       relevantCards.push(c);
     }
-    const tables = new Set(rows(db, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
     report.fsrs = fsrsPresetOf(db, tables, relevantCards);
     report.fsrsParamsMissing = !report.fsrs && usedPersonalParams(relevantCards);
     const revlogByCard = new Map<number, RevlogRow[]>();
@@ -325,9 +463,7 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
     type Parsed = { id: number; mid: number; guid: string; f: Record<string, string>; key: [number, number] };
     const groups = new Map<string, Parsed[]>();
     for (const n of notes) {
-      const names = notetypes.get(Number(n.mid))!;
-      const values = String(n.flds).split("\x1f");
-      const f = Object.fromEntries(names.map((name, i) => [name, values[i] ?? ""]));
+      const f = fieldsOf(n);
       const title = cleanField(f.title ?? "") || "Anki";
       const parsed = { id: Number(n.id), mid: Number(n.mid), guid: String(n.guid), f, key: sortKey(cleanField(f.id ?? ""), Number(n.id)) };
       groups.set(title, [...(groups.get(title) ?? []), parsed]);
@@ -336,6 +472,15 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
     const created: CreatedCollection[] = [];
     const allReviews: Review[] = [];
     const usedReviewIds = new Set<string>();
+    const reviewsOfAnkiCard = (ankiCardId: number, cardId: string) => convertRevlog([...(revlogByCard.get(ankiCardId) ?? [])], cardId, usedReviewIds);
+    const firstAt = (reviews: Review[]) => reviews.reduce<number | null>((m, r) => (m === null || r.reviewedAt < m ? r.reviewedAt : m), null);
+
+    // reference notes written by the BibleZ export, by title
+    const refByTitle = new Map<string, Row>();
+    for (const n of refNotes) {
+      const title = cleanField(fieldsOf(n).title ?? "");
+      if (title && !existing.has(String(n.guid)) && !refByTitle.has(title)) refByTitle.set(title, n);
+    }
 
     for (const [title, group] of groups) {
       group.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.id - b.id);
@@ -405,8 +550,95 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
         }
       });
 
+      // the collection's reference card, as exported by BibleZ
+      const refNote = refByTitle.get(title);
+      if (refNote) {
+        const anki = (cardsByNote.get(Number(refNote.id)) ?? [])[0];
+        const card: Card = {
+          id: uid(createdAt), segmentId: segments[0]!.id, stage: REFERENCE_STAGE,
+          ankiCardId: anki ? Number(anki.id) : nextAnkiId(now), unlockedAt: null, retiredAt: null,
+        };
+        const reviews = anki ? reviewsOfAnkiCard(Number(anki.id), card.id) : [];
+        card.unlockedAt = settings.allStagesAtOnce ? (firstAt(reviews) ?? now) : (firstAt(reviews) ?? (referenceReady(cards) ? now : null));
+        collection.ankiRefNoteId = Number(refNote.id);
+        collection.ankiRefGuid = String(refNote.guid);
+        cards.push(card);
+        allReviews.push(...reviews);
+        collectionReviews += reviews.length;
+      }
+
       created.push({ collection, segments, cards });
       report.collections.push({ title, segments: segments.length, reviews: collectionReviews });
+      report.segments += segments.length;
+      report.reviews += collectionReviews;
+    }
+
+    // simple notes: converted into the same scheme as a new collection
+    const templates = frontTemplates(db, tables);
+    for (const n of simpleNotes) {
+      if (existing.has(n.guid)) {
+        report.skippedDuplicates++;
+        continue;
+      }
+      const { verse } = n;
+      const made = createCollection(
+        { title: verse.title, verses: verse.verses, source: "custom", reciteLines: settings.reciteLines },
+        now,
+        settings,
+      );
+      const { collection, segments, cards } = made;
+      collection.createdAt = n.id; // Anki note id = creation time: keeps the user's order
+      collection.ankiSourceGuid = n.guid;
+      if (!cards.some((c) => c.stage === REFERENCE_STAGE)) cards.push(addReferenceCard(collection, segments, now, settings));
+
+      // direction of each Anki card: which field its front shows
+      const fronts = templates.get(n.mid);
+      const direction = (ord: number): "toText" | "toReference" | null => {
+        const q = fronts?.get(ord);
+        if (q === undefined) return ord === 0 ? "toText" : null;
+        const ref = showsField(q, verse.referenceField);
+        const text = showsField(q, verse.textField);
+        return ref && !text ? "toText" : text && !ref ? "toReference" : null;
+      };
+      const ankiCards = cardsByNote.get(n.id) ?? [];
+      const most = (dir: "toText" | "toReference") =>
+        ankiCards.filter((c) => direction(Number(c.ord)) === dir)
+          .sort((a, b) => (revlogByCard.get(Number(b.id))?.length ?? 0) - (revlogByCard.get(Number(a.id))?.length ?? 0))[0];
+      let collectionReviews = 0;
+
+      // reference → text: the verse keeps its schedule on stage 3 of every chunk
+      const toText = most("toText");
+      if (toText) {
+        const stage3 = cards.filter((c) => c.stage === 3);
+        const copies = stage3.map((c) => reviewsOfAnkiCard(Number(toText.id), c.id));
+        const first = firstAt(copies.flat());
+        if (first !== null) {
+          for (const c of cards) {
+            if (c.stage === 1 || c.stage === 2) {
+              c.unlockedAt = Math.min(c.unlockedAt ?? first, first);
+              c.retiredAt = settings.allStagesAtOnce ? null : now;
+            } else if (c.stage === 3) {
+              c.unlockedAt = first;
+            }
+          }
+          for (const r of copies) {
+            allReviews.push(...r);
+            collectionReviews += r.length;
+          }
+        }
+      }
+
+      // text → reference: the reference card keeps the history (and ids are new: no 1:1 export)
+      const ref = cards.find((c) => c.stage === REFERENCE_STAGE)!;
+      const toReference = most("toReference");
+      const refReviews = toReference ? reviewsOfAnkiCard(Number(toReference.id), ref.id) : [];
+      allReviews.push(...refReviews);
+      collectionReviews += refReviews.length;
+      ref.unlockedAt = firstAt(refReviews) ?? (settings.allStagesAtOnce || referenceReady(cards) ? now : null);
+
+      created.push(made);
+      report.convertedNotes++;
+      report.collections.push({ title: collection.title, segments: segments.length, reviews: collectionReviews });
       report.segments += segments.length;
       report.reviews += collectionReviews;
     }

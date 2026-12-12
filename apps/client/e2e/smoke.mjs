@@ -175,6 +175,7 @@ try {
   await page.locator('input[accept*=".apkg"]').setInputFiles(fixture);
   await page.getByText("Alle Karten aus dieser Datei sind schon in BibleZ.").waitFor();
   step("Anki import again: nothing duplicated");
+
   await page.goto(`${base}/#/verses`);
   await page.getByText("Psalm 23 & mehr").waitFor();
   await shot("10b-imported");
@@ -301,6 +302,23 @@ try {
   await page.goto(`${base}/#/`);
   await page.getByRole("heading", { name: "Heute" }).waitFor();
   await shot("11-today-dark"); step("dark mode");
+
+  // (last: it takes today's new chunks) simple verse notes (reference / verse) are converted into chunks with a reference card
+  const simple = fileURLToPath(new URL("../../../packages/core/test/fixtures/anki-simple-modern.apkg", import.meta.url));
+  await page.goto(`${base}/#/settings`);
+  await page.locator('input[accept*=".apkg"]').setInputFiles(simple);
+  await page.getByText(/Importiert: \d+ Abschnitte, \d+ Wiederholungen\./).waitFor();
+  if (!dialogText.includes("5 einfache Karte(n)") || !dialogText.includes("Röm 12,1-2")) throw new Error(`unexpected confirm text: ${dialogText}`);
+  await page.goto(`${base}/#/verses`);
+  await page.getByText("Röm 8,28", { exact: true }).first().click();
+  await page.getByText("Stelle abfragen (Text → Stelle)").waitFor();
+  await page.getByText("Wir wissen aber,", { exact: false }).first().waitFor();
+  await shot("10b-simple-import");
+  step("Anki import of simple verse notes: converted, with reference card");
+  await page.goto(`${base}/#/settings`);
+  await page.locator('input[accept*=".apkg"]').setInputFiles(simple);
+  await page.getByText("Alle Karten aus dieser Datei sind schon in BibleZ.").waitFor();
+  step("simple verse notes again: nothing duplicated");
 
   if (errors.length) throw new Error("console errors:\n" + errors.join("\n"));
   console.log("\nE2E PASS");

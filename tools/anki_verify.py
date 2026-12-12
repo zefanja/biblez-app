@@ -116,6 +116,18 @@ def main() -> int:
         q = sample.question()
         check("_" in q and "Bible" not in q[:0], "stage-1 card renders masked text")
 
+        # Reference notes ("Text → Stelle"): own note type, text on the front, reference only on the back
+        refs = expected.get("referenceNotes", [])
+        if refs:
+            rnt = col.models.by_name("BibleZ Stelle")
+            check(rnt is not None, "note type 'BibleZ Stelle' exists")
+            for ref in refs:
+                note = col.get_note(ref["noteId"])
+                card = note.cards()[0]
+                q, a = card.question(), card.answer()
+                check(note["reference"] == ref["title"] and ref["title"] not in q and ref["title"] in a and len(q) > 40,
+                      f"reference card of {ref['title']}: text on the front, reference on the back")
+
         # Anki's own database check finds nothing to fix
         before = col.db.all("select id, type, queue, due, ivl, data from cards order by id")
         out, _ = col.fix_integrity()

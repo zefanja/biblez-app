@@ -1,4 +1,4 @@
-import { buildQueue, cardFace, cardsOfSegment, fallbackCandidate, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
+import { buildQueue, cardFace, cardsOfSegment, fallbackCandidate, isReferenceCard, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -128,7 +128,8 @@ export function Study({ collectionId }: { collectionId?: string }) {
 
   const total = answered + remaining;
   const pct = total ? Math.round((answered / total) * 100) : 0;
-  const stageName = t(`stageName${face.stage}` as "stageName1");
+  const isRef = isReferenceCard(face);
+  const stageName = isRef ? t("referenceCard") : t(`stageName${face.stage}` as "stageName1");
 
   return (
     <>
@@ -148,10 +149,10 @@ export function Study({ collectionId }: { collectionId?: string }) {
       </div>
 
       <div className="row between">
-        <span style={{ fontWeight: 600 }}>{face.reference}</span>
+        {/* on the reference card the reference is the answer: hidden until revealed */}
+        <span style={{ fontWeight: 600 }}>{isRef ? t("referenceAsk") : face.reference}</span>
         <span className="row small muted" style={{ gap: 8 }}>
-          {t("stage", { n: face.stage })} · {stageName}
-          <StageDots stage={face.stage} />
+          {isRef ? stageName : <>{t("stage", { n: face.stage })} · {stageName}<StageDots stage={face.stage} /></>}
         </span>
       </div>
 
@@ -179,7 +180,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
             </span>
           </>
         )}
-        {revealed && similarTo(app.snapshot, face.segment.id).map(({ pair, otherId }) => {
+        {revealed && !isRef && similarTo(app.snapshot, face.segment.id).map(({ pair, otherId }) => {
           const other = app.snapshot.segments.find((s) => s.id === otherId);
           return other ? (
             <div key={pair.id} className="tip">
@@ -195,7 +196,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
 
       {!revealed ? (
         <div className="stack">
-          <span className="small muted center">{t("sayIt")}</span>
+          <span className="small muted center">{isRef ? t("referenceSay") : t("sayIt")}</span>
           <button className="btn primary lg" onClick={() => setRevealed(true)}>{t("reveal")}</button>
         </div>
       ) : (

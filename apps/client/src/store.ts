@@ -256,7 +256,11 @@ export const actions = {
 
   /** Reads an Anki export; nothing is stored yet (see commitAnkiImport). */
   async prepareAnkiImport(bytes: Uint8Array): Promise<AnkiImportResult> {
-    const existingGuids = new Set(state.snapshot.segments.map((s) => s.ankiGuid));
+    // chunk notes, reference notes and the simple notes collections were converted from
+    const existingGuids = new Set([
+      ...state.snapshot.segments.map((s) => s.ankiGuid),
+      ...state.snapshot.collections.flatMap((c) => [c.ankiRefGuid, c.ankiSourceGuid].filter((g): g is string => !!g)),
+    ]);
     return importAnkiPackage(await getSqlJs(), bytes, { existingGuids, settings: state.settings });
   },
 

@@ -161,6 +161,13 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
           </Fragment>
           );
         })}
+        {progress.reference && (
+          <div className="list-row" style={{ padding: "12px 16px" }}>
+            <span className="small" style={{ flex: 1 }}>{t("referenceRow")}</span>
+            {progress.reference.safe ? <span className="badge ok">{t("isSafe")}</span>
+              : <span className="tiny muted">{progress.reference.active ? t("referenceActive") : t("referenceWaiting")}</span>}
+          </div>
+        )}
       </div>
       <Toast message={toast} onDone={hideToast} />
     </>

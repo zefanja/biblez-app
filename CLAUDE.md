@@ -19,6 +19,7 @@ pnpm monorepo: `packages/core` (domain logic, no UI) and `apps/client`
   `BIBLEZ_URL=http://host:port node apps/client/e2e/smoke.mjs` tests a running instance
 - `pnpm verify:anki` – checks the .apkg export and the Anki → BibleZ → Anki round trip with the real Anki package (`.venv` with `anki`)
 - `.venv/bin/python tools/make-anki-fixtures.py` – regenerate the Anki import fixtures (needs ../bible-memorizer/src)
+- `.venv/bin/python tools/make-anki-simple-fixture.py` – regenerate the fixtures with simple front/back verse notes
 
 Run `pnpm check` before every commit; add `pnpm verify:anki` for changes to
 scheduling, storage or export.
@@ -27,6 +28,9 @@ scheduling, storage or export.
 
 - Every scheduled card maps 1:1 to an Anki card (stage 1/2/3 → Card 1/2/4). New
   exercise types are answer modes, never new cards.
+  One exception: the reference card ("Text → Stelle", stage 0, one per collection on its
+  first segment) is a note of its own note type "BibleZ Stelle" (brief §4.7). Simple
+  front/back notes imported from Anki are converted into chunks and not exported 1:1.
 - Reviews are append-only; card state is always derived via `replay()`. Undo never deletes a
   review: it adds a row to `review_undo` (hidden by `loadSnapshot`) and restores the card fields.
 - Anki ids (note, card, GUID, deck) are assigned once and never changed.

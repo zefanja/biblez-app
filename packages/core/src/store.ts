@@ -1,7 +1,7 @@
 // SQLite persistence behind a tiny driver interface, so the same code runs on
 // sql.js (web, tests) and the Capacitor SQLite plugin (iOS/Android).
 
-import { emptySnapshot, type CreatedCollection, type Snapshot, type VerseEdit } from "./engine";
+import { emptySnapshot, type CreatedCollection, type Snapshot } from "./engine";
 import { clampReciteLines, DEFAULT_SETTINGS, parseAnswerMode, type AnkiNotetypeLayout, type Card, type Collection, type Review, type Segment, type Settings, type SimilarPair } from "./model";
 
 export type SqlValue = string | number | null;
@@ -174,14 +174,6 @@ export async function saveCollection(db: SqlDriver, created: CreatedCollection):
 /** Changes a collection's chunks on stage 3 (UPDATE only: the collection row is referenced with ON DELETE CASCADE). */
 export async function saveReciteLines(db: SqlDriver, collectionId: string, lines: number): Promise<void> {
   await db.batch([st("UPDATE collection SET recite_lines = ? WHERE id = ?", [clampReciteLines(lines), collectionId])]);
-}
-
-/** Stores corrected verse numbers (startVerseAt / joinVerseWithPrevious): UPDATE only, in one batch. */
-export async function saveVerseEdit(db: SqlDriver, collectionId: string, edit: VerseEdit): Promise<void> {
-  await db.batch([
-    ...edit.segments.map((s) => st("UPDATE segment SET verse_number = ?, part = ? WHERE id = ?", [s.verseNumber, s.part, s.id])),
-    st("UPDATE collection SET kind = ? WHERE id = ?", [edit.kind, collectionId]),
-  ]);
 }
 
 /** Moves a collection into a group or out of it (UPDATE only, see saveReciteLines). */

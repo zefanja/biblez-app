@@ -13,6 +13,7 @@ import { Similar } from "./screens/Similar";
 import { SettingsScreen } from "./screens/Settings";
 import { Study } from "./screens/Study";
 import { Today } from "./screens/Today";
+import { hideSplash } from "./splash";
 import { useApp } from "./store";
 import { Icon, Logo } from "./ui";
 
@@ -114,7 +115,12 @@ export function App() {
     root.lang = app.ui.lang;
   }, [app.ui.theme, app.ui.fontSize, app.ui.lang]);
 
-  if (!app.ready) return <div className="screen center muted">{t("loading")}</div>;
+  // the start screen from index.html stays until the data is loaded
+  useEffect(() => {
+    if (app.ready) hideSplash();
+  }, [app.ready]);
+
+  if (!app.ready) return null;
   if (app.error) {
     return (
       <div className="screen">

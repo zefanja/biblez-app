@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash icon area is 288 dp; the app icon sits in its centre at 96 dp, the size of
+     the web start screen's icon, so the handover to the web view does not jump. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash_app_icon"
+    android:inset="96dp" />

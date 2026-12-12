@@ -1,13 +1,12 @@
 // Renders the master SVGs in design/icon/ into every icon the apps need.
 // Usage: node tools/generate-icons.mjs   (uses Playwright's Chromium)
 //
-// Android: launcher (legacy, round, adaptive foreground, monochrome), notification icon, splash screens
+// Android: launcher (legacy, round, adaptive foreground, monochrome), notification icon, launch screen icon
 // Web:     favicon, apple-touch-icon, PWA icons (any + maskable)
-// iOS:     app icon 1024 in the Xcode asset catalog (apps/client/ios)
+// iOS:     app icon 1024 in the Xcode asset catalog (apps/client/ios), launch screen icon
 // Stores:  Play Store 512, iOS App Store 1024 (design/icon/out/)
 
-import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,23 +68,16 @@ writeFileSync(join(res, "values", "ic_launcher_background.xml"), `<?xml version=
 </resources>
 `);
 
-// ---- Android splash screens: same size as Capacitor's placeholders, teal with the heart
-for (const dir of readdirSync(res).filter((d) => d.startsWith("drawable"))) {
-  const file = join(res, dir, "splash.png");
-  let dims;
-  try {
-    dims = execFileSync("identify", ["-format", "%w %h", file], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split(" ").map(Number);
-  } catch {
-    continue;
-  }
-  const [w, h] = dims;
-  await render("icon-foreground.svg", file, { w, h, background: TEAL, inner: Math.round(Math.min(w, h) * 0.55) });
+// ---- Launch screens: the app icon at 96 dp/pt (transparent corners) on the ground colour,
+// exactly like the web start screen (tools/vite-splash.mjs) that follows them.
+// Android: res/drawable/splash_icon.xml insets it in the 288 dp splash icon area; colours in values(-night)/splash.xml.
+// iOS: LaunchScreen.storyboard centres it; colours in SplashBackground.colorset.
+for (const [d, f] of Object.entries(densities)) {
+  await render("favicon.svg", join(res, `drawable-${d}`, "splash_app_icon.png"), { w: 96 * f });
 }
-
-// ---- iOS splash (2732×2732, cropped to the screen by the launch storyboard), same look as Android
-const iosSplash = join(root, "apps", "client", "ios", "App", "App", "Assets.xcassets", "Splash.imageset");
-for (const name of ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"]) {
-  await render("icon-foreground.svg", join(iosSplash, name), { w: 2732, background: TEAL, inner: Math.round(2732 * 0.25) });
+const iosSplash = join(root, "apps", "client", "ios", "App", "App", "Assets.xcassets", "SplashIcon.imageset");
+for (const [name, f] of [["splash-icon.png", 1], ["splash-icon@2x.png", 2], ["splash-icon@3x.png", 3]]) {
+  await render("favicon.svg", join(iosSplash, name), { w: 96 * f });
 }
 
 // ---- Web / PWA

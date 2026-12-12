@@ -7,7 +7,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // While the page loads, the web view shows the launch screen's colour instead of
+        // white/black, so the launch screen hands over seamlessly to the web start screen.
+        if let bridge = window?.rootViewController as? CAPBridgeViewController {
+            bridge.loadViewIfNeeded()
+            let background = UIColor(named: "SplashBackground")
+            bridge.webView?.backgroundColor = background
+            bridge.webView?.scrollView.backgroundColor = background
+        }
         return true
     }
 

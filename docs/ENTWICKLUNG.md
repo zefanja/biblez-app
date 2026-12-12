@@ -374,7 +374,7 @@ Motiv „Spross im Herzen“ (Ps 119,11 + Lk 8,11). Master-Grafiken in
 | `icon-foreground.svg` | Android adaptive Icon (108 dp, Herz im 66-dp-Sicherheitskreis) |
 | `icon-monochrome.svg` | Android 13+ Themed Icon |
 | `icon-maskable.svg` | PWA maskable (80-%-Sicherheitskreis) |
-| `favicon.svg` | Browser-Tab, abgerundete Kachel |
+| `favicon.svg` | Browser-Tab, abgerundete Kachel, Startbildschirm |
 
 Nach einer Änderung alle PNGs neu erzeugen (Android-Launcher, Splash, Web,
 Store-Grafiken in `design/icon/out/`):
@@ -382,6 +382,15 @@ Store-Grafiken in `design/icon/out/`):
 ```bash
 pnpm icons
 ```
+
+**Startbildschirm:** überall gleich – `favicon.svg` mit 96 dp/pt mittig auf der
+Grundfarbe (hell `#F6F5F1`, dunkel `#141917`). Web-App und Verwaltung bekommen ihn
+über das Vite-Plugin `tools/vite-splash.mjs` direkt ins `index.html` (pulsiert, bis
+die Daten geladen sind; `hideSplash()` blendet ihn aus). Android
+(`values(-night)/splash.xml`, `drawable/splash_icon.xml`, `MainActivity` hält ihn,
+bis die Seite geladen ist) und iOS (`LaunchScreen.storyboard`,
+`SplashBackground.colorset`) zeigen dasselbe Bild statisch, so dass der Übergang
+nicht springt. Farben bei Änderungen an allen drei Stellen nachziehen.
 
 ## iOS
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyRecitation, applyReview, buildQueue, cardsOfSegment, chunksToMemorize, createCollection, createSimilarPair, DEFAULT_SETTINGS,
   deleteCollection, deleteSimilarPair, dueForRecitation, emptySnapshot, initSchema, loadSnapshot, makeBackup, parseBackup, queueBreakdown,
-  restoreBackup, SAMPLES, saveCollection, saveReviews, saveSimilarPair, segmentsOf, similarTo, sqlJsDriver, weakTransitions, wordDiff,
+  restoreBackup, SAMPLES, saveCollection, saveReview, saveReviews, saveUndo, undoReview, saveSimilarPair, segmentsOf, similarTo, sqlJsDriver, weakTransitions, wordDiff,
   type Review, type Snapshot,
 } from "../src";
 
@@ -190,5 +190,48 @@ describe("similar passages", () => {
     await saveReviews(db, res.reviews, res.changedCards);
     const loaded = await loadSnapshot(db);
     expect(loaded.reviews.filter((r) => r.answerMode === "partner")).toHaveLength(res.reviews.length);
+  });
+});
+
+describe("undo", () => {
+  it("takes back the last review in memory, including an unlocked stage", () => {
+    const snap = setup(0);
+    const settings = { ...DEFAULT_SETTINGS, unlockStabilityDays: 0.0001 };
+    const seg = snap.segments[0]!;
+    const stage1 = cardsOfSegment(snap, seg.id).find((c) => c.stage === 1)!;
+    applyReview(snap, stage1.id, "good", T0, 1000, settings);
+    const before = cardsOfSegment(snap, seg.id).map((c) => ({ ...c }));
+    const res = applyReview(snap, stage1.id, "good", T0 + 30 * 60_000, 1000, settings);
+    expect(res.unlockedStage).toBe(2);
+    const restored = undoReview(snap, res.review.id, before);
+    expect(snap.reviews.map((r) => r.id)).not.toContain(res.review.id);
+    expect(restored.map((c) => c.stage).sort()).toEqual([1, 2]);
+    const cards = cardsOfSegment(snap, seg.id);
+    expect(cards.find((c) => c.stage === 1)!.retiredAt).toBeNull();
+    expect(cards.find((c) => c.stage === 2)!.unlockedAt).toBeNull();
+  });
+
+  it("keeps the review row in SQLite and hides it from then on (also in backups)", async () => {
+    const SQL = await initSqlJs();
+    const db = sqlJsDriver(new SQL.Database());
+    await initSchema(db);
+    const created = createCollection({ title: "Joh 3,16", verses: SAMPLES[0]!.verses }, T0);
+    await saveCollection(db, created);
+    let snap = await loadSnapshot(db);
+    const card = snap.cards.find((c) => c.stage === 1)!;
+    const keep = applyReview(snap, card.id, "good", T0, 500);
+    await saveReview(db, keep.review, keep.changedCards);
+    const before = cardsOfSegment(snap, card.segmentId).map((c) => ({ ...c }));
+    const wrong = applyReview(snap, card.id, "again", T0 + 60_000, 500);
+    await saveReview(db, wrong.review, wrong.changedCards);
+    await saveUndo(db, wrong.review.id, undoReview(snap, wrong.review.id, before), T0 + 70_000);
+    snap = await loadSnapshot(db);
+    expect(snap.reviews.map((r) => r.id)).toEqual([keep.review.id]);
+    expect(await db.all("SELECT COUNT(*) AS n FROM review")).toEqual([{ n: 2 }]); // append-only
+    const backup = parseBackup(JSON.stringify(makeBackup(snap, DEFAULT_SETTINGS)));
+    await restoreBackup(db, backup);
+    expect((await loadSnapshot(db)).reviews.map((r) => r.id)).toEqual([keep.review.id]);
+    await deleteCollection(db, created.collection.id);
+    expect(await db.all("SELECT COUNT(*) AS n FROM review_undo")).toEqual([{ n: 0 }]);
   });
 });

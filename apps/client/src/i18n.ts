@@ -250,6 +250,8 @@ const de = {
   reciteLinesDefault: "Abschnitte auf Stufe 3 (neue Sammlungen)",
   reciteLinesHint: "So viele Abschnitte sagst du bei „Wie geht es weiter?“ am Stück auf; ebenso viele stehen davor als Hilfe. Wie „Lines to recite“ im Anki-Add-on.",
   reciteLinesCollectionHint: "Gilt für diese Sammlung. Ein neuer Anki-Export übernimmt den Wert in die Notizen.",
+  undo: "Rückgängig",
+  undoDone: "Letzte Antwort zurückgenommen. Bewerte die Karte neu.",
   loading: "Lädt …",
   errorStart: "BibleZ konnte nicht starten.",
 };
@@ -505,6 +507,8 @@ const en: Record<Key, string> = {
   reciteLinesDefault: "Chunks on stage 3 (new collections)",
   reciteLinesHint: "How many chunks you say in a row for “How does it continue?”; as many come before it as help. Like “Lines to recite” in the Anki add-on.",
   reciteLinesCollectionHint: "Applies to this collection. A new Anki export writes the value into the notes.",
+  undo: "Undo",
+  undoDone: "Last answer taken back. Rate the card again.",
   loading: "Loading …",
   errorStart: "BibleZ could not start.",
 };

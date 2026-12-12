@@ -323,7 +323,9 @@ try {
   if (!hm.scrolledRight) throw new Error("heatmap does not start at the newest week");
   if (!hm.page) throw new Error("progress screen is wider than the window");
   await page.getByText("Auf Anhieb gewusst").waitFor();
-  await page.locator(".safe-chart").waitFor();
+  await page.locator(".safe-chart-scroll .safe-chart").waitFor();
+  const chart = await page.locator(".safe-chart-scroll").evaluate((s) => ({ right: s.scrollLeft + s.clientWidth >= s.scrollWidth - 2, today: s.textContent.includes("Heute") }));
+  if (!chart.right || !chart.today) throw new Error(`chart does not start at today (${JSON.stringify(chart)})`);
   await shot("18-progress"); step(`progress: heatmap with ${hm.learned} learning day(s), numbers, chart`);
 
   // wide screens: rail from 720 px, sidebar with collections from 1100 px, no tab bar at the bottom

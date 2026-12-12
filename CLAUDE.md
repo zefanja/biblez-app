@@ -11,14 +11,14 @@ Planning and decisions: `docs/planung/01-produkt-steckbrief.md` (German); develo
 - `pnpm install` – dependencies
 - `pnpm bibles` – generate Bible data into `apps/client/public/bibles/` (needed by the app and by some core tests)
 - `pnpm --filter @biblez/core test` – unit tests (Vitest)
-- `pnpm --filter @biblez/client test` – client unit tests (i18n check)
+- `pnpm --filter @biblez/client test` / `pnpm --filter @biblez/admin test` – i18n checks of app and dashboard
 - `pnpm --filter @biblez/server test` – account server API tests (Vitest)
 - `pnpm dev:server` + `pnpm dev:admin` – account server on :3000, dashboard on :5174/admin/
 - `pnpm --filter @biblez/core typecheck` / `pnpm --filter @biblez/client typecheck`
 - `pnpm e2e` – builds the client and runs the browser E2E (Chromium via Playwright), then `pnpm e2e:admin`
 - `pnpm e2e:admin` – builds server + dashboard and runs the dashboard E2E
 - `pnpm --filter @biblez/client e2e:account` – app sign-in against a real server on another origin (part of `pnpm e2e`)
-- `pnpm check` – typecheck + unit tests (core, client, server) + E2E in one go
+- `pnpm check` – typecheck + unit tests (core, client, admin, server) + E2E in one go
 - `pnpm android:apk` – Android debug APK (JDK 21 + SDK in /opt/android-sdk)
 - `pnpm android:release` – signed .aab + .apk into dist-android/ (needs keystore, see docs)
 - `pnpm icons` – regenerate all icons from design/icon/*.svg
@@ -53,7 +53,7 @@ scheduling, storage or export.
   review: it adds a row to `review_undo` (hidden by `loadSnapshot`) and restores the card fields.
 - Anki ids (note, card, GUID, deck) are assigned once and never changed.
 - One stage at a time; no sibling stages on the same day.
-- UI copy in German and English (`apps/client/src/i18n-strings.ts`, `apps/admin/src/i18n.ts`); keep both in sync.
+- UI copy in German and English (`apps/client/src/i18n-strings.ts`, `apps/admin/src/i18n-strings.ts`); keep both in sync.
 - Bible texts: only public-domain or licensed translations (see brief §5.1).
 - Never commit keystores (`*.jks`, `keystore.properties`) or their passwords.
 - Storage goes through the async `SqlDriver` (native SQLite / sql.js); group related
@@ -67,7 +67,7 @@ scheduling, storage or export.
   `apps/admin/src/i18n.ts` (and, if the app can get it, `accErr.*` in `apps/client/src/i18n.ts`; DE and EN). Server schema changes: append a migration in
   `apps/server/src/db.ts`, never edit a shipped one.
 - Never `INSERT OR REPLACE` a row that other tables reference with `ON DELETE CASCADE`
-  (card, segment, collection): REPLACE deletes first and cascades. Use UPDATE + INSERT OR IGNORE.
+  (card, segment, collection; on the server user, grp): REPLACE deletes first and cascades. Use UPDATE + INSERT OR IGNORE.
 - Sync (`packages/core/src/sync.ts`): every change to a synced table must go through SQL the
   triggers see (no raw table rewrites); deletes the other devices derive themselves go in
   `quietly()`. Wire columns in `SYNC_TABLES` are append-only; a new synced table gets its

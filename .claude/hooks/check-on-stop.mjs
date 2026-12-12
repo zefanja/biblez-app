@@ -46,7 +46,7 @@ const packages = [
   ["core", core, true],
   ["client", touches(/^apps\/client\//) || core, true],
   ["server", touches(/^apps\/server\//), true],
-  ["admin", touches(/^apps\/admin\//), false],
+  ["admin", touches(/^apps\/admin\//), true],
 ].filter(([, changedHere]) => changedHere);
 
 const steps = [];

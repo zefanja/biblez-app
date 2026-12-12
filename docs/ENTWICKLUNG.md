@@ -211,11 +211,44 @@ pnpm icons
 
 ## iOS
 
-Braucht einen Mac mit Xcode:
+Das native Projekt liegt in `apps/client/ios/` (Capacitor 7, CocoaPods, iOS 14+,
+App-ID `de.biblez.app`). Bauen braucht macOS mit Xcode – ohne eigenen Mac
+übernimmt das GitHub Actions (siehe unten). Mit Mac:
 
 ```bash
-cd apps/client && npx cap add ios && npx cap open ios
+pnpm --filter @biblez/client build
+cd apps/client && npx cap sync ios && npx cap open ios
 ```
+
+App-Icon und Startbildschirm erzeugt `pnpm icons` mit (`Assets.xcassets`).
+
+## Builds in GitHub Actions
+
+`.github/workflows/build.yml` baut die Pakete für Android und iOS:
+
+| Auslöser | Android | iOS |
+|----------|---------|-----|
+| Pull Request, der `android/`, `ios/` o. Ä. ändert | Debug- oder Release-APK | Simulator-Build oder signiertes `.ipa` |
+| Actions → Build → *Run workflow* | wie oben | wie oben; Häkchen „TestFlight“ lädt hoch |
+| Tag `v1.2.3` pushen | wie oben + GitHub-Release mit APK | Upload zu TestFlight |
+
+Die Pakete hängen als Artefakte `android` und `ios` am Lauf. Ohne Secrets
+entstehen ein Debug-APK und ein unsignierter Simulator-Build (prüft nur, dass
+alles kompiliert). Secrets unter *Settings → Secrets and variables → Actions*:
+
+| Secret | Inhalt |
+|--------|--------|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 ~/.biblez/biblez-upload.jks` |
+| `BIBLEZ_KEYSTORE_PASSWORD`, `BIBLEZ_KEY_ALIAS`, `BIBLEZ_KEY_PASSWORD` | wie in `keystore.properties` |
+| `APPLE_TEAM_ID` | Team-ID aus dem Apple-Developer-Konto (10 Zeichen) |
+| `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` | App Store Connect → Benutzer und Zugriff → Integrationen → API-Schlüssel |
+| `APPSTORE_KEY_P8` | Inhalt der heruntergeladenen `AuthKey_….p8` |
+
+iOS signiert automatisch über den API-Schlüssel (Rolle **Admin**, damit Xcode
+das Verteilungszertifikat in der Cloud anlegen darf) – keine Zertifikate oder
+Profile im Repo. Vorher einmalig in App Store Connect die App mit der
+Bundle-ID `de.biblez.app` anlegen. Die Build-Nummer ist die Laufnummer des
+Workflows, die Version kommt aus der Root-`package.json`.
 
 ## Bibeltexte
 

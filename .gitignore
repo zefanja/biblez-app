@@ -12,3 +12,4 @@ dist-android/
 keystore.properties
 *.jks
 *.keystore
+apps/server/data/

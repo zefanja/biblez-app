@@ -9,6 +9,8 @@ Notiztyp in `packages/core/src/anki/notetype.ts` ist eine Kopie aus dessen
 ```
 packages/core   Logik ohne UI: Abschnitte, Stufen-Engine, FSRS, Anki-Export, SQLite-Store
 apps/client     React + Vite (Web/PWA), Capacitor für iOS/Android
+apps/server     Kontoserver: Personen, Gruppen, Anmeldung (Node 22 + Hono + node:sqlite)
+apps/admin      Verwaltungs-Dashboard (React + Vite), vom Server unter /admin ausgeliefert
 tools/          anki_verify.py – prüft Exporte mit dem echten Anki
 docs/planung    Produkt-Steckbrief
 ```
@@ -39,7 +41,13 @@ Dann `http://localhost:5173/` öffnen. Die Daten liegen im Browser
 pnpm --filter @biblez/core test
 ```
 
-Browser-Test (baut die App und klickt sie in Chromium durch):
+Kontoserver (API):
+
+```bash
+pnpm --filter @biblez/server test
+```
+
+Browser-Test (baut App und Dashboard und klickt beide in Chromium durch):
 
 ```bash
 pnpm e2e
@@ -66,9 +74,68 @@ Lernverlauf, importiert sie in eine frische Anki-Sammlung mit FSRS und
 vergleicht jede Karte: Zustand, Fälligkeit, Stabilität, Schwierigkeit,
 Verlauf, ausgesetzte Stufen, Duplikate bei erneutem Import.
 
+## Konten und Verwaltung
+
+Die App selbst braucht weiterhin kein Konto. Der Kontoserver ist der erste
+Baustein für Gruppen und (später) Sync. Konten entstehen **nur manuell** durch
+Admins im Dashboard; eine Selbstregistrierung gibt es nicht.
+
+Lokal starten (zwei Terminals):
+
+```bash
+pnpm dev:server   # API auf :3000, Datenbank in apps/server/data/biblez.db
+pnpm dev:admin    # Dashboard auf http://localhost:5174/admin/ (leitet /api an :3000 weiter)
+```
+
+Beim ersten Start einer leeren Datenbank legt der Server das Konto `admin` an
+und schreibt den **Einrichtungscode** ins Log. Unter „Ich habe einen
+Einrichtungscode“ wählt man damit das eigene Passwort.
+
+Ablauf und Modell:
+
+- **Person anlegen** (nur Admins): Name, Benutzername, E-Mail (optional), Rolle
+  (Mitglied/Admin), Gruppen, Notiz. Bei Minderjährigen (unter 16) muss die
+  Einwilligung der Eltern bestätigt werden (Steckbrief §13).
+- Der Server erzeugt einen **Einrichtungscode** (12 Zeichen, 14 Tage gültig,
+  einmal nutzbar, nur als SHA-256 gespeichert). Der Admin gibt ihn weiter
+  (kopieren oder als Zugangskarte drucken) und sieht das Passwort nie.
+- **Zugang zurücksetzen** erzeugt einen neuen Code, löscht das Passwort und meldet
+  alle Geräte ab. **Deaktivieren** sperrt die Anmeldung, die Daten bleiben.
+- **Gruppen** mit Rollen *Leitung* / *Mitglied*. Leitungen sehen ihre Gruppen
+  (nur lesend), Admins verwalten alles.
+- Schutz: Der letzte aktive Admin kann nicht entfernt werden, niemand kann sich
+  selbst sperren, löschen oder die eigene Rolle ändern.
+- **Protokoll**: Jede Änderung wird mit Person und Zeitpunkt festgehalten.
+
+Technik:
+
+- Passwörter mit scrypt; Sitzungen als zufälliges Token im Cookie
+  (`HttpOnly`, `SameSite=Strict`, `Secure` hinter HTTPS), 30 Tage, gespeichert
+  nur als SHA-256. Dasselbe Token geht als `Authorization: Bearer`, für die
+  App-Anmeldung später.
+- Schreibende Anfragen nur als JSON vom eigenen Origin (CSRF-Schutz);
+  fehlgeschlagene Anmeldungen werden gebremst (10 pro 15 Minuten).
+- Fehler kommen als stabiler Code (`{ "error": "usernameTaken" }`), das
+  Dashboard übersetzt sie (`apps/admin/src/i18n.ts`, DE/EN).
+- Schema-Migrationen in `apps/server/src/db.ts` (`PRAGMA user_version`); nur
+  neue anhängen, nie eine ausgelieferte ändern.
+- Notfall-Befehle (z. B. alle Admins ausgesperrt):
+
+  ```bash
+  pnpm --filter @biblez/server cli list
+  pnpm --filter @biblez/server cli reset <benutzername>
+  pnpm --filter @biblez/server cli create-admin <benutzername> [anzeigename]
+  ```
+
+Tests: `pnpm --filter @biblez/server test` (API mit Vitest) und
+`pnpm e2e:admin` (baut Server und Dashboard, klickt das Dashboard in Chromium
+durch). Beides läuft in `pnpm check`.
+
 ## Docker / Portainer
 
-`Dockerfile` (Node-Build → nginx), `docker/nginx.conf`, `docker-compose.yml`.
+`Dockerfile` (Node-Build → nginx; Target `server` für den Kontoserver),
+`docker/nginx.conf` (leitet `/api` und `/admin` an den Server weiter),
+`docker-compose.yml` (beide Container, Volume für die Kontodaten).
 Anleitung für Portainer mit automatischen Updates aus dem Repository:
 [DEPLOY.md](DEPLOY.md).
 

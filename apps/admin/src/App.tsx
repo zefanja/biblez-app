@@ -1,0 +1,180 @@
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { api, setSignedOutHandler, type Group, type User } from "./api";
+import { setLang, useLang, useT } from "./i18n";
+import { Account } from "./screens/Account";
+import { Activity } from "./screens/Activity";
+import { GroupDetailScreen, Groups } from "./screens/Groups";
+import { Login, Setup } from "./screens/Login";
+import { Overview } from "./screens/Overview";
+import { People } from "./screens/People";
+import { PersonScreen } from "./screens/Person";
+import { Icon, Logo, Toast } from "./ui";
+
+// ---------------------------------------------------------------- routing
+
+function subscribe(cb: () => void) {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+}
+export function useRoute(): { parts: string[]; query: URLSearchParams } {
+  const hash = useSyncExternalStore(subscribe, () => window.location.hash);
+  const [path = "", qs = ""] = hash.replace(/^#\/?/, "").split("?");
+  return { parts: path.split("/").filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(qs) };
+}
+export function go(path: string, replace = false) {
+  const url = `#/${path.replace(/^\//, "")}`;
+  if (replace) window.location.replace(url);
+  else window.location.hash = url;
+}
+
+// ---------------------------------------------------------------- session
+
+interface SessionCtx {
+  me: User;
+  leads: Group[];
+  refresh: () => Promise<void>;
+  toast: (msg: string) => void;
+}
+const Session = createContext<SessionCtx | null>(null);
+export function useSession(): SessionCtx {
+  const s = useContext(Session);
+  if (!s) throw new Error("no session");
+  return s;
+}
+
+export function App() {
+  const [state, setState] = useState<{ me: User; leads: Group[] } | null | undefined>(undefined);
+  const [toast, setToast] = useState<string | null>(null);
+  const lang = useLang();
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.me();
+      setState({ me: r.user, leads: r.leads });
+    } catch {
+      setState(null);
+    }
+  }, []);
+  useEffect(() => {
+    setSignedOutHandler(() => setState(null));
+    void refresh();
+  }, [refresh]);
+
+  if (state === undefined) return <div className="boot" aria-busy="true" />;
+  if (state === null) return <SignedOut onSignedIn={refresh} />;
+  return (
+    <Session.Provider value={{ ...state, refresh, toast: setToast }}>
+      <Shell />
+      <Toast message={toast} onDone={() => setToast(null)} />
+    </Session.Provider>
+  );
+}
+
+function SignedOut({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+  const { parts } = useRoute();
+  return (
+    <div className="signed-out">
+      <div className="auth-box">
+        <div className="brand-row">
+          <Logo />
+          <span className="brand">BibleZ</span>
+          <span className="grow" />
+          <LangSwitch />
+        </div>
+        {parts[0] === "setup" ? <Setup onDone={onSignedIn} /> : <Login onDone={onSignedIn} />}
+      </div>
+    </div>
+  );
+}
+
+export function LangSwitch() {
+  const lang = useLang();
+  const t = useT();
+  return (
+    <div className="lang" role="group" aria-label={t("language")}>
+      {(["de", "en"] as const).map((l) => (
+        <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>
+          {l.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- chrome
+
+function Shell() {
+  const t = useT();
+  const { me, leads } = useSession();
+  const { parts } = useRoute();
+  const admin = me.role === "admin";
+  const section = parts[0] ?? "";
+
+  // members only have their account (and the groups they lead)
+  useEffect(() => {
+    if (!admin && !["account", "groups"].includes(section)) go(leads.length ? "groups" : "account", true);
+    if (section === "setup" || section === "login") go("", true);
+  }, [admin, section, leads.length]);
+
+  const link = (href: string, icon: Parameters<typeof Icon>[0]["name"], label: string, active: boolean) => (
+    <a className="nav-link" href={`#/${href}`} aria-current={active ? "page" : undefined}>
+      <Icon name={icon} />
+      <span>{label}</span>
+    </a>
+  );
+
+  let screen: ReactNode = null;
+  if (section === "account") screen = <Account />;
+  else if (section === "groups") screen = parts[1] ? <GroupDetailScreen id={parts[1]} /> : <Groups />;
+  else if (admin && section === "people") screen = parts[1] ? <PersonScreen id={parts[1]} /> : <People />;
+  else if (admin && section === "activity") screen = <Activity />;
+  else if (admin) screen = <Overview />;
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <a className="brand-row" href="#/">
+          <Logo />
+          <span className="brand">BibleZ</span>
+          <span className="brand-sub">{t("brandSub")}</span>
+        </a>
+        <nav aria-label={t("mainNav")}>
+          {admin && link("", "home", t("navOverview"), section === "")}
+          {admin && link("people", "people", t("navPeople"), section === "people")}
+          {(admin || leads.length > 0) && link("groups", "groups", admin ? t("navGroups") : t("navMyGroups"), section === "groups")}
+          {admin && link("activity", "list", t("navActivity"), section === "activity")}
+          {link("account", "user", t("navAccount"), section === "account")}
+        </nav>
+        <div className="grow" />
+        <div className="sidebar-foot">
+          <div className="small muted me-line">{me.displayName}</div>
+          <div className="row">
+            <LangSwitch />
+            <SignOutButton />
+          </div>
+        </div>
+      </aside>
+      <main className="main">{screen}</main>
+    </div>
+  );
+}
+
+export function SignOutButton() {
+  const t = useT();
+  const { refresh } = useSession();
+  return (
+    <button
+      className="btn ghost small-btn"
+      onClick={async () => {
+        await api.logout().catch(() => {});
+        go("", true);
+        await refresh();
+      }}
+    >
+      <Icon name="logout" size={18} /> {t("signOut")}
+    </button>
+  );
+}

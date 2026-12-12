@@ -23,7 +23,7 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -36,6 +36,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ix_segment_collection ON segment(collection_id)`,
   `CREATE INDEX IF NOT EXISTS ix_card_segment ON card(segment_id)`,
   `CREATE INDEX IF NOT EXISTS ix_review_card ON review(card_id)`,
+  // v7: undo. Reviews stay append-only: an undone review keeps its row and gets a marker here.
+  `CREATE TABLE IF NOT EXISTS review_undo (review_id TEXT PRIMARY KEY REFERENCES review(id) ON DELETE CASCADE, undone_at INTEGER NOT NULL)`,
 ];
 
 export async function initSchema(db: SqlDriver): Promise<void> {
@@ -67,7 +69,7 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
     db.all<Row>("SELECT * FROM collection ORDER BY created_at"),
     db.all<Row>("SELECT * FROM segment ORDER BY collection_id, position"),
     db.all<Row>("SELECT * FROM card"),
-    db.all<Row>("SELECT * FROM review ORDER BY reviewed_at"),
+    db.all<Row>("SELECT * FROM review WHERE id NOT IN (SELECT review_id FROM review_undo) ORDER BY reviewed_at"),
     db.all<Row>("SELECT * FROM similar_pair ORDER BY created_at"),
   ]);
   snap.collections = collections.map((r) => ({
@@ -151,6 +153,14 @@ export async function saveReview(db: SqlDriver, r: Review, changedCards: Card[] 
   await db.batch([reviewStatement(r), ...cardStatements(changedCards)]);
 }
 
+/**
+ * Takes back a review: the row stays (append-only), a marker in review_undo
+ * hides it from now on, and the cards it changed get their earlier state back.
+ */
+export async function saveUndo(db: SqlDriver, reviewId: string, restoredCards: Card[] = [], now: number = Date.now()): Promise<void> {
+  await db.batch([st("INSERT OR IGNORE INTO review_undo (review_id, undone_at) VALUES (?, ?)", [reviewId, now]), ...cardStatements(restoredCards)]);
+}
+
 /** Stores several reviews (one recitation) and the cards they changed in one transaction. */
 export async function saveReviews(db: SqlDriver, reviews: Review[], changedCards: Card[] = []): Promise<void> {
   if (reviews.length || changedCards.length) await db.batch([...reviews.map(reviewStatement), ...cardStatements(changedCards)]);
@@ -164,6 +174,7 @@ export async function saveImport(db: SqlDriver, created: CreatedCollection[], re
 export async function deleteCollection(db: SqlDriver, collectionId: string): Promise<void> {
   await db.batch([
     st("DELETE FROM similar_pair WHERE segment_a_id IN (SELECT id FROM segment WHERE collection_id = ?) OR segment_b_id IN (SELECT id FROM segment WHERE collection_id = ?)", [collectionId, collectionId]),
+    st("DELETE FROM review_undo WHERE review_id IN (SELECT review.id FROM review JOIN card ON card.id = review.card_id JOIN segment ON segment.id = card.segment_id WHERE segment.collection_id = ?)", [collectionId]),
     st("DELETE FROM review WHERE card_id IN (SELECT card.id FROM card JOIN segment ON segment.id = card.segment_id WHERE segment.collection_id = ?)", [collectionId]),
     st("DELETE FROM card WHERE segment_id IN (SELECT id FROM segment WHERE collection_id = ?)", [collectionId]),
     st("DELETE FROM segment WHERE collection_id = ?", [collectionId]),
@@ -222,6 +233,7 @@ export async function restoreBackup(db: SqlDriver, backup: Backup): Promise<void
   const segmentIds = new Set(snap.segments.map((s) => s.id));
   await db.batch([
     st("DELETE FROM similar_pair"),
+    st("DELETE FROM review_undo"),
     st("DELETE FROM review"),
     st("DELETE FROM card"),
     st("DELETE FROM segment"),

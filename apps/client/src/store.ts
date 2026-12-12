@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import {
-  applyRecitation, applyReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
+  applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   importAnkiPackage, makeBackup, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
   saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
@@ -136,6 +136,22 @@ export const actions = {
     }
     emit({ snapshot });
     return result;
+  },
+
+  /**
+   * Takes back a review (wrong rating): the row stays (append-only) and gets
+   * an undo marker; the cards it changed get their earlier state back.
+   */
+  async undoReview(reviewId: string, previousCards: Card[]) {
+    const snapshot = cloneSnapshot(state.snapshot);
+    const restored = undoReview(snapshot, reviewId, previousCards);
+    try {
+      await saveUndo(db(), reviewId, restored);
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+    emit({ snapshot });
   },
 
   /** Recitation (partner): one review per due chunk, stored in one transaction. */

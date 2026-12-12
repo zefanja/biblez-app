@@ -1,4 +1,4 @@
-import { buildQueue, cardFace, fallbackCandidate, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
+import { buildQueue, cardFace, cardsOfSegment, fallbackCandidate, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -7,7 +7,7 @@ import { actions, getState, useApp } from "../store";
 import { Icon, StageDots, Toast, useToast } from "../ui";
 import { chunkLabel } from "./Similar";
 
-function nextCard(collectionId: string | undefined): { next: CardStatus | undefined; remaining: number; later: number } {
+function nextCard(collectionId: string | undefined): { next: CardStatus | undefined; remaining: number; later: number; ids: Set<string> } {
   const { snapshot, settings } = getState();
   const q = buildQueue(snapshot, Date.now(), settings);
   const inCollection = (s: CardStatus) => {
@@ -16,7 +16,7 @@ function nextCard(collectionId: string | undefined): { next: CardStatus | undefi
     return seg?.collectionId === collectionId;
   };
   const list = q.now.filter(inCollection);
-  return { next: list[0], remaining: list.length, later: q.later.filter(inCollection).length };
+  return { next: list[0], remaining: list.length, later: q.later.filter(inCollection).length, ids: new Set(list.map((s) => s.card.id)) };
 }
 
 export function Study({ collectionId }: { collectionId?: string }) {
@@ -28,6 +28,8 @@ export function Study({ collectionId }: { collectionId?: string }) {
   const [remaining, setRemaining] = useState(() => nextCard(collectionId).remaining);
   const [later, setLater] = useState(0);
   const [fallback, setFallback] = useState<Card | null>(null);
+  // answers of this session that can be taken back, newest last
+  const [history, setHistory] = useState<{ reviewId: string; card: Card; before: Card[]; durationMs: number }[]>([]);
   const [toast, showToast, hideToast] = useToast();
   const shownAt = useRef(Date.now());
   const cardRef = useRef<HTMLElement>(null);
@@ -59,7 +61,11 @@ export function Study({ collectionId }: { collectionId?: string }) {
       if (!current || saving.current) return;
       saving.current = true;
       try {
-        const result = await actions.review(current.id, rating, Date.now() - shownAt.current);
+        // card states before the answer, so an undo can restore unlock/retire
+        const before = cardsOfSegment(getState().snapshot, current.segmentId).map((c) => ({ ...c }));
+        const durationMs = Date.now() - shownAt.current;
+        const result = await actions.review(current.id, rating, durationMs);
+        setHistory((h) => [...h, { reviewId: result.review.id, card: current, before, durationMs }]);
         setAnswered((a) => a + 1);
         if (result.unlockedStage) showToast(t("unlocked", { n: result.unlockedStage }));
         setFallback(rating === "again" ? fallbackCandidate(getState().snapshot, current.id) : null);
@@ -73,8 +79,36 @@ export function Study({ collectionId }: { collectionId?: string }) {
     [current, advance, showToast, t],
   );
 
+  const undo = useCallback(async () => {
+    const last = history[history.length - 1];
+    if (!last || saving.current) return;
+    saving.current = true;
+    try {
+      await actions.undoReview(last.reviewId, last.before);
+      setHistory((h) => h.slice(0, -1));
+      setAnswered((a) => Math.max(0, a - 1));
+      setFallback(null);
+      // the card comes back, revealed, to be rated again
+      setCurrent(getState().snapshot.cards.find((c) => c.id === last.card.id) ?? last.card);
+      const n = nextCard(collectionId);
+      setRemaining(n.remaining + (n.ids.has(last.card.id) ? 0 : 1));
+      setRevealed(true);
+      shownAt.current = Date.now() - last.durationMs;
+      showToast(t("undoDone"));
+    } catch {
+      showToast(t("saveFailed"));
+    } finally {
+      saving.current = false;
+    }
+  }, [history, collectionId, showToast, t]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        void undo();
+        return;
+      }
       if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA", "BUTTON"].includes(e.target.tagName) && e.key !== "1" && e.key !== "2") return;
       if (!current) return;
       if (!revealed && (e.key === " " || e.key === "Enter")) {
@@ -88,9 +122,9 @@ export function Study({ collectionId }: { collectionId?: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [current, revealed, rate]);
+  }, [current, revealed, rate, undo]);
 
-  if (!current || !face) return <Done answered={answered} later={later} />;
+  if (!current || !face) return <Done answered={answered} later={later} onUndo={history.length ? undo : undefined} toast={toast} hideToast={hideToast} />;
 
   const total = answered + remaining;
   const pct = total ? Math.round((answered / total) * 100) : 0;
@@ -106,6 +140,11 @@ export function Study({ collectionId }: { collectionId?: string }) {
           <div style={{ width: `${pct}%` }} />
         </div>
         <span className="small muted" style={{ fontWeight: 600, minWidth: 40, textAlign: "right" }}>{answered + 1}/{total}</span>
+        {history.length > 0 && (
+          <button className="icon-btn" onClick={() => void undo()} aria-label={t("undo")} title={`${t("undo")} (Ctrl+Z)`} style={{ marginRight: -10 }}>
+            <Icon name="undo" />
+          </button>
+        )}
       </div>
 
       <div className="row between">
@@ -173,7 +212,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
   );
 }
 
-function Done({ answered, later }: { answered: number; later: number }) {
+function Done({ answered, later, onUndo, toast, hideToast }: { answered: number; later: number; onUndo?: () => void; toast: string | null; hideToast: () => void }) {
   const t = useT();
   const app = useApp();
   const ov = overview(app.snapshot, Date.now(), app.settings);
@@ -204,7 +243,14 @@ function Done({ answered, later }: { answered: number; later: number }) {
       <ReminderSuggestion />
       <p className="muted center small" style={{ margin: 0, lineHeight: 1.55 }}>{t("doneExplain")}</p>
       <div className="grow" />
+      {onUndo && (
+        <button className="btn ghost" onClick={onUndo}>
+          <Icon name="undo" size={18} />
+          {t("undo")}
+        </button>
+      )}
       <button className="btn primary lg" onClick={() => go("", true)}>{t("toHome")}</button>
+      <Toast message={toast} onDone={hideToast} />
     </>
   );
 }

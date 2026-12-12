@@ -27,7 +27,8 @@ scheduling, storage or export.
 
 - Every scheduled card maps 1:1 to an Anki card (stage 1/2/3 → Card 1/2/4). New
   exercise types are answer modes, never new cards.
-- Reviews are append-only; card state is always derived via `replay()`.
+- Reviews are append-only; card state is always derived via `replay()`. Undo never deletes a
+  review: it adds a row to `review_undo` (hidden by `loadSnapshot`) and restores the card fields.
 - Anki ids (note, card, GUID, deck) are assigned once and never changed.
 - One stage at a time; no sibling stages on the same day.
 - UI copy in German and English (`apps/client/src/i18n.ts`); keep both in sync.

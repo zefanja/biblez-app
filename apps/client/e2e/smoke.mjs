@@ -57,6 +57,7 @@ try {
   await page.getByRole("button", { name: "Ich bin bereit" }).click();
   await page.getByRole("button", { name: "Aufdecken" }).waitFor();
   let answers = 0;
+  let undone = false;
   for (let i = 0; i < 20; i++) {
     const reveal = page.getByRole("button", { name: "Aufdecken" });
     if (!(await reveal.isVisible().catch(() => false))) break;
@@ -64,12 +65,23 @@ try {
     await reveal.click();
     if (i === 0) await shot("04-revealed");
     // first card: "Nochmal" once, it must come back in the same session
+    const shownRef = await page.locator(".row.between > span").first().textContent();
     await page.getByRole("button", { name: i === 0 ? "Nochmal" : "Gut", exact: true }).click();
+    if (i === 1) {
+      // undo the answer: the same card comes back revealed and is rated again
+      await page.getByRole("button", { name: "Rückgängig" }).click();
+      await page.getByText("Letzte Antwort zurückgenommen").waitFor();
+      const backRef = await page.locator(".row.between > span").first().textContent();
+      if (backRef !== shownRef) throw new Error(`undo showed ${backRef}, expected ${shownRef}`);
+      await page.getByRole("button", { name: "Gut", exact: true }).click();
+      undone = true;
+    }
     answers++;
   }
   await page.getByText("Geschafft!").waitFor({ timeout: 5000 });
   // 5 chunks; each comes back once for its 10-minute step, the "again" card twice
   if (answers !== 11) throw new Error(`expected 11 answers, got ${answers}`);
+  if (!undone) throw new Error("undo was not tested");
   await shot("05-done");
   step(`studied ${answers} answers: 5 chunks, second learning step kept, "again" repeated`);
 

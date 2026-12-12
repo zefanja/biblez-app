@@ -264,6 +264,26 @@ export function applyReview(
 }
 
 /**
+ * Takes back a review in memory: removes it from the snapshot and gives the
+ * cards their state from before (`previous`, copies taken before applyReview).
+ * Returns the cards that changed back (to be stored with saveUndo).
+ */
+export function undoReview(snapshot: Snapshot, reviewId: string, previous: readonly Card[]): Card[] {
+  snapshot.reviews = snapshot.reviews.filter((r) => r.id !== reviewId);
+  const restored: Card[] = [];
+  for (const before of previous) {
+    const card = snapshot.cards.find((c) => c.id === before.id);
+    if (!card) continue;
+    const changed = card.unlockedAt !== before.unlockedAt || card.retiredAt !== before.retiredAt || (card.helpSince ?? null) !== (before.helpSince ?? null);
+    card.unlockedAt = before.unlockedAt;
+    card.retiredAt = before.retiredAt;
+    card.helpSince = before.helpSince ?? null;
+    if (changed) restored.push(card);
+  }
+  return restored;
+}
+
+/**
  * After two "again" in a row on stage 2 or 3, the app offers to bring back
  * the previous stage as help. Returns that resting card, if any.
  */

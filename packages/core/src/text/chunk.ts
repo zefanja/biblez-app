@@ -11,7 +11,8 @@ export const DEFAULT_CHUNK_OPTIONS: ChunkOptions = { minWords: 3, maxWords: 7 };
 
 /** Splits after clause punctuation, keeping the punctuation (and closing quotes) on the left. */
 function splitClauses(text: string): string[] {
-  const parts = text.match(/[^,;:.!?–—]+(?:[,;:.!?–—]+["'»«”’)\]]*|$)/gu) ?? [text];
+  // closing quotes stay with the clause: " ' » « ” “ ’ ‘ › ‹ ) ]
+  const parts = text.match(/[^,;:.!?–—]+(?:(?:[,;:.!?–—]+["'»«”“’‘›‹)\]]*)+|$)/gu) ?? [text];
   return parts.map((p) => p.trim()).filter((p) => p.length > 0);
 }
 

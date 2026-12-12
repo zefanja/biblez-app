@@ -2,7 +2,7 @@
 // sql.js (web, tests) and the Capacitor SQLite plugin (iOS/Android).
 
 import { emptySnapshot, type CreatedCollection, type Snapshot } from "./engine";
-import { clampReciteLines, DEFAULT_SETTINGS, parseAnswerMode, type Card, type Collection, type Review, type Segment, type Settings, type SimilarPair } from "./model";
+import { clampReciteLines, DEFAULT_SETTINGS, parseAnswerMode, type AnkiNotetypeLayout, type Card, type Collection, type Review, type Segment, type Settings, type SimilarPair } from "./model";
 
 export type SqlValue = string | number | null;
 
@@ -23,7 +23,7 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -38,6 +38,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ix_review_card ON review(card_id)`,
   // v7: undo. Reviews stay append-only: an undone review keeps its row and gets a marker here.
   `CREATE TABLE IF NOT EXISTS review_undo (review_id TEXT PRIMARY KEY REFERENCES review(id) ON DELETE CASCADE, undone_at INTEGER NOT NULL)`,
+  // v9: shape of the user's Anki note types (JSON), so exports match them exactly
+  `CREATE TABLE IF NOT EXISTS anki_notetype (id INTEGER PRIMARY KEY, layout TEXT NOT NULL)`,
 ];
 
 export async function initSchema(db: SqlDriver): Promise<void> {
@@ -70,12 +72,13 @@ const optStr = (v: SqlValue | undefined) => (v === null || v === undefined ? nul
 
 export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   const snap = emptySnapshot();
-  const [collections, segments, cards, reviews, pairs] = await Promise.all([
+  const [collections, segments, cards, reviews, pairs, notetypes] = await Promise.all([
     db.all<Row>("SELECT * FROM collection ORDER BY created_at"),
     db.all<Row>("SELECT * FROM segment ORDER BY collection_id, position"),
     db.all<Row>("SELECT * FROM card"),
     db.all<Row>("SELECT * FROM review WHERE id NOT IN (SELECT review_id FROM review_undo) ORDER BY reviewed_at"),
     db.all<Row>("SELECT * FROM similar_pair ORDER BY created_at"),
+    db.all<Row>("SELECT * FROM anki_notetype ORDER BY id"),
   ]);
   snap.collections = collections.map((r) => ({
     id: String(r.id), title: String(r.title), kind: r.kind === "verse" ? "verse" : "passage",
@@ -99,7 +102,26 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   snap.similarPairs = pairs.map((r) => ({
     id: String(r.id), segmentAId: String(r.segment_a_id), segmentBId: String(r.segment_b_id), note: String(r.note ?? ""), createdAt: num(r.created_at),
   }));
+  snap.ankiNotetypes = notetypes.flatMap((r) => {
+    try {
+      return [{ ...(JSON.parse(String(r.layout)) as AnkiNotetypeLayout), id: num(r.id) }];
+    } catch {
+      return [];
+    }
+  });
   return snap;
+}
+
+// Nothing references anki_notetype: UPDATE + INSERT OR IGNORE like everywhere else.
+const notetypeStatements = (layouts: readonly AnkiNotetypeLayout[]): Statement[] =>
+  layouts.flatMap((l) => [
+    st("UPDATE anki_notetype SET layout = ? WHERE id = ?", [JSON.stringify(l), l.id]),
+    st("INSERT OR IGNORE INTO anki_notetype (id, layout) VALUES (?, ?)", [l.id, JSON.stringify(l)]),
+  ]);
+
+/** Remembers the shape of the user's Anki note types (also repairs earlier imports). */
+export async function saveAnkiNotetypes(db: SqlDriver, layouts: readonly AnkiNotetypeLayout[]): Promise<void> {
+  if (layouts.length) await db.batch(notetypeStatements(layouts));
 }
 
 function collectionStatements(created: CreatedCollection): Statement[] {
@@ -173,9 +195,9 @@ export async function saveReviews(db: SqlDriver, reviews: Review[], changedCards
   if (reviews.length || changedCards.length) await db.batch([...reviews.map(reviewStatement), ...cardStatements(changedCards)]);
 }
 
-/** Stores imported collections and their review history in one transaction. */
-export async function saveImport(db: SqlDriver, created: CreatedCollection[], reviews: Review[]): Promise<void> {
-  await db.batch([...created.flatMap(collectionStatements), ...reviews.map(reviewStatement)]);
+/** Stores imported collections, their review history and the Anki note types in one transaction. */
+export async function saveImport(db: SqlDriver, created: CreatedCollection[], reviews: Review[], notetypes: readonly AnkiNotetypeLayout[] = []): Promise<void> {
+  await db.batch([...created.flatMap(collectionStatements), ...reviews.map(reviewStatement), ...notetypeStatements(notetypes)]);
 }
 
 export async function deleteCollection(db: SqlDriver, collectionId: string): Promise<void> {
@@ -230,6 +252,8 @@ export function parseBackup(json: string): Backup {
   data.snapshot.reviews = (data.snapshot.reviews ?? []).map((r) => ({ ...r, answerMode: parseAnswerMode(r.answerMode) }));
   // backups written before similar passages existed
   data.snapshot.similarPairs = data.snapshot.similarPairs ?? [];
+  // backups written before Anki note types were kept
+  data.snapshot.ankiNotetypes = data.snapshot.ankiNotetypes ?? [];
   return data as Backup;
 }
 
@@ -245,6 +269,8 @@ export async function restoreBackup(db: SqlDriver, backup: Backup): Promise<void
     st("DELETE FROM card"),
     st("DELETE FROM segment"),
     st("DELETE FROM collection"),
+    st("DELETE FROM anki_notetype"),
+    ...notetypeStatements(snap.ankiNotetypes ?? []),
     ...snap.collections.flatMap((c) =>
       collectionStatements({
         collection: c,

@@ -206,6 +206,9 @@ Import in Abschnitte um (Steckbrief 4.7). Ihre Testdaten erzeugt
 `.venv/bin/python tools/make-anki-simple-fixture.py`
 (`anki-simple-*.apkg` und `anki-simple-expected.json`). `pnpm verify:anki`
 prüft außerdem, dass echtes Anki den Notiztyp „BibleZ Stelle“ übernimmt.
+Dasselbe Skript legt auch Notizen mit einem älteren Bible-Memorizer-Notiztyp
+(andere Feld- und Vorlagenreihenfolge) und LPCG-Gedichtnotizen an; der Test
+prüft, dass der Export das Layout des Nutzers unverändert schreibt.
 
 ## App-Icon
 

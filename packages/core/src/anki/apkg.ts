@@ -10,12 +10,13 @@
 import { zipSync, strToU8 } from "fflate";
 import type { Database, SqlJsStatic } from "sql.js";
 import { helpIsPending, type Snapshot } from "../engine";
-import { DEFAULT_SETTINGS, isReferenceCard, reciteLinesOf, type Card, type Collection, type Segment, type Settings } from "../model";
+import { DEFAULT_SETTINGS, isReferenceCard, reciteLinesOf, type AnkiNotetypeLayout, type Card, type Collection, type Segment, type Settings } from "../model";
 import { collectionText, reciteWindow, segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
 import { fsrsDecay, replay, State, type ReplayStep } from "../scheduler/fsrs";
 import { firstLetters, maskLastLetters } from "../text/words";
-import { FIELD_NAMES, NOTETYPE_ID, notetypeJson, REF_FIELD_NAMES, REF_NOTETYPE_ID, refNotetypeJson, SORT_FIELD_INDEX, type FieldName, type RefFieldName } from "./notetype";
+import { ordRoles } from "./import";
+import { CARD_CSS, FIELD_NAMES, NOTETYPE_ID, NOTETYPE_NAME, notetypeJson, TEMPLATES, REF_FIELD_NAMES, REF_NOTETYPE_ID, refNotetypeJson, SORT_FIELD_INDEX, type FieldName, type RefFieldName } from "./notetype";
 import { sha1Hex } from "./sha1";
 
 export const ROOT_DECK_NAME = "BibleZ";
@@ -124,6 +125,36 @@ function deckConfigs(settings: Settings, nowSec: number) {
 /** Imported collections keep the note type id of the user's Anki collection. */
 const notetypeOf = (c: Collection) => c.ankiNotetypeId ?? NOTETYPE_ID;
 
+/** BibleZ's own shape of the add-on note type. */
+const OWN_LAYOUT: Omit<AnkiNotetypeLayout, "id"> = {
+  name: NOTETYPE_NAME, fields: [...FIELD_NAMES], sortField: SORT_FIELD_INDEX, css: CARD_CSS,
+  templates: TEMPLATES.map((t) => ({ name: t.name, qfmt: t.qfmt, afmt: t.afmt })),
+};
+
+/**
+ * The note type as the user's Anki has it (fields, templates, styling), so
+ * Anki recognises it and updates the notes; BibleZ's own shape otherwise.
+ */
+function layoutJson(layout: AnkiNotetypeLayout, deckId: number, nowSec: number): Record<string, unknown> {
+  const base = notetypeJson(deckId, nowSec, layout.id);
+  const roles = ordRoles(layout);
+  const need: Record<string, [string, string[]]> = {
+    1: ["all", ["last_letters"]], 2: ["any", ["front", "first_letters"]], table: ["all", ["table"]], 3: ["any", ["front", "back", "answer"]],
+  };
+  return {
+    ...base,
+    name: layout.name,
+    sortf: layout.sortField,
+    css: layout.css,
+    flds: layout.fields.map((name, ord) => ({ name, ord, sticky: false, rtl: false, font: "Arial", size: 20, description: "", plainText: false, collapsed: false, excludeFromSearch: false })),
+    tmpls: layout.templates.map((t, ord) => ({ name: t.name, ord, qfmt: t.qfmt, afmt: t.afmt, bqfmt: "", bafmt: "", did: null, bfont: "", bsize: 0 })),
+    req: layout.templates.map((_, ord) => {
+      const [kind, fields] = need[String(roles.get(ord))] ?? ["any", ["answer"]];
+      return [ord, kind, fields.map((f) => layout.fields.indexOf(f)).filter((i) => i >= 0)];
+    }),
+  };
+}
+
 const revlogType = (s: State) => (s === State.Review ? 1 : s === State.Relearning ? 2 : 0);
 const revlogIvl = (step: ReplayStep) =>
   step.after.state === State.Review
@@ -152,7 +183,18 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
     return first && c.ankiRefNoteId != null && c.ankiRefGuid ? cardsBySegment.get(first.id)?.find(isReferenceCard) : undefined;
   };
   const withReference = collections.some((c) => refCardOf(c));
-  const notetypes = Object.fromEntries([...new Set(collections.map(notetypeOf))].map((id) => [id, notetypeJson(firstDeck, nowSec, id)]));
+  const known = new Map((snapshot.ankiNotetypes ?? []).map((l) => [l.id, l]));
+  const layoutOf = (c: Collection): AnkiNotetypeLayout => known.get(notetypeOf(c)) ?? { ...OWN_LAYOUT, id: notetypeOf(c) };
+  const stageOrds = new Map<number, Map<number, number>>();
+  const stageOrd = (c: Collection, stage: number): number => {
+    const layout = layoutOf(c);
+    if (!stageOrds.has(layout.id)) stageOrds.set(layout.id, new Map([...ordRoles(layout)].flatMap(([ord, role]) => (typeof role === "number" ? [[role, ord]] : []))));
+    return stageOrds.get(layout.id)!.get(stage) ?? STAGE_ORD[stage as 1 | 2 | 3];
+  };
+  const notetypes = Object.fromEntries([...new Set(collections.map(notetypeOf))].map((id) => {
+    const layout = known.get(id);
+    return [id, layout ? layoutJson(layout, firstDeck, nowSec) : notetypeJson(firstDeck, nowSec, id)];
+  }));
   if (withReference) notetypes[REF_NOTETYPE_ID] = refNotetypeJson(firstDeck, nowSec);
   const conf = { activeDecks: [firstDeck], curDeck: firstDeck, curModel: collections[0] ? notetypeOf(collections[0]) : NOTETYPE_ID, nextPos: 1, sortType: "noteFld", sortBackwards: false, addToCur: true, dayLearnFirst: false, schedVer: 2, rollover: settings.dayStartHour, collapseTime: 1200, estTimes: true, dueCounts: true, newSpread: 0, timeLim: 0 };
   db.run("INSERT INTO col VALUES (1, ?, ?, ?, 11, 0, 0, 0, ?, ?, ?, ?, '{}')", [
@@ -217,13 +259,14 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
     const segments = segmentsOf(snapshot, collection.id);
     segments.forEach((seg, index) => {
       const fields = noteFields(collection, segments, index);
-      const flds = FIELD_NAMES.map((f) => fields[f]).join("\x1f");
+      const layout = layoutOf(collection);
+      const flds = layout.fields.map((f) => fields[f as FieldName] ?? "").join("\x1f");
       const csum = parseInt(sha1Hex(fields.answer.replace(/<[^>]*>/g, "")).slice(0, 8), 16);
-      insNote.run([seg.ankiNoteId, seg.ankiGuid, notetypeOf(collection), nowSec, flds, fields[FIELD_NAMES[SORT_FIELD_INDEX]!], csum]);
+      insNote.run([seg.ankiNoteId, seg.ankiGuid, notetypeOf(collection), nowSec, flds, fields[layout.fields[layout.sortField] as FieldName] ?? "", csum]);
       noteCount++;
 
       for (const card of (cardsBySegment.get(seg.id) ?? []).filter((c) => !isReferenceCard(c)).sort((a, b) => a.stage - b.stage)) {
-        writeCard(card, seg.ankiNoteId, collection, STAGE_ORD[card.stage as 1 | 2 | 3]);
+        writeCard(card, seg.ankiNoteId, collection, stageOrd(collection, card.stage));
       }
     });
 

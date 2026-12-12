@@ -29,6 +29,15 @@ describe("parseReference", () => {
     expect(ref("Phil 4,6f")).toMatchObject({ startVerse: 6, endVerse: 7 });
     expect(ref("Judas 24-25")).toEqual({ book: "JUD", startChapter: 1, startVerse: 24, endChapter: 1, endVerse: 25 });
   });
+  it("reads the 4th and 5th book of Moses, joined verses and part letters", () => {
+    expect(ref("5. Mose 18,10-11")).toEqual({ book: "DEU", startChapter: 18, startVerse: 10, endChapter: 18, endVerse: 11 });
+    expect(ref("4 Mose 6,24").book).toBe("NUM");
+    expect(ref("Philipper 2,3+4")).toMatchObject({ startVerse: 3, endVerse: 4 });
+    expect(ref("Klagelieder 3,22.23")).toMatchObject({ startVerse: 22, endVerse: 23 });
+    expect(ref("Matthäus 5,37a")).toMatchObject({ startVerse: 37, endVerse: 37 });
+    expect(ref("2. Mose 20,9+10a")).toMatchObject({ book: "EXO", startVerse: 9, endVerse: 10 });
+    expect(ref("John 3.16")).toMatchObject({ startChapter: 3, startVerse: 16, endVerse: 16 });
+  });
   it("reports errors", () => {
     expect(parseReference("")).toBe("empty");
     expect(parseReference("Xyz 3,16")).toBe("book");

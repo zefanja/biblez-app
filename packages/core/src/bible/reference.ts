@@ -1,5 +1,6 @@
 // Parsing and formatting of references like "Joh 3,16", "Röm 8,28-39",
-// "Ps 23", "Mt 5-7", "John 3:16-18", "1 Cor 13:4–7", "Judas 24-25".
+// "Ps 23", "Mt 5-7", "John 3:16-18", "1 Cor 13:4–7", "Judas 24-25",
+// "5. Mose 6,4", "Phil 2,3+4", "Klgl 3,22.23", "Mt 5,37a".
 
 import { BOOK_BY_USFM, findBook } from "./books";
 
@@ -20,7 +21,8 @@ const SINGLE_CHAPTER = new Set(["OBA", "PHM", "2JN", "3JN", "JUD"]);
 export function parseReference(input: string): Reference | ReferenceError {
   const s = input.trim().replace(/[–—]/g, "-").replace(/\s+/g, " ");
   if (!s) return "empty";
-  const m = s.match(/^((?:[1-3]\.?\s*)?[^\d]+?)\s*(\d+)(.*)$/u);
+  // up to "5. Mose": numbered books go to 5
+  const m = s.match(/^((?:[1-5]\.?\s*)?[^\d]+?)\s*(\d+)(.*)$/u);
   if (!m) {
     // "Joh drei": a known book followed by something that is not a number
     const words = s.split(" ");
@@ -31,7 +33,8 @@ export function parseReference(input: string): Reference | ReferenceError {
   if (!book) return "book";
   const first = Number(m[2]);
   const rest = (m[3] ?? "").trim();
-  const r = rest.match(/^(?:[,:.]\s*(\d+))?\s*(?:(?:-|bis|to)\s*(\d+)(?:\s*[,:.]\s*(\d+))?)?\s*(ff?\.?)?$/i);
+  // "+" and "." between verses join them ("3+4", "22.23"); a part letter ("37a") is ignored
+  const r = rest.match(/^(?:[,:.]\s*(\d+)[a-e]?)?\s*(?:(?:-|bis|to|\+|\.)\s*(\d+)[a-e]?(?:\s*[,:.]\s*(\d+)[a-e]?)?)?\s*(ff?\.?)?$/i);
   if (!r) return "format";
   const [, v1, a, b, suffix] = r;
 

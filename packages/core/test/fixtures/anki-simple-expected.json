@@ -1,10 +1,10 @@
 {
  "anki": "26.11",
- "answered": 14,
+ "answered": 44,
  "notes": [
   {
-   "id": 1797061464240,
-   "guid": "PH0z}Ju,uB",
+   "id": 1797067107284,
+   "guid": "J60s^?`?PL",
    "notetype": "Basic",
    "referenceField": "Front",
    "fields": {
@@ -13,18 +13,23 @@
    },
    "cards": [
     {
-     "id": 1797061464242,
+     "id": 1797067107284,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797061464245,
+       "id": 1797067107290,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797061464252,
-       "ease": 3,
+       "id": 1797067107316,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797067107318,
+       "ease": 4,
        "type": 0
       }
      ]
@@ -32,8 +37,8 @@
    ]
   },
   {
-   "id": 1797061464242,
-   "guid": "fbVa>i0xzx",
+   "id": 1797067107285,
+   "guid": "mPnO-,&=}m",
    "notetype": "Basic",
    "referenceField": "Back",
    "fields": {
@@ -42,22 +47,27 @@
    },
    "cards": [
     {
-     "id": 1797061464243,
+     "id": 1797067107285,
      "ord": 0,
      "frontShowsReference": false,
      "revlog": [
       {
-       "id": 1797061464246,
+       "id": 1797067107291,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1797061464251,
+       "id": 1797067107312,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797067107321,
        "ease": 1,
        "type": 0
       },
       {
-       "id": 1797061464253,
+       "id": 1797067107323,
        "ease": 4,
        "type": 0
       }
@@ -66,8 +76,8 @@
    ]
   },
   {
-   "id": 1797061464243,
-   "guid": "IZK`<RXFSj",
+   "id": 1797067107286,
+   "guid": "mNqha!@`=W",
    "notetype": "Basic (and reversed card)",
    "referenceField": "Front",
    "fields": {
@@ -76,44 +86,34 @@
    },
    "cards": [
     {
-     "id": 1797061464244,
+     "id": 1797067107286,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797061464247,
+       "id": 1797067107292,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797061464256,
-       "ease": 1,
-       "type": 0
-      },
-      {
-       "id": 1797061464257,
+       "id": 1797067107322,
        "ease": 3,
-       "type": 0
-      },
-      {
-       "id": 1797061464258,
-       "ease": 4,
        "type": 0
       }
      ]
     },
     {
-     "id": 1797061464245,
+     "id": 1797067107287,
      "ord": 1,
      "frontShowsReference": false,
      "revlog": [
       {
-       "id": 1797061464250,
+       "id": 1797067107304,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797061464254,
+       "id": 1797067107320,
        "ease": 3,
        "type": 0
       }
@@ -122,8 +122,8 @@
    ]
   },
   {
-   "id": 1797061464244,
-   "guid": "rE&_[%Gq(n",
+   "id": 1797067107287,
+   "guid": "lz&XfbL1CF",
    "notetype": "Einfach",
    "referenceField": "Vorderseite",
    "fields": {
@@ -132,12 +132,12 @@
    },
    "cards": [
     {
-     "id": 1797061464246,
+     "id": 1797067107288,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": [
       {
-       "id": 1797061464248,
+       "id": 1797067107293,
        "ease": 4,
        "type": 0
       }
@@ -146,8 +146,8 @@
    ]
   },
   {
-   "id": 1797061464245,
-   "guid": "BIPRBRDMef",
+   "id": 1797067107288,
+   "guid": "b@6=inl;R9",
    "notetype": "Basic",
    "referenceField": "Front",
    "fields": {
@@ -156,7 +156,7 @@
    },
    "cards": [
     {
-     "id": 1797061464247,
+     "id": 1797067107289,
      "ord": 0,
      "frontShowsReference": true,
      "revlog": []
@@ -164,8 +164,100 @@
    ]
   },
   {
-   "id": 1797061464246,
-   "guid": "o#M~{f:1%8",
+   "id": 1797067107289,
+   "guid": "l-;YZNt1dS",
+   "notetype": "Basic",
+   "referenceField": "Front",
+   "fields": {
+    "Front": "5. Mose 31,6 💪",
+    "Back": "Seid stark und mutig! Fürchtet euch nicht und lasst euch nicht vor ihnen erschrecken!"
+   },
+   "cards": [
+    {
+     "id": 1797067107290,
+     "ord": 0,
+     "frontShowsReference": true,
+     "revlog": [
+      {
+       "id": 1797067107294,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797067107325,
+       "ease": 3,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797067107290,
+   "guid": "eaSsijhFxq",
+   "notetype": "Basic",
+   "referenceField": "Front",
+   "fields": {
+    "Front": "Philipper 2,3+4",
+    "Back": "3 Tut nichts aus Selbstsucht oder nichtigem Ehrgeiz, sondern in Demut achte einer den anderen höher als sich selbst.<br>4 Jeder sehe nicht auf das Seine, sondern jeder auch auf das des anderen."
+   },
+   "cards": [
+    {
+     "id": 1797067107291,
+     "ord": 0,
+     "frontShowsReference": true,
+     "revlog": [
+      {
+       "id": 1797067107295,
+       "ease": 3,
+       "type": 0
+      },
+      {
+       "id": 1797067107314,
+       "ease": 3,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797067107291,
+   "guid": "O(IXe~hA5Q",
+   "notetype": "Basic",
+   "referenceField": "Back",
+   "fields": {
+    "Front": "Er zweifelte nicht an der Verheißung Gottes durch Unglauben, sondern wurde gestärkt im Glauben.",
+    "Back": "Römer 4,20"
+   },
+   "cards": [
+    {
+     "id": 1797067107292,
+     "ord": 0,
+     "frontShowsReference": false,
+     "revlog": [
+      {
+       "id": 1797067107296,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797067107311,
+       "ease": 1,
+       "type": 0
+      },
+      {
+       "id": 1797067107313,
+       "ease": 4,
+       "type": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1797067107292,
+   "guid": "Md~2/?Bxy+",
    "notetype": "Basic",
    "referenceField": null,
    "fields": {
@@ -174,17 +266,17 @@
    },
    "cards": [
     {
-     "id": 1797061464248,
+     "id": 1797067107293,
      "ord": 0,
      "frontShowsReference": false,
      "revlog": [
       {
-       "id": 1797061464249,
+       "id": 1797067107297,
        "ease": 3,
        "type": 0
       },
       {
-       "id": 1797061464255,
+       "id": 1797067107324,
        "ease": 3,
        "type": 0
       }
@@ -192,5 +284,123 @@
     }
    ]
   }
+ ],
+ "oldAddonNotes": [
+  {
+   "id": 1797067107293,
+   "guid": "B]p%*wPDau",
+   "cards": [
+    {
+     "id": 1797067107294,
+     "ord": 0,
+     "template": "Card 4",
+     "reviews": 1
+    },
+    {
+     "id": 1797067107295,
+     "ord": 1,
+     "template": "Card 2",
+     "reviews": 2
+    },
+    {
+     "id": 1797067107296,
+     "ord": 3,
+     "template": "Card 1",
+     "reviews": 2
+    }
+   ]
+  },
+  {
+   "id": 1797067107294,
+   "guid": "o|ZGr{7Sf<",
+   "cards": [
+    {
+     "id": 1797067107297,
+     "ord": 0,
+     "template": "Card 4",
+     "reviews": 2
+    },
+    {
+     "id": 1797067107298,
+     "ord": 1,
+     "template": "Card 2",
+     "reviews": 3
+    },
+    {
+     "id": 1797067107299,
+     "ord": 3,
+     "template": "Card 1",
+     "reviews": 1
+    }
+   ]
+  }
+ ],
+ "lpcgNotes": [
+  {
+   "id": 1797067107295,
+   "guid": "u[Xe}[Y>5p",
+   "cards": [
+    {
+     "id": 1797067107300,
+     "ord": 0,
+     "template": "LPCG1",
+     "reviews": 6
+    }
+   ]
+  },
+  {
+   "id": 1797067107296,
+   "guid": "g&J,o6^<M6",
+   "cards": [
+    {
+     "id": 1797067107301,
+     "ord": 0,
+     "template": "LPCG1",
+     "reviews": 3
+    }
+   ]
+  },
+  {
+   "id": 1797067107297,
+   "guid": "x/-w{[,oDo",
+   "cards": [
+    {
+     "id": 1797067107302,
+     "ord": 0,
+     "template": "LPCG1",
+     "reviews": 2
+    }
+   ]
+  },
+  {
+   "id": 1797067107298,
+   "guid": "OON{LQl.F)",
+   "cards": [
+    {
+     "id": 1797067107303,
+     "ord": 0,
+     "template": "LPCG1",
+     "reviews": 1
+    }
+   ]
+  }
+ ],
+ "oldFields": [
+  "answer",
+  "verse_number",
+  "verse_part",
+  "table",
+  "front",
+  "back",
+  "first_letters",
+  "title",
+  "id",
+  "last_letters"
+ ],
+ "oldTemplates": [
+  "Card 4",
+  "Card 2",
+  "Card 3",
+  "Card 1"
  ]
 }

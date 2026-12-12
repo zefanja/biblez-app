@@ -1,4 +1,4 @@
-import { cardStatus, chunksToMemorize, COLLECTION_ORDERS, progressShare, SHORT_GROUP, sortCollections, type CollectionOrder, type CollectionProgress, MAX_RECITE_LINES, MIN_RECITE_LINES, reciteLinesOf, collectionProgress, nextDayStart, segmentsOf, weakTransitions } from "@biblez/core";
+import { cardStatus, chunksToMemorize, joinVerseWithPrevious, startVerseAt, verseStartNumber, COLLECTION_ORDERS, progressShare, SHORT_GROUP, sortCollections, type CollectionOrder, type CollectionProgress, MAX_RECITE_LINES, MIN_RECITE_LINES, reciteLinesOf, collectionProgress, nextDayStart, segmentsOf, weakTransitions } from "@biblez/core";
 import { Fragment, useState } from "react";
 import { go } from "../App";
 import { useT, type Key } from "../i18n";
@@ -136,6 +136,7 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
   const { snapshot, settings } = useApp();
   const [toast, showToast, hideToast] = useToast();
   const [helped, setHelped] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState(false);
   const collection = snapshot.collections.find((c) => c.id === collectionId);
   if (!collection) {
     go("verses", true);
@@ -210,6 +211,44 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
         )}
       </div>
       {segments.length > 1 && <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesCollectionHint")}</span>}
+      <div className="row between" style={{ marginBottom: -8 }}>
+        <span className="label">{editing ? t("verseEditTitle") : t("versesLabel")}</span>
+        {segments.length > 1 && /^\d+$/.test(segments[0]!.verseNumber) && (
+          <button className="btn ghost" style={{ minHeight: 36, padding: "0 4px" }} onClick={() => setEditing(!editing)} aria-pressed={editing}>
+            {editing ? t("done") : t("verseEdit")}
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <>
+          <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("verseEditHint")}</span>
+          <div className="list verse-edit">
+            {segments.map((seg, i) => {
+              const next = verseStartNumber(snapshot, seg.id);
+              const prev = segments[i - 1];
+              const starts = !!prev && prev.verseNumber !== seg.verseNumber;
+              return (
+                <Fragment key={seg.id}>
+                  {next && (
+                    <button className="merge-btn verse-split" onClick={() => void actions.applyVerseEdit(collectionId, startVerseAt(snapshot, seg.id)!)}>
+                      <Icon name="plus" size={14} />{t("verseStartsHere", { n: next })}
+                    </button>
+                  )}
+                  {starts && (
+                    <button className="merge-btn verse-join" onClick={() => void actions.applyVerseEdit(collectionId, joinVerseWithPrevious(snapshot, seg.id)!)}>
+                      <Icon name="undo" size={14} />{t("verseJoin", { a: seg.verseNumber, b: prev.verseNumber })}
+                    </button>
+                  )}
+                  <div className={`list-row verse-edit-row${starts || i === 0 ? " starts" : ""}`}>
+                    <span className="answer-tag">{seg.verseNumber}{seg.part}</span>
+                    <span className="verse small" style={{ flex: 1, fontWeight: 400 }}>{seg.text}</span>
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
+        </>
+      ) : (
       <div className="list">
         {progress.verses.map((v) => {
           const weak = transitions.get(v.verseNumber);
@@ -249,6 +288,7 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
           </div>
         )}
       </div>
+      )}
       <Toast message={toast} onDone={hideToast} />
     </>
   );

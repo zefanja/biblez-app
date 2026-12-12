@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import {
   type CollectionOrder,
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
-  ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
+  ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveVerseEdit, type VerseEdit, saveMeta,
   saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
@@ -172,6 +172,16 @@ export const actions = {
   },
 
   /** Chunks on stage 3 for one collection (the next Anki export updates its notes). */
+  /** Corrected verse numbers (a verse number the text parser missed). */
+  async applyVerseEdit(collectionId: string, edit: VerseEdit) {
+    await saveVerseEdit(db(), collectionId, edit);
+    const snapshot = cloneSnapshot(state.snapshot);
+    for (const s of edit.segments) Object.assign(snapshot.segments.find((x) => x.id === s.id) ?? {}, { verseNumber: s.verseNumber, part: s.part });
+    const c = snapshot.collections.find((x) => x.id === collectionId);
+    if (c) c.kind = edit.kind;
+    emit({ snapshot });
+  },
+
   async setCollectionGroup(collectionId: string, group: string | null) {
     await saveCollectionGroup(db(), collectionId, group);
     const snapshot = cloneSnapshot(state.snapshot);

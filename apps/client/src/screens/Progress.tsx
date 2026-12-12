@@ -2,6 +2,7 @@ import { collectionProgress, completedDueDays, dayStart, progressHistory, type P
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT, type T } from "../i18n";
 import { useApp } from "../store";
+import { Icon } from "../ui";
 
 const WEEKS = 53;
 
@@ -54,10 +55,13 @@ export function Progress() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [history.firstReviewAt]);
+  const chartScroller = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ years: "", back: false, forward: false });
+  const viewUpdate = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el) el.scrollLeft = el.scrollWidth; // newest weeks first in view
-  }, [history]);
+    for (const el of [scroller.current, chartScroller.current]) if (el) el.scrollLeft = el.scrollWidth; // newest first in view
+    viewUpdate.current();
+  }, [history, chartWidth]);
 
   const dayFormat = (ts: number) => new Date(ts).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
   const monthName = (ts: number, style: "short" | "long" = "short") => new Date(ts).toLocaleDateString(locale, { month: style }).replace(".", "");
@@ -110,21 +114,38 @@ export function Progress() {
     })
     .sort((a, b) => b.value - a.value);
 
-  // chart: safe verses at the end of each month (last point: today)
-  const points = history.safeByMonth.slice(-12);
-  const W = chartWidth;
+  // chart: safe verses at the end of each month since the first review (last point: today),
+  // scrolled sideways through the years; the newest months are in view first
+  const points = history.safeByMonth;
   const H = chartWidth > 480 ? 200 : 150;
-  const top = 14;
-  const bottom = H - 24;
-  const left = 26;
-  const right = W - 12;
+  const top = 18;
+  const bottom = H - 34;
+  const axisW = 30;
+  const step = chartWidth > 480 ? 52 : 40;
+  const pad = 14;
+  const plotW = Math.max(chartWidth - axisW, pad * 2 + (points.length - 1) * step);
   const max = Math.max(4, Math.ceil(Math.max(...points.map((p) => p.safe)) / 4) * 4); // halves stay whole numbers
-  const x = (i: number) => (points.length === 1 ? (left + right) / 2 : left + 6 + (i * (right - left - 12)) / (points.length - 1));
+  const x = (i: number) => (points.length === 1 ? plotW / 2 : pad + (i * (plotW - pad * 2)) / (points.length - 1));
   const y = (v: number) => bottom - (v / max) * (bottom - top);
-  const labelEvery = Math.ceil(points.length / (W > 480 ? 12 : 6));
   // the number sits above the last point, or below it when the line comes down from above
   // or there is no room above it (the top of the chart)
   const fromAbove = (points.length > 1 && points.at(-2)!.safe > safeNow) || y(safeNow) - 8 < 14;
+  const yearOf = (ts: number) => new Date(ts).getFullYear();
+  // years in view, and the arrows (one year per click)
+  function updateView() {
+    const el = chartScroller.current;
+    if (!el || !points.length) return;
+    const index = (px: number) => Math.min(points.length - 1, Math.max(0, Math.round(((px - pad) / Math.max(1, plotW - pad * 2)) * (points.length - 1))));
+    const a = yearOf(points[index(el.scrollLeft)]!.at);
+    const b = yearOf(points[index(el.scrollLeft + el.clientWidth)]!.at);
+    const next = { years: a === b ? String(a) : `${a} – ${b}`, back: el.scrollLeft > 2, forward: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 };
+    setView((v) => (v.years === next.years && v.back === next.back && v.forward === next.forward ? v : next));
+  }
+  viewUpdate.current = updateView;
+  const scrollChart = (dir: number) => {
+    const el = chartScroller.current;
+    el?.scrollBy({ left: dir * Math.max(step, el.clientWidth - step), behavior: "smooth" });
+  };
 
   return (
     <>
@@ -193,23 +214,36 @@ export function Progress() {
       <div className="progress-bottom">
       <section className="card stack" style={{ gap: 6 }} aria-labelledby="safe-title" ref={chartBox}>
         <h2 id="safe-title">{t("safeChart")}</h2>
-        <svg viewBox={`0 0 ${W} ${H}`} className="safe-chart" role="img"
-          aria-label={points.map((p) => `${monthName(p.at, "long")}: ${p.safe}`).join(", ")}>
-          {[0, max / 2, max].map((v) => (
-            <g key={v}>
-              <line x1={left} x2={right} y1={y(v)} y2={y(v)} className={v === 0 ? "axis" : "grid"} />
-              <text x={left - 6} y={y(v) + 4} textAnchor="end">{v}</text>
-            </g>
-          ))}
-          {points.length > 1 && <polyline points={points.map((p, i) => `${x(i)},${y(p.safe)}`).join(" ")} className="line" />}
-          {points.map((p, i) =>
-            i % labelEvery === (points.length - 1) % labelEvery ? (
-              <text key={i} x={x(i)} y={H - 6} textAnchor="middle">{i === points.length - 1 ? t("today") : monthName(p.at)}</text>
-            ) : null,
-          )}
-          <circle cx={x(points.length - 1)} cy={y(safeNow)} r={4.5} className="dot" />
-          <text x={x(points.length - 1) - 8} y={y(safeNow) + (fromAbove ? 18 : -8)} textAnchor="end" className="value">{safeNow}</text>
-        </svg>
+        {plotW > chartWidth - axisW && (
+            <div className="row chart-years">
+              <button className="icon-btn small" onClick={() => scrollChart(-1)} disabled={!view.back} aria-label={t("chartEarlier")}><Icon name="back" size={18} /></button>
+              <span className="small" aria-live="polite">{view.years}</span>
+              <button className="icon-btn small" onClick={() => scrollChart(1)} disabled={!view.forward} aria-label={t("chartLater")}><Icon name="chevron" size={18} /></button>
+            </div>
+        )}
+        <div className="safe-chart-wrap" role="img" aria-label={points.map((p) => `${monthName(p.at, "long")} ${yearOf(p.at)}: ${p.safe}`).join(", ")}>
+          <svg width={axisW} height={H} className="safe-chart axis-only" aria-hidden="true">
+            {[0, max / 2, max].map((v) => <text key={v} x={axisW - 6} y={y(v) + 4} textAnchor="end">{v}</text>)}
+          </svg>
+          <div className="safe-chart-scroll" ref={chartScroller} onScroll={updateView}>
+            <svg width={plotW} height={H} className="safe-chart" aria-hidden="true">
+              {[0, max / 2, max].map((v) => <line key={v} x1={0} x2={plotW} y1={y(v)} y2={y(v)} className={v === 0 ? "axis" : "grid"} />)}
+              {points.map((p, i) => {
+                const newYear = i === 0 || yearOf(p.at) !== yearOf(points[i - 1]!.at);
+                return (
+                  <g key={p.at}>
+                    {newYear && i > 0 && <line x1={x(i) - step / 2} x2={x(i) - step / 2} y1={top - 6} y2={bottom} className="year" />}
+                    <text x={x(i)} y={H - 20} textAnchor="middle">{i === points.length - 1 ? t("today") : monthName(p.at)}</text>
+                    {newYear && <text x={x(i)} y={H - 5} textAnchor="middle" className="year">{yearOf(p.at)}</text>}
+                  </g>
+                );
+              })}
+              {points.length > 1 && <polyline points={points.map((p, i) => `${x(i)},${y(p.safe)}`).join(" ")} className="line" />}
+              <circle cx={x(points.length - 1)} cy={y(safeNow)} r={4.5} className="dot" />
+              <text x={x(points.length - 1) - 8} y={y(safeNow) + (fromAbove ? 18 : -8)} textAnchor="end" className="value">{safeNow}</text>
+            </svg>
+          </div>
+        </div>
       </section>
 
       <section className="card stack" style={{ gap: 12 }} aria-labelledby="coll-title">

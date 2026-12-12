@@ -28,6 +28,7 @@ export function Today() {
         <h1>{t("today")}</h1>
       </div>
 
+      <div className="today-top">
       {queue.now.length > 0 ? (
         <div className="hero">
           <div className="stack" style={{ gap: 4 }}>
@@ -54,6 +55,7 @@ export function Today() {
         </div>
       )}
 
+      <div className="today-side">
       {snapshot.reviews.length > 0 && (
         <div className="card stack" style={{ gap: 10 }}>
           <div className="row between">
@@ -84,8 +86,12 @@ export function Today() {
         </div>
       </div>
 
+      </div>
+      </div>
+
       <div className="stack">
         <h2>{t("yourVerses")}</h2>
+        <div className="cards-grid three">
         {progress.slice(0, 3).map((p) => (
           <a key={p.collection.id} className="card tight stack" href={`#/verse/${p.collection.id}`} style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
             <div className="row between">
@@ -95,7 +101,8 @@ export function Today() {
             <VerseBars values={p.verses.map((v) => v.progress)} />
           </a>
         ))}
-        <a className="btn secondary" href="#/add" style={{ borderStyle: "dashed" }}>
+        </div>
+        <a className="btn secondary add-inline" href="#/add" style={{ borderStyle: "dashed" }}>
           <Icon name="plus" size={18} />
           {t("addVerse")}
         </a>

@@ -149,6 +149,23 @@ still. Nach jeder Änderung (Wiederholung, neue Sammlung, Einstellungen) wird
 neu geplant (`apps/client/src/reminders.ts`). Kanal „Tägliche Erinnerung“,
 Statusleisten-Icon `ic_stat_biblez` (aus `design/icon/icon-notification.svg`).
 
+## Große Bildschirme
+
+Eine Oberfläche für alle Breiten, gesteuert über Media Queries in
+`apps/client/src/styles.css` (Abschnitt „navigation“):
+
+| Breite | Navigation | Inhalt |
+|--------|------------|--------|
+| bis 719 px | Tab-Leiste unten (nur auf den vier Hauptseiten) | eine Spalte, wie bisher |
+| 720–1099 px | schmale Leiste links, auf allen Seiten außer Lernen und Einstieg | bis 760 px breit, Verse in 2 Spalten |
+| ab 1100 px | Seitenleiste mit Logo, Sammlungen (mit „fällig“) und „Vers hinzufügen“ | Heute zweispaltig, Verse in 3 Spalten, Fortschritt mit 4 Kennzahlen nebeneinander |
+
+Die Seitenleiste ist die Liste der Sammlungen: ein Klick öffnet die Sammlung
+rechts daneben (`Nav` in `App.tsx`, rendert die Sammlungen nur ab 1100 px).
+Lernen ist ein Fokusmodus ohne Navigation; die Karte steht in der Mitte,
+Tastatur: Leertaste/Enter aufdecken, 1 Nochmal, 2 Gut, Strg+Z rückgängig,
+Esc beenden (Hinweise nur bei Maus und Tastatur sichtbar).
+
 ## Fortschritt
 
 Der Tab „Fortschritt“ (`apps/client/src/screens/Progress.tsx`) zeigt den

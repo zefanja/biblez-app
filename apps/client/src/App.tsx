@@ -1,3 +1,4 @@
+import { collectionProgress } from "@biblez/core";
 import { useEffect, useSyncExternalStore } from "react";
 import { useT } from "./i18n";
 import { Add } from "./screens/Add";
@@ -12,7 +13,7 @@ import { SettingsScreen } from "./screens/Settings";
 import { Study } from "./screens/Study";
 import { Today } from "./screens/Today";
 import { useApp } from "./store";
-import { Icon } from "./ui";
+import { Icon, Logo } from "./ui";
 
 // ---------------------------------------------------------------- routing
 
@@ -32,24 +33,69 @@ export function go(path: string, replace = false) {
 
 // ------------------------------------------------------------------ chrome
 
+/** True while the media query matches (re-renders on change). */
+function useMedia(query: string): boolean {
+  const mql = typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query) : null;
+  return useSyncExternalStore(
+    (cb) => {
+      mql?.addEventListener("change", cb);
+      return () => mql?.removeEventListener("change", cb);
+    },
+    () => mql?.matches ?? false,
+  );
+}
+
 type TabId = "today" | "verses" | "progress" | "settings";
 
-function Tabs({ active }: { active: TabId }) {
+/**
+ * Main navigation, one markup for three widths (styles.css):
+ * phone – tab bar at the bottom; from 720 px – rail on the left;
+ * from 1100 px – sidebar with the collections and "add verse".
+ */
+function Nav({ active, collectionId }: { active: TabId; collectionId?: string }) {
   const t = useT();
+  const { snapshot, settings } = useApp();
+  // the collections and "add verse" only exist in the sidebar (1100 px+, see styles.css)
+  const sidebar = useMedia("(min-width: 1100px)");
+  const now = Date.now();
   const tab = (id: TabId, href: string, icon: "sun" | "book" | "chart" | "sliders", label: string) => (
     <a className="tab" href={href} aria-current={active === id ? "page" : undefined}>
       <Icon name={icon} size={24} />
-      {label}
+      <span>{label}</span>
     </a>
   );
+  const collections = sidebar ? snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings)).reverse() : [];
   return (
     <div className="tabs">
-      <nav aria-label="Hauptnavigation">
+      <a className="nav-brand" href="#/" aria-label="BibleZ">
+        <Logo />
+      </a>
+      <nav aria-label={t("mainNav")}>
         {tab("today", "#/", "sun", t("today"))}
         {tab("verses", "#/verses", "book", t("verses"))}
         {tab("progress", "#/progress", "chart", t("progress"))}
         {tab("settings", "#/settings", "sliders", t("settings"))}
       </nav>
+      {collections.length > 0 && (
+        <div className="nav-collections">
+          <span className="label">{t("collectionsProgress")}</span>
+          <div className="nav-collection-list">
+            {collections.map((p) => (
+              <a key={p.collection.id} href={`#/verse/${p.collection.id}`} className="nav-collection" aria-current={p.collection.id === collectionId ? "page" : undefined}>
+                <span className="nav-collection-title">{p.collection.title}</span>
+                {p.dueToday > 0 ? <span className="badge warn-b">{t("due", { n: p.dueToday })}</span>
+                  : p.verses.length > 0 && p.verses.every((v) => v.safe) ? <span className="badge ok">{t("isSafe")}</span> : null}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+      {sidebar && (
+        <a className="btn secondary nav-add" href="#/add" style={{ borderStyle: "dashed" }}>
+          <Icon name="plus" size={18} />
+          {t("addVerse")}
+        </a>
+      )}
     </div>
   );
 }
@@ -82,6 +128,10 @@ export function App() {
 
   let content: React.ReactNode;
   let tabs: TabId | null = null;
+  // section shown in the rail/sidebar on wide screens for pages that have no tab bar on the phone
+  let section: TabId | null = null;
+  // pages with room for several columns on wide screens
+  let wide = false;
   // screen as tall as the window: only its scrollable part scrolls, buttons stay at the bottom
   let fixed = false;
   switch (page) {
@@ -98,28 +148,36 @@ export function App() {
     case "verses":
       content = <Verses />;
       tabs = "verses";
+      wide = true;
       break;
     case "verse":
       content = <CollectionDetail collectionId={arg ?? ""} />;
+      section = "verses";
       break;
     case "recite":
       content = <Recite collectionId={arg ?? ""} />;
+      section = "verses";
       break;
     case "memorize":
       content = <Memorize collectionId={arg ?? ""} />;
+      section = "verses";
       break;
     case "partner":
       content = <Partner collectionId={arg ?? ""} />;
+      section = "verses";
       break;
     case "similar":
       content = <Similar collectionId={arg ?? ""} />;
+      section = "verses";
       break;
     case "add":
       content = <Add />;
+      section = "verses";
       break;
     case "progress":
       content = <Progress />;
       tabs = "progress";
+      wide = true;
       break;
     case "settings":
       content = <SettingsScreen />;
@@ -131,13 +189,16 @@ export function App() {
       } else {
         content = <Today />;
         tabs = "today";
+        wide = true;
       }
   }
 
+  const navFor = tabs ?? section;
+  const collectionId = page === "verse" || section === "verses" ? arg : undefined;
   return (
-    <div className="app">
-      <main className={`screen${tabs ? " with-tabs" : ""}${fixed ? " fixed" : ""}`}>{content}</main>
-      {tabs && <Tabs active={tabs} />}
+    <div className={`app${navFor ? " has-nav" : ""}${tabs ? " has-tabs" : ""}`}>
+      {navFor && <Nav active={navFor} collectionId={collectionId} />}
+      <main className={`screen${tabs ? " with-tabs" : ""}${fixed ? " fixed" : ""}${wide ? " wide" : ""}`}>{content}</main>
     </div>
   );
 }

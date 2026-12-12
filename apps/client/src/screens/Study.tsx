@@ -109,6 +109,10 @@ export function Study({ collectionId }: { collectionId?: string }) {
         void undo();
         return;
       }
+      if (e.key === "Escape") {
+        go("", true);
+        return;
+      }
       if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA", "BUTTON"].includes(e.target.tagName) && e.key !== "1" && e.key !== "2") return;
       if (!current) return;
       if (!revealed && (e.key === " " || e.key === "Enter")) {
@@ -200,16 +204,16 @@ export function Study({ collectionId }: { collectionId?: string }) {
       </section>
 
       {!revealed ? (
-        <div className="stack">
+        <div className="stack study-actions">
           <span className="small muted center">{isRef ? t("referenceSay") : t("sayIt")}</span>
-          <button className="btn primary lg" onClick={() => setRevealed(true)}>{t("reveal")}</button>
+          <button className="btn primary lg" onClick={() => setRevealed(true)}>{t("reveal")}<span className="kbd" aria-hidden="true">{t("keySpace")}</span></button>
         </div>
       ) : (
-        <div className="stack">
+        <div className="stack study-actions">
           <span className="small muted center">{t("knewIt")}</span>
           <div className="grid2">
-            <button className="btn secondary lg" onClick={() => rate("again")}>{t("again")}</button>
-            <button className="btn primary lg" onClick={() => rate("good")} autoFocus>{t("good")}</button>
+            <button className="btn secondary lg" onClick={() => rate("again")}>{t("again")}<span className="kbd" aria-hidden="true">1</span></button>
+            <button className="btn primary lg" onClick={() => rate("good")} autoFocus>{t("good")}<span className="kbd" aria-hidden="true">2</span></button>
           </div>
         </div>
       )}

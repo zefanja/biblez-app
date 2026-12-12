@@ -22,6 +22,7 @@ export function Verses() {
         </a>
       </div>
       {list.length === 0 && <p className="muted">{t("emptyVerses")}</p>}
+      <div className="cards-grid three">
       {list.map((p) => {
         const safe = p.verses.every((v) => v.safe);
         const days = p.nextDue ? Math.max(1, Math.round((p.nextDue - now) / DAY)) : null;
@@ -51,6 +52,7 @@ export function Verses() {
           </div>
         );
       })}
+      </div>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyReview, buildQueue, cardFace, completedDueDays, createCollection, dayStart, DEFAULT_SETTINGS, emptySnapshot, overview,
-  progressHistory, SAMPLES, type Snapshot,
+  progressHistory, effectiveRetirement, SAMPLES, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -118,6 +118,29 @@ describe("progress history", () => {
     expect(h.safeByMonth[0]!.safe).toBe(0);
     const values = h.safeByMonth.map((p) => p.safe);
     expect([...values].sort((a, b) => a - b)).toEqual(values); // only "good": never falls back
+  });
+
+  it("counts a verse as safe from when it was safe, even if its lower stages were retired later (Anki import)", () => {
+    const snap = setup();
+    for (let d = 0; d < 150; d++) studyDay(snap, T0 + d * DAY);
+    const now = T0 + 150 * DAY;
+    const before = progressHistory(snap, now).safeByMonth.map((p) => p.safe);
+    // an import retires the resting stages at the time of the import, long after stage 3 began
+    for (const c of snap.cards) if (c.retiredAt !== null) c.retiredAt = now;
+    expect(progressHistory(snap, now).safeByMonth.map((p) => p.safe)).toEqual(before);
+  });
+
+  it("counts a stage brought back as help as active while it was studied", () => {
+    const snap = setup();
+    for (let d = 0; d < 150; d++) studyDay(snap, T0 + d * DAY);
+    const stage1 = snap.cards.find((c) => c.stage === 1 && c.retiredAt !== null)!;
+    const lastOwn = Math.max(...snap.reviews.filter((r) => r.cardId === stage1.id).map((r) => r.reviewedAt));
+    // a later help review of stage 1: it was active (again) until then
+    const help = T0 + 140 * DAY;
+    snap.reviews.push({ id: "help", cardId: stage1.id, reviewedAt: help, rating: "good", durationMs: 1000, answerMode: "reveal" });
+    stage1.retiredAt = help + DAY;
+    expect(lastOwn).toBeLessThan(help);
+    expect(effectiveRetirement(snap).get(stage1.id)).toBe(help);
   });
 });
 

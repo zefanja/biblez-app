@@ -123,7 +123,8 @@ export function Progress() {
   const y = (v: number) => bottom - (v / max) * (bottom - top);
   const labelEvery = Math.ceil(points.length / (W > 480 ? 12 : 6));
   // the number sits above the last point, or below it when the line comes down from above
-  const fromAbove = points.length > 1 && points.at(-2)!.safe > safeNow;
+  // or there is no room above it (the top of the chart)
+  const fromAbove = (points.length > 1 && points.at(-2)!.safe > safeNow) || y(safeNow) - 8 < 14;
 
   return (
     <>

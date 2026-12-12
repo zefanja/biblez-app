@@ -594,7 +594,8 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       for (const c of cards) {
         if (c.stage === 1 || c.stage === 2) {
           c.unlockedAt = Math.min(c.unlockedAt ?? first, first);
-          c.retiredAt = settings.allStagesAtOnce ? null : now;
+          // resting since stage 3 began (not since the import: history charts read this)
+          c.retiredAt = settings.allStagesAtOnce ? null : first;
         } else if (c.stage === 3) {
           c.unlockedAt = first;
         }
@@ -679,8 +680,10 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
           if (settings.allStagesAtOnce) {
             card.unlockedAt = firstReview ?? now;
           } else if (stage < active) {
-            card.unlockedAt = firstReview ?? createdAt;
-            card.retiredAt = now;
+            // resting since the next studied stage began (not since the import: history charts read this)
+            const nextStart = Math.min(...STAGES.filter((s) => s > stage).map((s) => perStage.get(s)!.reviews[0]?.reviewedAt ?? Infinity));
+            card.unlockedAt = firstReview ?? Math.min(createdAt, nextStart);
+            card.retiredAt = Number.isFinite(nextStart) ? Math.max(nextStart, card.unlockedAt) : now;
           } else if (stage === active) {
             card.unlockedAt = firstReview ?? now;
           }

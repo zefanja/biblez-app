@@ -5,6 +5,7 @@ import { CollectionDetail, Verses } from "./screens/Verses";
 import { Read, Welcome } from "./screens/Onboarding";
 import { Memorize } from "./screens/Memorize";
 import { Partner } from "./screens/Partner";
+import { Progress } from "./screens/Progress";
 import { Recite } from "./screens/Recite";
 import { Similar } from "./screens/Similar";
 import { SettingsScreen } from "./screens/Settings";
@@ -31,9 +32,11 @@ export function go(path: string, replace = false) {
 
 // ------------------------------------------------------------------ chrome
 
-function Tabs({ active }: { active: "today" | "verses" | "settings" }) {
+type TabId = "today" | "verses" | "progress" | "settings";
+
+function Tabs({ active }: { active: TabId }) {
   const t = useT();
-  const tab = (id: typeof active, href: string, icon: "sun" | "book" | "sliders", label: string) => (
+  const tab = (id: TabId, href: string, icon: "sun" | "book" | "chart" | "sliders", label: string) => (
     <a className="tab" href={href} aria-current={active === id ? "page" : undefined}>
       <Icon name={icon} size={24} />
       {label}
@@ -44,6 +47,7 @@ function Tabs({ active }: { active: "today" | "verses" | "settings" }) {
       <nav aria-label="Hauptnavigation">
         {tab("today", "#/", "sun", t("today"))}
         {tab("verses", "#/verses", "book", t("verses"))}
+        {tab("progress", "#/progress", "chart", t("progress"))}
         {tab("settings", "#/settings", "sliders", t("settings"))}
       </nav>
     </div>
@@ -77,7 +81,7 @@ export function App() {
   const firstRun = !app.ui.onboarded && app.snapshot.collections.length === 0;
 
   let content: React.ReactNode;
-  let tabs: "today" | "verses" | "settings" | null = null;
+  let tabs: TabId | null = null;
   // screen as tall as the window: only its scrollable part scrolls, buttons stay at the bottom
   let fixed = false;
   switch (page) {
@@ -112,6 +116,10 @@ export function App() {
       break;
     case "add":
       content = <Add />;
+      break;
+    case "progress":
+      content = <Progress />;
+      tabs = "progress";
       break;
     case "settings":
       content = <SettingsScreen />;

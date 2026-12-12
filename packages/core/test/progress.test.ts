@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyReview, buildQueue, cardFace, completedDueDays, createCollection, dayStart, DEFAULT_SETTINGS, emptySnapshot, overview,
+  progressHistory, SAMPLES, type Snapshot,
+} from "../src";
+
+const DAY = 86_400_000;
+const T0 = new Date(2026, 10, 20, 9, 0, 0).getTime(); // 20 Nov 2026, 09:00 local
+
+function setup(): Snapshot {
+  const snap = emptySnapshot();
+  const s = SAMPLES[0]!;
+  const created = createCollection({ title: s.title, verses: s.verses, translation: s.translation, source: "bundled" }, T0);
+  snap.collections.push(created.collection);
+  snap.segments.push(...created.segments);
+  snap.cards.push(...created.cards);
+  return snap;
+}
+
+/** Studies the queue at `now` (at most `limit` answers), always "good" except every `againEvery`-th answer. */
+function studyDay(snap: Snapshot, now: number, limit = 200, againEvery = 0): number {
+  let t = now;
+  let answers = 0;
+  for (; answers < limit; ) {
+    const q = buildQueue(snap, t);
+    const next = q.now[0] ?? (q.later[0] && q.later[0].due - t < 30 * 60_000 ? q.later[0] : undefined);
+    if (!next) break;
+    t = Math.max(t, next.due) + 5_000;
+    cardFace(snap, next.card);
+    answers++;
+    applyReview(snap, next.card.id, againEvery && answers % againEvery === 0 ? "again" : "good", t, 4_000);
+  }
+  return answers;
+}
+
+const dayOf = (h: ReturnType<typeof progressHistory>, ts: number) => h.days.find((d) => d.start === dayStart(ts, DEFAULT_SETTINGS.dayStartHour))!;
+
+describe("progress history", () => {
+  it("is empty before the first review", () => {
+    const h = progressHistory(setup(), T0);
+    expect(h.firstReviewAt).toBeNull();
+    expect(h.days.every((d) => d.outside && d.reviews === 0)).toBe(true);
+    expect(h.safeByMonth).toEqual([]);
+    expect(h.reviews).toBe(0);
+  });
+
+  it("counts reviews per learning day and tells done, missed and nothing-due days apart", () => {
+    const snap = setup();
+    const first = studyDay(snap, T0);
+    expect(first).toBeGreaterThan(0);
+    studyDay(snap, T0 + DAY); // day 2: everything due is done
+    // day 3 and 4: nothing studied although reviews are due
+    const now = T0 + 4 * DAY + 3 * 3_600_000;
+    const h = progressHistory(snap, now);
+
+    const d1 = dayOf(h, T0);
+    expect(d1.reviews).toBe(first);
+    expect(d1.due).toBe(true); // learning steps were due within the day
+    expect(d1.complete).toBe(true);
+    expect(d1.outside).toBe(false);
+    expect(dayOf(h, T0 - DAY).outside).toBe(true);
+
+    const missed = h.days.filter((d) => !d.outside && d.reviews === 0 && d.due);
+    expect(missed.length).toBeGreaterThan(0);
+    expect(missed.every((d) => !d.complete)).toBe(true);
+
+    expect(h.reviews).toBe(snap.reviews.length);
+    expect(h.durationMs).toBe(snap.reviews.length * 4_000);
+    expect(h.good).toBe(snap.reviews.length);
+  });
+
+  it("marks today as open while due reviews are left and complete once they are done", () => {
+    const snap = setup();
+    studyDay(snap, T0);
+    const morning = T0 + 3 * DAY;
+    const q = buildQueue(snap, morning);
+    expect(q.now.some((s) => !s.isNew)).toBe(true);
+    studyDay(snap, morning, 1);
+    const open = progressHistory(snap, morning + 60_000);
+    expect(open.days.at(-1)!.due).toBe(true);
+    expect(open.days.at(-1)!.complete).toBe(false);
+    studyDay(snap, morning + 120_000);
+    const done = progressHistory(snap, morning + 3 * 3_600_000);
+    expect(done.days.at(-1)!.complete).toBe(true);
+  });
+
+  it("does not count a day with nothing due as a gap", () => {
+    const snap = setup();
+    // learn everything for two weeks, then look at a day on which nothing was due
+    for (let d = 0; d < 14; d++) studyDay(snap, T0 + d * DAY);
+    const h = progressHistory(snap, T0 + 14 * DAY);
+    const quiet = h.days.filter((d) => !d.outside && d.reviews === 0);
+    for (const d of quiet) expect(d.due && !d.complete).toBe(false);
+    expect(completedDueDays(h.days).complete).toBe(completedDueDays(h.days).due);
+  });
+
+  it("counts answers with 'again' and only reviews since `from`", () => {
+    const snap = setup();
+    studyDay(snap, T0, 200, 3);
+    studyDay(snap, T0 + 2 * DAY, 200, 3);
+    const all = progressHistory(snap, T0 + 3 * DAY);
+    expect(all.good).toBeLessThan(all.reviews);
+    expect(all.good).toBe(snap.reviews.filter((r) => r.rating === "good").length);
+    const recent = progressHistory(snap, T0 + 3 * DAY, DEFAULT_SETTINGS, T0 + DAY);
+    expect(recent.reviews).toBe(snap.reviews.filter((r) => r.reviewedAt >= T0 + DAY).length);
+    expect(recent.days[0]!.start).toBe(dayStart(T0 + DAY, DEFAULT_SETTINGS.dayStartHour));
+  });
+
+  it("tracks safely memorized verses per month, ending with today's number", () => {
+    const snap = setup();
+    for (let d = 0; d < 150; d++) studyDay(snap, T0 + d * DAY);
+    const now = T0 + 150 * DAY;
+    const h = progressHistory(snap, now);
+    expect(h.safeByMonth.length).toBeGreaterThanOrEqual(5);
+    expect(h.safeByMonth.at(-1)!.at).toBe(now);
+    expect(h.safeByMonth.at(-1)!.safe).toBe(overview(snap, now).safeVerses);
+    expect(h.safeByMonth.at(-1)!.safe).toBeGreaterThan(0);
+    expect(h.safeByMonth[0]!.safe).toBe(0);
+    const values = h.safeByMonth.map((p) => p.safe);
+    expect([...values].sort((a, b) => a - b)).toEqual(values); // only "good": never falls back
+  });
+});
+
+describe("completedDueDays", () => {
+  const day = (due: boolean, complete: boolean) => ({ start: 0, reviews: 0, due, complete, outside: false });
+  it("skips days without anything due and an unfinished today", () => {
+    const days = [day(true, true), day(false, true), day(true, false), day(true, true), day(true, false)];
+    expect(completedDueDays(days)).toEqual({ complete: 2, due: 3 });
+  });
+});

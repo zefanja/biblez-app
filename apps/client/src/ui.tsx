@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "sliders" | "bulb" | "download" | "info" | "lock" | "chevron";
+type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "chart" | "sliders" | "bulb" | "download" | "info" | "lock" | "chevron";
 
 const PATHS: Record<IconName, ReactNode> = {
   back: <path d="M15 18l-6-6 6-6" />,
@@ -10,6 +10,7 @@ const PATHS: Record<IconName, ReactNode> = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   sun: (<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>),
   book: (<><path d="M4 5.5c2.7-1.2 5.3-1.2 8 1 2.7-2.2 5.3-2.2 8-1v13c-2.7-1.2-5.3-1.2-8 1-2.7-2.2-5.3-2.2-8-1z" /><path d="M12 6.5v13" /></>),
+  chart: <path d="M4 20V11M10 20V4M16 20v-7M21 20H3" />,
   sliders: (<><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>),
   bulb: (<><path d="M9 18h6M10 22h4" /><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" /></>),
   download: (<><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></>),

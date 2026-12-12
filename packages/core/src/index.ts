@@ -2,6 +2,7 @@ export * from "./model";
 export * from "./engine";
 export * from "./render";
 export * from "./longtext";
+export * from "./progress";
 export * from "./store";
 export { sqlJsDriver } from "./store-sqljs";
 export { capacitorSqliteDriver, type CapacitorSqliteConnection } from "./store-capacitor";

@@ -166,9 +166,20 @@ try {
 
   // Anki import: a real export of add-on cards with learning history
   const fixture = fileURLToPath(new URL("../../../packages/core/test/fixtures/anki-modern.apkg", import.meta.url));
-  let dialogText = "";
-  page.on("dialog", (d) => { dialogText = d.message(); void d.accept(); });
+  page.on("dialog", (d) => void d.accept()); // other confirmations (window.confirm)
+  // the import sheet asks first; returns its text and confirms
+  const confirmImport = async (shotName) => {
+    const sheet = page.getByRole("dialog");
+    await sheet.waitFor();
+    const more = sheet.getByRole("button", { name: /^Alle \d+ anzeigen$/ });
+    if (await more.count()) await more.click();
+    const text = await sheet.innerText();
+    if (shotName) await shot(shotName);
+    await sheet.getByRole("button", { name: "Übernehmen" }).click();
+    return text;
+  };
   await page.locator('input[accept*=".apkg"]').setInputFiles(fixture);
+  let dialogText = await confirmImport("10a-anki-import-sheet");
   await page.getByText(/Importiert: 8 Abschnitte, \d+ Wiederholungen\./).waitFor();
   if (!dialogText.includes("Psalm 23 & mehr")) throw new Error(`unexpected confirm text: ${dialogText}`);
   step(`Anki import: ${(await page.getByText(/Importiert:/).textContent())?.trim()}`);
@@ -364,9 +375,20 @@ try {
   const simple = fileURLToPath(new URL("../../../packages/core/test/fixtures/anki-simple-modern.apkg", import.meta.url));
   await page.goto(`${base}/#/settings`);
   await page.locator('input[accept*=".apkg"]').setInputFiles(simple);
+  dialogText = await confirmImport("10b-simple-import-sheet");
   await page.getByText(/Importiert: \d+ Abschnitte, \d+ Wiederholungen\./).waitFor();
   if (!dialogText.includes("7 einfache Karte(n)") || !dialogText.includes("4 Zeile(n)") || !dialogText.includes("5. Mose 31,6 💪") || !dialogText.includes("Psalm 23 (Lücke) (2, 4)")) throw new Error(`unexpected confirm text: ${dialogText}`);
+  // short collections are shown together; the list can be sorted
   await page.goto(`${base}/#/verses`);
+  await page.getByRole("button", { name: "Bibel", exact: true }).click();
+  const group = page.locator(".group-head");
+  await group.getByText("Einzelne Lernverse").waitFor();
+  await group.click();
+  const inGroup = await page.locator(".group-list .import-title").allTextContents();
+  if (inGroup[0] !== "5. Mose 31,6 💪" || inGroup[1] !== "Ps 23,1" || inGroup.at(-1) !== "Zwei Wege zur Wahl") throw new Error(`unexpected group: ${inGroup.join(" | ")}`);
+  await shot("10c-verses-grouped");
+  step(`verse list: ${inGroup.length} short collections grouped, Bible order`);
+  await page.getByRole("button", { name: "Neueste", exact: true }).click();
   await page.getByText("Röm 8,28", { exact: true }).first().click();
   await page.getByText("Stelle abfragen (Text → Stelle)").waitFor();
   await page.getByText("Wir wissen aber,", { exact: false }).first().waitFor();

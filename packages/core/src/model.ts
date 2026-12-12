@@ -51,7 +51,16 @@ export interface Collection {
    * exported again: BibleZ exports chunks and a reference note instead.
    */
   ankiSourceGuid?: string | null;
+  /**
+   * Group the collection is shown in on the verse list; null = on its own.
+   * SHORT_GROUP holds short collections from an Anki import ("Single verses").
+   */
+  group?: string | null;
 }
+
+/** Group of short collections (fewer than SHORT_COLLECTION_SEGMENTS chunks) from an Anki import. */
+export const SHORT_GROUP = "short";
+export const SHORT_COLLECTION_SEGMENTS = 5;
 
 export const DEFAULT_RECITE_LINES = 2;
 export const MIN_RECITE_LINES = 1;

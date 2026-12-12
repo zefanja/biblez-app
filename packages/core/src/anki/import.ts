@@ -31,7 +31,7 @@ import { addReferenceCard, createCollection, referenceReady, type CreatedCollect
 import { parseVerses, type Verse } from "../text/parse";
 import { nextAnkiId, uid } from "../ids";
 import { normalizeFsrsParams } from "../scheduler/fsrs";
-import { clampReciteLines, DEFAULT_RECITE_LINES, DEFAULT_SETTINGS, REFERENCE_STAGE, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
+import { clampReciteLines, DEFAULT_RECITE_LINES, DEFAULT_SETTINGS, REFERENCE_STAGE, SHORT_COLLECTION_SEGMENTS, SHORT_GROUP, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
 import { REF_FIELD_NAMES } from "./notetype";
 import type { AnkiNotetypeLayout } from "../model";
 
@@ -44,7 +44,9 @@ export interface AnkiImportOptions {
 
 export interface AnkiImportReport {
   format: "anki21b" | "anki21" | "anki2";
-  collections: { title: string; segments: number; reviews: number }[];
+  collections: { title: string; segments: number; reviews: number; group: string | null }[];
+  /** Collections with fewer than SHORT_COLLECTION_SEGMENTS chunks, shown together in SHORT_GROUP. */
+  shortCollections: number;
   segments: number;
   reviews: number;
   skippedDuplicates: number;
@@ -548,7 +550,7 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
     if (!notes.length && !simpleNotes.length && !lpcgNotes.length) throw new AnkiImportError("no_bible_memorizer_notes");
 
     const report: AnkiImportReport = {
-      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0, convertedNotes: 0, mergedNotes: 0, lpcgLines: 0, lpcgIncomplete: [],
+      format, collections: [], segments: 0, reviews: 0, skippedDuplicates: 0, convertedNotes: 0, mergedNotes: 0, lpcgLines: 0, lpcgIncomplete: [], shortCollections: 0,
       ignoredNotes: allNotes.length - notes.length - refNotes.length - simpleNotes.length - lpcgNotes.length,
       ignoredTableCards: 0, fsrs: null, fsrsParamsMissing: false,
     };
@@ -599,7 +601,7 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       }
     };
     const addToReport = (title: string, segments: number, reviews: number) => {
-      report.collections.push({ title, segments, reviews });
+      report.collections.push({ title, segments, reviews, group: null });
       report.segments += segments;
       report.reviews += reviews;
     };
@@ -706,7 +708,7 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
       }
 
       created.push({ collection, segments, cards });
-      report.collections.push({ title, segments: segments.length, reviews: collectionReviews });
+      report.collections.push({ title, segments: segments.length, reviews: collectionReviews, group: null });
       report.segments += segments.length;
       report.reviews += collectionReviews;
     }
@@ -874,6 +876,13 @@ export function importAnkiPackage(SQL: SqlJsStatic, bytes: Uint8Array, options: 
     }
 
     if (!created.length) throw new AnkiImportError("nothing_new");
+    // short collections (single verses) go together into one group on the verse list
+    created.forEach((c, i) => {
+      if (c.segments.length >= SHORT_COLLECTION_SEGMENTS) return;
+      c.collection.group = SHORT_GROUP;
+      report.collections[i]!.group = SHORT_GROUP;
+      report.shortCollections++;
+    });
     return { created, reviews: allReviews, report, notetypes: layouts };
   } finally {
     db.close();

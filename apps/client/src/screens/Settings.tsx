@@ -1,4 +1,4 @@
-import { AnkiImportError, MAX_RECITE_LINES, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
+import { AnkiImportError, type AnkiImportResult, MAX_RECITE_LINES, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { loadTranslations } from "../bible";
 import { useT } from "../i18n";
@@ -6,6 +6,7 @@ import { actions, useApp, type FontSize, type Lang, type Theme } from "../store"
 import { remindersSupported, requestReminderPermission } from "../reminders";
 import { shareFile } from "../share";
 import { Icon, Stepper, Switch, Toast, useToast } from "../ui";
+import { AnkiImportSheet } from "./AnkiImportSheet";
 
 const APP_VERSION = "0.1.0";
 
@@ -56,31 +57,28 @@ export function SettingsScreen() {
     }
   };
   const exportAnki = () => share(async () => (await actions.exportAnki()).blob, `BibleZ-${stamp}.apkg`, t("ankiTitle"));
+  const [pendingImport, setPendingImport] = useState<AnkiImportResult | null>(null);
   const importAnki = async (file: File) => {
     setBusy(true);
     try {
-      const result = await actions.prepareAnkiImport(new Uint8Array(await file.arrayBuffer()));
-      const r = result.report;
-      const list = r.collections.map((c) => `• ${c.title} (${c.segments})`).join("\n");
-      const notes = [
-        r.skippedDuplicates ? t("ankiImportSkipped", { n: r.skippedDuplicates }) : "",
-        r.ignoredTableCards ? t("ankiImportTable", { n: r.ignoredTableCards }) : "",
-        r.convertedNotes ? t("ankiImportConverted", { n: r.convertedNotes }) : "",
-        r.mergedNotes ? t("ankiImportMerged", { n: r.mergedNotes }) : "",
-        r.lpcgLines ? t("ankiImportLpcg", { n: r.lpcgLines }) : "",
-        r.lpcgIncomplete.length
-          ? t("ankiImportLpcgIncomplete", { list: r.lpcgIncomplete.map((p) => `${p.title} (${p.lines.join(", ")})`).join("; ") })
-          : "",
-        r.fsrs ? t("ankiImportFsrs", { preset: r.fsrs.preset, r: Math.round(r.fsrs.desiredRetention * 100) }) : "",
-        r.fsrsParamsMissing ? t("ankiImportFsrsMissing") : "",
-      ].filter(Boolean).join("\n");
-      const message = t("ankiImportConfirm", { c: r.collections.length, s: r.segments, r: r.reviews, list }) + (notes ? `\n\n${notes}` : "");
-      if (!window.confirm(message)) return;
-      await actions.commitAnkiImport(result);
-      showToast(t("ankiImportDone", { s: r.segments, r: r.reviews }));
+      setPendingImport(await actions.prepareAnkiImport(new Uint8Array(await file.arrayBuffer())));
     } catch (e) {
       const code = e instanceof AnkiImportError ? e.code : null;
       showToast(code === "not_anki" ? t("ankiImportNotAnki") : code === "no_bible_memorizer_notes" ? t("ankiImportNone") : code === "nothing_new" ? t("ankiImportNothingNew") : t("ankiImportFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const commitImport = async () => {
+    const result = pendingImport;
+    if (!result) return;
+    setPendingImport(null);
+    setBusy(true);
+    try {
+      await actions.commitAnkiImport(result);
+      showToast(t("ankiImportDone", { s: result.report.segments, r: result.report.reviews }));
+    } catch {
+      showToast(t("ankiImportFailed"));
     } finally {
       setBusy(false);
     }
@@ -264,6 +262,7 @@ export function SettingsScreen() {
       </div>
       {dbKind === "native" && <span className="tiny muted center" style={{ marginTop: -10 }}>{t("storageNative")}</span>}
       <span className="tiny muted center">{t("version", { v: APP_VERSION })}</span>
+      {pendingImport && <AnkiImportSheet result={pendingImport} onCancel={() => setPendingImport(null)} onConfirm={commitImport} />}
       <Toast message={toast} onDone={hideToast} />
     </>
   );

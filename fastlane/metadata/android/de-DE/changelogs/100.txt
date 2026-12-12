@@ -1,0 +1,1 @@
+Erste Version: Bibelverse in kurzen Abschnitten mit drei Hilfestufen und FSRS lernen, Anki-Export und -Import, sechs freie Übersetzungen, Erinnerungen, Dunkelmodus.

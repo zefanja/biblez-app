@@ -1,0 +1,25 @@
+<p>BibleZ hilft dir, Bibelverse und ganze Abschnitte auswendig zu lernen – ein paar Minuten am Tag, ganz in deinem Tempo. Ohne Anmeldung, ohne Werbung, ohne Tracking. Deine Daten bleiben auf deinem Gerät.</p>
+
+<p><b>So lernst du</b></p>
+<ul>
+<li><b>Kurze Abschnitte:</b> Verse werden automatisch in Stücke von 3–7 Wörtern geteilt. Du kannst die Teilung anpassen.</li>
+<li><b>Drei Hilfestufen:</b> erst mit ausgeblendeten Wortenden, dann nur mit Anfangsbuchstaben, zuletzt ganz ohne Hilfe. Die nächste Stufe kommt, sobald die vorige sitzt.</li>
+<li><b>Wiederholen, wenn es nötig ist:</b> Der Lernplan nutzt FSRS, den modernen Algorithmus aus Anki. Zwei Knöpfe genügen: „Nochmal“ oder „Gut“.</li>
+<li><b>Rezitieren und Abhören:</b> Sag ganze Abschnitte am Stück auf, oder lass dich von jemandem abhören.</li>
+<li><b>„Sicher im Gedächtnis“</b> statt Streaks: Du siehst, was wirklich sitzt.</li>
+</ul>
+
+<p><b>Bibeltexte</b></p>
+<p>Mitgeliefert und offline verfügbar: Luther 1912, Schlachter 1951, Elberfelder 1905, King James Version, Berean Standard Bible und World English Bible. Eigene Texte kannst du jederzeit einfügen.</p>
+
+<p><b>Deine Daten gehören dir</b></p>
+<ul>
+<li>Export nach Anki (.apkg) mit dem ganzen Lernverlauf – in Anki geht es genau dort weiter, wo du aufgehört hast.</li>
+<li>Import aus Anki, z. B. aus dem Add-on „Bible Memorizer“, mit Lernstand.</li>
+<li>Backup als Datei.</li>
+<li>Optional: ein Konto auf dem Server deiner Gemeinde, um zwischen Geräten abzugleichen. Der Server ist ebenfalls freie Software und selbst gehostet.</li>
+</ul>
+
+<p>Außerdem: tägliche Erinnerung, Dunkelmodus, einstellbare Schriftgröße, Deutsch und Englisch.</p>
+
+<p>BibleZ ist freie Software (MIT-Lizenz).</p>

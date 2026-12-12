@@ -1,0 +1,25 @@
+<p>BibleZ helps you memorize Bible verses and whole passages – a few minutes a day, at your own pace. No sign-up, no ads, no tracking. Your data stays on your device.</p>
+
+<p><b>How you learn</b></p>
+<ul>
+<li><b>Short chunks:</b> verses are split automatically into pieces of 3–7 words. You can adjust the split.</li>
+<li><b>Three levels of help:</b> first with word endings hidden, then with first letters only, finally without any help. The next stage unlocks once the previous one sticks.</li>
+<li><b>Review when it matters:</b> the schedule uses FSRS, the modern algorithm from Anki. Two buttons are enough: “Again” or “Good”.</li>
+<li><b>Recite and partner mode:</b> say whole passages in one go, or let someone listen and check you.</li>
+<li><b>“Safely memorized”</b> instead of streaks: you see what has really stuck.</li>
+</ul>
+
+<p><b>Bible texts</b></p>
+<p>Included and available offline: King James Version, Berean Standard Bible, World English Bible, Luther 1912, Schlachter 1951 and Elberfelder 1905. You can add your own texts at any time.</p>
+
+<p><b>Your data is yours</b></p>
+<ul>
+<li>Export to Anki (.apkg) with your full review history – Anki picks up exactly where you left off.</li>
+<li>Import from Anki, e.g. from the “Bible Memorizer” add-on, including your progress.</li>
+<li>Backup to a file.</li>
+<li>Optional: an account on your church's server to sync between devices. The server is free software too and self-hosted.</li>
+</ul>
+
+<p>Also: daily reminder, dark mode, adjustable font size, English and German.</p>
+
+<p>BibleZ is free software (MIT license).</p>

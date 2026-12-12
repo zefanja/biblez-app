@@ -2,12 +2,18 @@ apply plugin: 'com.android.application'
 
 import groovy.json.JsonSlurper
 
-// Version from the monorepo's package.json: 1.2.3 → versionName "1.2.3", versionCode 10203.
+// Version from the monorepo's package.json: "version": "1.2.3" → versionName "1.2.3",
+// "versionCode": 10203. The code is written out (F-Droid reads it from package.json for its
+// update check) and must match the version; bump both together.
 // CI can override the code with BIBLEZ_VERSION_CODE (must only ever grow on Google Play).
 def rootPackage = new JsonSlurper().parse(file('../../../../package.json'))
 def appVersion = rootPackage.version as String
 def versionParts = appVersion.tokenize('.').collect { it.replaceAll(/\D.*/, '') as int }
-def appVersionCode = (System.getenv('BIBLEZ_VERSION_CODE') ?: (versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]).toString()) as int
+def expectedVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+if ((rootPackage.versionCode as int) != expectedVersionCode) {
+    throw new GradleException("package.json: versionCode ${rootPackage.versionCode} does not match version ${appVersion} (expected ${expectedVersionCode})")
+}
+def appVersionCode = (System.getenv('BIBLEZ_VERSION_CODE') ?: expectedVersionCode.toString()) as int
 
 // Release signing. Never commit the keystore or its passwords. Sources, in this order:
 //  1. environment: BIBLEZ_KEYSTORE_FILE, BIBLEZ_KEYSTORE_PASSWORD, BIBLEZ_KEY_ALIAS, BIBLEZ_KEY_PASSWORD
@@ -54,6 +60,12 @@ android {
             }
         }
     }
+    // No Google-signed dependency blob in APK/AAB: F-Droid and IzzyOnDroid reject it, and it
+    // would break reproducible builds. Google Play does not need it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     buildTypes {
         release {
             if (hasSigning) signingConfig signingConfigs.release
@@ -83,11 +95,5 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
-}
+// No Google services (no push, no Firebase): the app must build without proprietary
+// dependencies for F-Droid (see docs/ENTWICKLUNG.md, section F-Droid).

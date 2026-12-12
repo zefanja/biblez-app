@@ -485,6 +485,7 @@ mit echten Lerndaten überprüfen.
 - [x] Kurze Sammlungen als „Einzelne Lernverse“ gruppiert, Versliste sortierbar (4.7)
 
 - [x] Kontoserver + Verwaltungs-Dashboard: Konten nur durch Admins, Einrichtungscode, Gruppen mit Leitung, Protokoll (15)
+- [x] Anmeldung in der App (optional, Einstellungen → Konto), auch Einrichten mit Code; Token statt Cookie (15)
 
 **Als Nächstes:**
 1. NeÜ: Erlaubnis anfragen (optional)
@@ -589,8 +590,19 @@ und Personen ohne Gruppe, letzte Änderungen) · Personen (Suche, Filter nach
 Status und Gruppe, anlegen, bearbeiten, Zugang zurücksetzen, deaktivieren,
 löschen) · Gruppen (anlegen, Mitglieder und Rollen) · Protokoll · Mein Konto.
 
+**Anmeldung in der App**
+- Die App bleibt ohne Konto voll nutzbar; nichts fragt nach einer Anmeldung.
+  Das Konto steht unter Einstellungen → Konto und ist ausdrücklich „optional“.
+- Anmelden mit Benutzername + Passwort oder erstmals mit dem Einrichtungscode.
+  Die Server-Adresse ist in der Web-App schon eingetragen, in den nativen Apps
+  gibt man sie ein.
+- Abmelden lässt alle Lerndaten auf dem Gerät. Setzt die Gemeinde den Zugang
+  zurück oder deaktiviert das Konto, ist man beim nächsten Start abgemeldet
+  (mit Hinweis). Offline bleibt man angemeldet.
+- „Verwalten“ öffnet das Dashboard (Passwort ändern).
+
 **Noch offen**
-- Anmeldung in der App und Sync der Lerndaten (Wiederholungen zusammenführen, 7).
+- Sync der Lerndaten (Wiederholungen zusammenführen, 7).
 - Was Gruppenleitungen sehen dürfen (z. B. Fortschritt ihrer Gruppe) – erst mit
   Sync und nur mit Zustimmung der Mitglieder.
 - Gemeinsame Sammlungen für eine Gruppe („Monatsvers“).

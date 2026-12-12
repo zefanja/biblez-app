@@ -16,6 +16,7 @@ Planning and decisions: `docs/planung/01-produkt-steckbrief.md` (German); develo
 - `pnpm --filter @biblez/core typecheck` / `pnpm --filter @biblez/client typecheck`
 - `pnpm e2e` – builds the client and runs the browser E2E (Chromium via Playwright), then `pnpm e2e:admin`
 - `pnpm e2e:admin` – builds server + dashboard and runs the dashboard E2E
+- `pnpm --filter @biblez/client e2e:account` – app sign-in against a real server on another origin (part of `pnpm e2e`)
 - `pnpm check` – typecheck + unit tests (core, server) + E2E in one go
 - `pnpm android:apk` – Android debug APK (JDK 21 + SDK in /opt/android-sdk)
 - `pnpm android:release` – signed .aab + .apk into dist-android/ (needs keystore, see docs)
@@ -47,8 +48,11 @@ scheduling, storage or export.
   writes into one `batch` so they are atomic.
 - Accounts are created by admins only (no self sign-up). Passwords are never seen by admins:
   they hand out a one-time setup code. Store only hashes of passwords, codes and session tokens.
+- The app must keep working without an account: the account is optional (sync, community
+  features). The app authenticates with a bearer token (`client: "app"`), never the cookie; the
+  token lives in the `meta` table and never goes into backups.
 - Server errors are stable codes (`{ error: "usernameTaken" }`); every code has a text in
-  `apps/admin/src/i18n.ts` (DE and EN). Server schema changes: append a migration in
+  `apps/admin/src/i18n.ts` (and, if the app can get it, `accErr.*` in `apps/client/src/i18n.ts`; DE and EN). Server schema changes: append a migration in
   `apps/server/src/db.ts`, never edit a shipped one.
 - Never `INSERT OR REPLACE` a row that other tables reference with `ON DELETE CASCADE`
   (card, segment, collection): REPLACE deletes first and cascades. Use UPDATE + INSERT OR IGNORE.

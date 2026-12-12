@@ -5,11 +5,19 @@ import type { Db } from "./db";
 
 export const COOKIE = "biblez_session";
 
-type Env = { Variables: { auth: { actor: A.Actor; user: A.User; tokenHash: string; token: string } } };
+type Env = { Variables: { auth: { actor: A.Actor; user: A.User; tokenHash: string; token: string }; crossOrigin: boolean } };
+
+/** Origins of the native apps (Capacitor): Android https://localhost, iOS capacitor://localhost. */
+export const APP_ORIGINS = ["https://localhost", "http://localhost", "capacitor://localhost"];
 
 export interface AppOptions {
   /** "auto" (default): Secure cookies when the request came in over HTTPS (X-Forwarded-Proto). */
   secureCookies?: "auto" | "always" | "never";
+  /**
+   * Other origins allowed to call the API (the native apps, a web app hosted elsewhere).
+   * They authenticate with a bearer token only, never with the cookie. "*" allows any origin.
+   */
+  appOrigins?: string[];
 }
 
 /** Failed sign-ins per IP + username: 10 in 15 minutes, then wait. */
@@ -53,13 +61,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // nginx (docker/nginx.conf) sets X-Real-IP
   const clientKey = (c: Context, username: unknown) => `${c.req.header("x-real-ip") ?? "local"}|${String(username ?? "").trim().toLowerCase()}`;
   const userKey = (username: unknown) => String(username ?? "").trim().toLowerCase();
-  const guarded = async (c: Context, username: unknown, failCode: string, fn: () => Promise<A.Session>) => {
+  const guarded = async (c: Context<Env>, username: unknown, failCode: string, asToken: boolean, fn: () => Promise<A.Session>) => {
     const key = clientKey(c, username);
     if (throttle.blocked(key) || userThrottle.blocked(userKey(username))) throw new A.AccountError("tooManyAttempts", 429);
     try {
       const s = await fn();
       throttle.clear(key);
-      return giveSession(c, s);
+      return giveSession(c, s, asToken);
     } catch (e) {
       if (e instanceof A.AccountError && e.code === failCode) {
         throttle.fail(key);
@@ -69,7 +77,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     }
   };
 
-  const giveSession = (c: Context, s: A.Session) => {
+  // The app (and every cross-origin caller) gets the token in the body; the dashboard a cookie.
+  const giveSession = (c: Context<Env>, s: A.Session, asToken: boolean) => {
+    if (asToken || c.get("crossOrigin")) return c.json({ user: s.user, token: s.token, expiresAt: s.expiresAt });
     setCookie(c, COOKIE, s.token, {
       httpOnly: true,
       sameSite: "Strict",
@@ -89,17 +99,35 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   app.notFound((c) => c.json({ error: "notFound" }, 404));
 
-  // Requests that change something must be JSON from our own origin (CSRF protection on top of SameSite=Strict).
+  // Requests that change something must be JSON (CSRF protection on top of SameSite=Strict).
+  // Other origins only from the allow list (CORS), and only with a bearer token: their cookies are ignored.
+  const appOrigins = new Set(opts.appOrigins ?? APP_ORIGINS);
   app.use("/api/*", async (c, next) => {
     c.header("Cache-Control", "no-store");
-    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
-      if (!c.req.header("content-type")?.startsWith("application/json")) return c.json({ error: "badRequest" }, 415);
-      const origin = c.req.header("origin");
-      if (origin) {
-        const host = c.req.header("x-forwarded-host") ?? c.req.header("host");
-        if (new URL(origin).host !== host) return c.json({ error: "forbidden" }, 403);
+    const origin = c.req.header("origin");
+    let cross = false;
+    if (origin) {
+      const host = c.req.header("x-forwarded-host") ?? c.req.header("host");
+      let originHost: string | null = null;
+      try {
+        originHost = new URL(origin).host;
+      } catch {}
+      cross = originHost !== host;
+      if (cross) {
+        if (!appOrigins.has("*") && !appOrigins.has(origin)) return c.json({ error: "forbidden" }, 403);
+        c.header("Access-Control-Allow-Origin", origin);
+        c.header("Vary", "Origin");
+        if (c.req.method === "OPTIONS") {
+          c.header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
+          c.header("Access-Control-Allow-Headers", "Authorization, Content-Type");
+          c.header("Access-Control-Max-Age", "86400");
+          return c.body(null, 204);
+        }
       }
     }
+    c.set("crossOrigin", cross);
+    if (c.req.method !== "GET" && c.req.method !== "HEAD" && !c.req.header("content-type")?.startsWith("application/json"))
+      return c.json({ error: "badRequest" }, 415);
     await next();
   });
 
@@ -111,28 +139,33 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return v as Record<string, unknown>;
   };
 
-  const tokenOf = (c: Context) => {
+  const tokenOf = (c: Context<Env>) => {
     const bearer = c.req.header("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-    return bearer ?? getCookie(c, COOKIE);
+    return bearer ?? (c.get("crossOrigin") ? undefined : getCookie(c, COOKIE));
   };
+  // "BibleZ-App (Android)" etc., shown later in the list of signed-in devices
+  const deviceName = (c: Context, b: Record<string, unknown>) =>
+    typeof b.device === "string" && b.device.trim() ? b.device.trim() : (c.req.header("user-agent") ?? "");
+  const wantsToken = (b: Record<string, unknown>) => b.client === "app";
 
   // ---------------------------------------------------------------- public
 
-  app.get("/api/health", (c) => c.json({ ok: true }));
+  // the app checks a server address with this ("service" tells it is really BibleZ)
+  app.get("/api/health", (c) => c.json({ ok: true, service: "biblez", api: 1 }));
 
   app.post("/api/auth/login", async (c) => {
     const b = await body(c);
-    return guarded(c, b.username, "wrongCredentials", () => A.login(db, b.username, b.password, c.req.header("user-agent")));
+    return guarded(c, b.username, "wrongCredentials", wantsToken(b), () => A.login(db, b.username, b.password, deviceName(c, b)));
   });
 
   app.post("/api/auth/setup", async (c) => {
     const b = await body(c);
-    return guarded(c, b.username, "wrongSetupCode", () => A.completeSetup(db, b.username, b.code, b.password, c.req.header("user-agent")));
+    return guarded(c, b.username, "wrongSetupCode", wantsToken(b), () => A.completeSetup(db, b.username, b.code, b.password, deviceName(c, b)));
   });
 
   app.post("/api/auth/logout", (c) => {
     A.logout(db, tokenOf(c));
-    deleteCookie(c, COOKIE, { path: "/" });
+    if (!c.get("crossOrigin")) deleteCookie(c, COOKIE, { path: "/" });
     return c.json({ ok: true });
   });
 

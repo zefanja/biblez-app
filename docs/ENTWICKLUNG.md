@@ -127,8 +127,36 @@ Technik:
   pnpm --filter @biblez/server cli create-admin <benutzername> [anzeigename]
   ```
 
-Tests: `pnpm --filter @biblez/server test` (API mit Vitest) und
-`pnpm e2e:admin` (baut Server und Dashboard, klickt das Dashboard in Chromium
+### Anmeldung in der App
+
+Die App funktioniert ohne Konto. Unter **Einstellungen → Konto** kann man sich
+optional anmelden; das Konto ist für den Sync (kommt als Nächstes) und spätere
+Gemeinde-Funktionen da.
+
+- Code: `apps/client/src/account.ts` (API-Aufrufe), `screens/Account.tsx`
+  (Karte in den Einstellungen, Anmelde-Bildschirm `#/account`). Zustand in
+  `AppState.account`, gespeichert in der `meta`-Tabelle (Schlüssel `account`),
+  **nicht** im Backup – das Token bleibt auf dem Gerät.
+- Die App meldet sich mit `client: "app"` an und bekommt das Token im JSON
+  (kein Cookie); danach `Authorization: Bearer`. Auch Einrichten mit Code geht
+  direkt in der App.
+- Server-Adresse: zur Build-Zeit `VITE_BIBLEZ_SERVER`, sonst im Web der eigene
+  Origin (wenn dort `/api/health` mit `service: "biblez"` antwortet), sonst gibt
+  man sie ein. Server und Benutzername bleiben nach dem Abmelden gespeichert.
+- Beim Start und wenn die App wieder sichtbar wird (höchstens alle 6 Stunden)
+  prüft sie die Sitzung im Hintergrund. Offline ändert sich nichts. Hat der
+  Server die Sitzung beendet (Zugang zurückgesetzt, Konto deaktiviert), ist man
+  abgemeldet und sieht einen Hinweis; die Lerndaten bleiben.
+- Native Apps haben einen anderen Origin (`https://localhost` auf Android,
+  `capacitor://localhost` auf iOS). Der Server erlaubt diese per CORS, nur mit
+  Bearer-Token; Cookies anderer Origins ignoriert er. Weitere Origins:
+  `BIBLEZ_APP_ORIGINS` (kommagetrennt). Für die nativen Apps muss der Server
+  über **HTTPS** erreichbar sein.
+- Lokal: `pnpm dev:server` und `pnpm dev` – Vite leitet `/api` an :3000 weiter.
+
+Tests: `pnpm --filter @biblez/server test` (API mit Vitest),
+`pnpm --filter @biblez/client e2e:account` (App-Anmeldung über Origin-Grenzen,
+braucht gebaute App und gebauten Server) und `pnpm e2e:admin` (baut Server und Dashboard, klickt das Dashboard in Chromium
 durch). Beides läuft in `pnpm check`.
 
 ## Docker / Portainer

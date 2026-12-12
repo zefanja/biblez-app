@@ -14,7 +14,7 @@
     "typecheck": "pnpm -r typecheck",
     "verify:anki": "sh tools/verify-anki.sh",
     "bibles": "pnpm --filter @biblez/core bibles",
-    "e2e": "pnpm --filter @biblez/client build && pnpm --filter @biblez/client e2e && pnpm e2e:admin",
+    "e2e": "pnpm --filter @biblez/client build && pnpm --filter @biblez/client e2e && pnpm --filter @biblez/server build && pnpm --filter @biblez/client e2e:account && pnpm e2e:admin",
     "e2e:admin": "pnpm --filter @biblez/server build && pnpm --filter @biblez/admin build && pnpm --filter @biblez/admin e2e",
     "check": "pnpm -r typecheck && pnpm --filter @biblez/core test && pnpm --filter @biblez/server test && pnpm e2e",
     "android:apk": "sh tools/build-apk.sh",

@@ -33,6 +33,8 @@ services:
       BIBLEZ_ADMIN_USER: "${BIBLEZ_ADMIN_USER:-admin}"
       # auto: Secure cookies when the request came in over HTTPS (X-Forwarded-Proto)
       BIBLEZ_SECURE_COOKIES: "${BIBLEZ_SECURE_COOKIES:-auto}"
+      # further origins that may sign in with a token (the Android/iOS apps are always allowed)
+      BIBLEZ_APP_ORIGINS: "${BIBLEZ_APP_ORIGINS:-}"
     volumes:
       - biblez-data:/data
 

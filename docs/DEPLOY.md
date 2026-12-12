@@ -26,6 +26,8 @@ IndexedDB). Der Server speichert nur Konten, Gruppen und das Änderungsprotokoll
    - `BIBLEZ_PORT` = `8080` – der Port, unter dem BibleZ auf dem Host erreichbar ist (Standard 8080)
    - `BIBLEZ_ADMIN_USER` = `admin` – Benutzername des ersten Admins
    - `BIBLEZ_SECURE_COOKIES` = `auto` – `always`, wenn BibleZ nur über HTTPS erreichbar ist
+   - `BIBLEZ_APP_ORIGINS` – weitere Origins, die sich anmelden dürfen (kommagetrennt), z. B. eine
+     Web-App unter einer anderen Domain. Die Android- und iOS-App sind schon erlaubt.
 5. **Deploy the stack.** Portainer klont das Repository und baut beide Images
    (erstes Mal ca. 1–2 Minuten, danach dank Cache schneller).
 
@@ -63,6 +65,14 @@ docker exec biblez-server node cli.js list
 docker exec biblez-server node cli.js reset admin            # neuer Code für ein Konto
 docker exec biblez-server node cli.js create-admin anna "Anna Beispiel"
 ```
+
+## Anmelden in der App
+
+Die App funktioniert ohne Konto. Wer eins hat, meldet sich unter
+**Einstellungen → Konto** an (oder richtet es dort mit dem Einrichtungscode ein).
+In der Web-App unter derselben Adresse ist der Server schon eingetragen; in der
+Android-/iOS-App gibt man die Adresse ein, z. B. `biblez.meine-gemeinde.de`.
+Dafür muss der Server über **HTTPS** erreichbar sein.
 
 ## HTTPS (empfohlen)
 

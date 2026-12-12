@@ -132,6 +132,81 @@ describe("sign-in", () => {
   });
 });
 
+describe("app sign-in (bearer token, other origins)", () => {
+  const appOrigin = "https://localhost";
+  const fromApp = (path: string, init: { method?: string; token?: string; body?: unknown; origin?: string } = {}) =>
+    app.request(`http://biblez.example${path}`, {
+      method: init.method ?? (init.body ? "POST" : "GET"),
+      headers: {
+        host: "biblez.example",
+        origin: init.origin ?? appOrigin,
+        ...(init.body ? { "content-type": "application/json" } : {}),
+        ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+      },
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    });
+
+  it("health tells the app it is a BibleZ server, with CORS for the app", async () => {
+    const res = await fromApp("/api/health");
+    expect(await res.json()).toMatchObject({ ok: true, service: "biblez" });
+    expect(res.headers.get("access-control-allow-origin")).toBe(appOrigin);
+    const pre = await app.request("http://biblez.example/api/auth/login", {
+      method: "OPTIONS",
+      headers: { host: "biblez.example", origin: "capacitor://localhost", "access-control-request-method": "POST" },
+    });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get("access-control-allow-headers")).toContain("Authorization");
+    expect((await fromApp("/api/health", { origin: "https://evil.example" })).status).toBe(403);
+  });
+
+  it("setup and login give a token (no cookie); the token works, logout ends it", async () => {
+    const admin = await signedInAdmin();
+    const { setupCode } = await createPerson(admin, { username: "lena", displayName: "Lena" });
+    const setup = await fromApp("/api/auth/setup", { body: { username: "lena", code: setupCode, password: "lena-passwort", client: "app", device: "BibleZ-App" } });
+    expect(setup.status).toBe(200);
+    expect(setup.headers.get("set-cookie")).toBeNull();
+    const s = (await setup.json()) as any;
+    expect(s.token).toBeTypeOf("string");
+    expect(s.user.username).toBe("lena");
+
+    const me = await fromApp("/api/me", { token: s.token });
+    expect(((await me.json()) as any).user.displayName).toBe("Lena");
+
+    const login = (await (await fromApp("/api/auth/login", { body: { username: "lena", password: "lena-passwort", client: "app" } })).json()) as any;
+    expect(login.token).not.toBe(s.token);
+    expect((await fromApp("/api/auth/logout", { method: "POST", token: login.token, body: {} })).status).toBe(200);
+    expect((await fromApp("/api/me", { token: login.token })).status).toBe(401);
+    expect((await fromApp("/api/me", { token: s.token })).status).toBe(200);
+  });
+
+  it("the web app on the same origin (nginx) also gets a token with client: app", async () => {
+    await signedInAdmin();
+    const c = client();
+    const r = await c.post("/api/auth/login", { username: "admin", password: "geheim-genug", client: "app" });
+    expect(r.setCookie).toBeNull();
+    expect(r.json.token).toBeTypeOf("string");
+  });
+
+  it("cross-origin requests ignore the cookie and always get a token", async () => {
+    const admin = await signedInAdmin();
+    const res = await app.request("http://biblez.example/api/me", { headers: { host: "biblez.example", origin: appOrigin, cookie: admin.cookie } });
+    expect(res.status).toBe(401);
+    const login = await fromApp("/api/auth/login", { body: { username: "admin", password: "geheim-genug" } });
+    expect(login.headers.get("set-cookie")).toBeNull();
+    expect(((await login.json()) as any).token).toBeTypeOf("string");
+  });
+
+  it("a reset or disabled account signs the app out", async () => {
+    const admin = await signedInAdmin();
+    const { user, setupCode } = await createPerson(admin, { username: "tom", displayName: "Tom" });
+    const s = (await (await fromApp("/api/auth/setup", { body: { username: "tom", code: setupCode, password: "tom-passwort", client: "app" } })).json()) as any;
+    await admin.post(`/api/admin/users/${user.id}/disable`);
+    const res = await fromApp("/api/me", { token: s.token });
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as any).error).toBe("notSignedIn");
+  });
+});
+
 describe("people", () => {
   it("admin creates a person, who sets up the account and has no admin rights", async () => {
     const admin = await signedInAdmin();

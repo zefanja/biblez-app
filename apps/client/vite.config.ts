@@ -5,5 +5,8 @@ export default defineConfig({
   plugins: [react()],
   base: "./",
   optimizeDeps: { include: ["sql.js"] },
-  server: { host: true },
+  // dev: the account server (pnpm dev:server) under the same origin, like nginx in production
+  server: { host: true, proxy: { "/api": "http://localhost:3000" } },
+  // preview (and the E2E tests) without the proxy
+  preview: { proxy: {} },
 });

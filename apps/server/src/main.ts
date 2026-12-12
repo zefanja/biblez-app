@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { bootstrapAdmin } from "./accounts";
-import { createApp } from "./app";
+import { APP_ORIGINS, createApp } from "./app";
 import { config } from "./config";
 import { openDb } from "./db";
 
 const db = openDb(config.db);
-const app = createApp(db, { secureCookies: config.secureCookies });
+const app = createApp(db, { secureCookies: config.secureCookies, appOrigins: [...APP_ORIGINS, ...config.appOrigins] });
 
 if (config.adminDir) {
   const index = readFileSync(join(config.adminDir, "index.html"), "utf8");

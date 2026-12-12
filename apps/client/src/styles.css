@@ -374,3 +374,6 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
 .chart-years .small { min-width: 6.5em; text-align: center; font-weight: 600; }
 .icon-btn.small { width: 36px; height: 36px; color: var(--accent); }
 .icon-btn.small:disabled { color: var(--line-strong); cursor: default; }
+
+/* optional account (settings) */
+.account-icon { width: 40px; height: 40px; border-radius: 20px; background: var(--accent-soft); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.9rem; }

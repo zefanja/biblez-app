@@ -6,6 +6,7 @@ import { actions, useApp, type FontSize, type Lang, type Theme } from "../store"
 import { remindersSupported, requestReminderPermission } from "../reminders";
 import { shareFile } from "../share";
 import { Icon, Stepper, Switch, Toast, useToast } from "../ui";
+import { AccountCard } from "./Account";
 import { AnkiImportSheet } from "./AnkiImportSheet";
 
 const APP_VERSION = "0.1.0";
@@ -31,10 +32,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export function SettingsScreen() {
   const t = useT();
-  const { settings, ui, snapshot, dbKind } = useApp();
+  const { settings, ui, snapshot, dbKind, account } = useApp();
   const fileInput = useRef<HTMLInputElement>(null);
   const ankiInput = useRef<HTMLInputElement>(null);
   const [toast, showToast, hideToast] = useToast();
+  // message from the sign-in screen ("Angemeldet als …")
+  useEffect(() => {
+    const m = sessionStorage.getItem("biblez-toast");
+    if (m) {
+      sessionStorage.removeItem("biblez-toast");
+      showToast(m);
+    }
+  }, [showToast]);
   const stamp = new Date().toISOString().slice(0, 10);
   const [translations, setTranslations] = useState<TranslationInfo[]>([]);
   useEffect(() => { loadTranslations().then(setTranslations).catch(() => {}); }, []);
@@ -204,6 +213,9 @@ export function SettingsScreen() {
         <Seg<Lang> label={t("language")} value={ui.lang} onChange={(lang) => actions.updateUi({ lang })} options={[["de", "Deutsch"], ["en", "English"]]} />
       </div>
 
+      <span className="label">{t("accTitle")}</span>
+      <AccountCard onToast={showToast} />
+
       <span className="label">{t("sData")}</span>
       <div className="card stack" style={{ gap: 12 }}>
         <div className="row" style={{ gap: 12 }}>
@@ -258,7 +270,7 @@ export function SettingsScreen() {
 
       <div className="row small muted" style={{ justifyContent: "center", gap: 8 }}>
         <Icon name="lock" size={16} />
-        {t("privacy")}
+        {account.session ? t("privacySignedIn") : t("privacy")}
       </div>
       {dbKind === "native" && <span className="tiny muted center" style={{ marginTop: -10 }}>{t("storageNative")}</span>}
       <span className="tiny muted center">{t("version", { v: APP_VERSION })}</span>

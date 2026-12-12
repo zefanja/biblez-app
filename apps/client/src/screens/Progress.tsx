@@ -1,5 +1,5 @@
 import { collectionProgress, completedDueDays, dayStart, progressHistory, type ProgressDay } from "@biblez/core";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT, type T } from "../i18n";
 import { useApp } from "../store";
 
@@ -44,6 +44,16 @@ export function Progress() {
   // `now` is left out on purpose: the history only changes with the data
   const history = useMemo(() => progressHistory(snapshot, now, settings, from), [snapshot, settings, from]);
   const scroller = useRef<HTMLDivElement>(null);
+  // the chart is drawn in real pixels of its box, so its text keeps its size on wide screens
+  const chartBox = useRef<HTMLElement>(null);
+  const [chartWidth, setChartWidth] = useState(320);
+  useEffect(() => {
+    const el = chartBox.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => entry && setChartWidth(Math.max(240, Math.round(entry.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [history.firstReviewAt]);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth; // newest weeks first in view
@@ -102,16 +112,16 @@ export function Progress() {
 
   // chart: safe verses at the end of each month (last point: today)
   const points = history.safeByMonth.slice(-12);
-  const W = 320;
-  const H = 150;
+  const W = chartWidth;
+  const H = chartWidth > 480 ? 200 : 150;
   const top = 14;
-  const bottom = 126;
+  const bottom = H - 24;
   const left = 26;
   const right = W - 12;
   const max = Math.max(4, Math.ceil(Math.max(...points.map((p) => p.safe)) / 4) * 4); // halves stay whole numbers
   const x = (i: number) => (points.length === 1 ? (left + right) / 2 : left + 6 + (i * (right - left - 12)) / (points.length - 1));
   const y = (v: number) => bottom - (v / max) * (bottom - top);
-  const labelEvery = Math.ceil(points.length / 6);
+  const labelEvery = Math.ceil(points.length / (W > 480 ? 12 : 6));
   // the number sits above the last point, or below it when the line comes down from above
   const fromAbove = points.length > 1 && points.at(-2)!.safe > safeNow;
 
@@ -179,7 +189,8 @@ export function Progress() {
         </div>
       </section>
 
-      <section className="card stack" style={{ gap: 6 }} aria-labelledby="safe-title">
+      <div className="progress-bottom">
+      <section className="card stack" style={{ gap: 6 }} aria-labelledby="safe-title" ref={chartBox}>
         <h2 id="safe-title">{t("safeChart")}</h2>
         <svg viewBox={`0 0 ${W} ${H}`} className="safe-chart" role="img"
           aria-label={points.map((p) => `${monthName(p.at, "long")}: ${p.safe}`).join(", ")}>
@@ -212,6 +223,7 @@ export function Progress() {
           </a>
         ))}
       </section>
+      </div>
     </>
   );
 }

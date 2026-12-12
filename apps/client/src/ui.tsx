@@ -29,7 +29,7 @@ export function Icon({ name, size = 22, label }: { name: IconName; size?: number
 
 export function Logo() {
   return (
-    <div className="row" style={{ gap: 10 }}>
+    <div className="row logo" style={{ gap: 10 }}>
       <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
         <rect width="100" height="100" rx="22" fill="var(--accent)" />
         <g transform="translate(50 51) scale(1.5) translate(-50 -53.81)">
@@ -40,7 +40,7 @@ export function Logo() {
           <path d="M36 68 Q43 64.5 50 68 Q57 64.5 64 68 L64 71.5 Q57 68 50 71.5 Q43 68 36 71.5 Z" fill="var(--accent)" />
         </g>
       </svg>
-      <span style={{ fontSize: 20, fontWeight: 700 }}>BibleZ</span>
+      <span className="logo-text" style={{ fontSize: 20, fontWeight: 700 }}>BibleZ</span>
     </div>
   );
 }

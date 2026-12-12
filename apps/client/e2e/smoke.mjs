@@ -315,6 +315,43 @@ try {
   await page.locator(".safe-chart").waitFor();
   await shot("18-progress"); step(`progress: heatmap with ${hm.learned} learning day(s), numbers, chart`);
 
+  // wide screens: rail from 720 px, sidebar with collections from 1100 px, no tab bar at the bottom
+  const navBox = () => page.evaluate(() => {
+    const r = document.querySelector(".tabs").getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height, vh: window.innerHeight, overflow: document.documentElement.scrollWidth > window.innerWidth };
+  });
+  await page.setViewportSize({ width: 834, height: 1100 });
+  await page.goto(`${base}/#/`);
+  await page.getByRole("heading", { name: "Heute" }).waitFor();
+  let nav = await navBox();
+  if (nav.left !== 0 || nav.top !== 0 || nav.width > 120 || nav.height < nav.vh - 2) throw new Error(`tablet: no rail on the left (${JSON.stringify(nav)})`);
+  if (nav.overflow) throw new Error("tablet: page wider than the window");
+  await shot("19-tablet-today");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator(".nav-collection").first().waitFor();
+  nav = await navBox();
+  if (nav.width < 240 || nav.height < nav.vh - 2) throw new Error(`desktop: no sidebar (${JSON.stringify(nav)})`);
+  const sideCollections = await page.locator(".nav-collection").count();
+  const twoColumns = await page.evaluate(() => {
+    const [a, b] = [document.querySelector(".today-top .hero"), document.querySelector(".today-side")].map((e) => e?.getBoundingClientRect());
+    return !!a && !!b && b.left > a.right - 1 && Math.abs(a.top - b.top) < 2;
+  });
+  if (!twoColumns) throw new Error("desktop: today is not laid out in two columns");
+  await shot("20-desktop-today");
+  await page.locator(".nav-collection").first().click();
+  await page.locator('.nav-collection[aria-current="page"]').waitFor();
+  await page.goto(`${base}/#/study`);
+  await page.waitForTimeout(300);
+  if (await page.locator(".tabs").isVisible()) throw new Error("desktop: navigation shown while studying");
+  await page.keyboard.press("Escape");
+  await page.getByRole("heading", { name: "Heute" }).waitFor();
+  await shot("21-desktop-after-study");
+  step(`wide layout: rail on tablet, sidebar with ${sideCollections} collection(s) on desktop, focus mode, Esc`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // the sidebar collections disappear once the media query reports the narrow window
+  await page.waitForFunction(() => document.querySelectorAll(".nav-collection").length === 0, null, { timeout: 3000 })
+    .catch(() => { throw new Error("phone: sidebar collections still rendered"); });
+
   await page.goto(`${base}/#/settings`);
   await page.getByRole("button", { name: "A+", exact: true }).click();
 

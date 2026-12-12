@@ -350,3 +350,17 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
   .sheet::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-backdrop { animation: none; } }
+
+/* verse list: order and the group of short collections */
+.order-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -6px -20px 0; padding: 0 20px 2px; }
+.order-chips::-webkit-scrollbar { display: none; }
+.order-chips .chip { flex: none; min-height: 34px; padding: 0 11px; font-size: 0.85rem; color: var(--muted); }
+.order-chips .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.group-card { grid-column: 1 / -1; }
+.group-head { width: 100%; background: none; border: none; padding: 0; color: inherit; cursor: pointer; align-items: flex-start; font: inherit; }
+.group-chevron { display: inline-flex; color: var(--muted); transition: transform 0.2s; }
+.group-chevron.open { transform: rotate(90deg); }
+.group-list { border-radius: 14px; }
+.group-list .list-row { min-height: 46px; }
+.share-bar { display: flex; gap: 3px; height: 6px; }
+.share-bar span { flex-basis: 0; border-radius: 3px; background: var(--line); }

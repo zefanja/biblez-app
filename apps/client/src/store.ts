@@ -4,8 +4,9 @@
 
 import { useSyncExternalStore } from "react";
 import {
+  type CollectionOrder,
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
-  ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveImport, saveMeta,
+  ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
   saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
@@ -30,6 +31,8 @@ export interface UiPrefs {
   /** Last translation chosen when adding a passage. */
   translation?: string;
   reminder: ReminderPrefs;
+  /** Order of the verse list. */
+  verseOrder?: CollectionOrder;
 }
 
 export interface AppState {
@@ -169,6 +172,14 @@ export const actions = {
   },
 
   /** Chunks on stage 3 for one collection (the next Anki export updates its notes). */
+  async setCollectionGroup(collectionId: string, group: string | null) {
+    await saveCollectionGroup(db(), collectionId, group);
+    const snapshot = cloneSnapshot(state.snapshot);
+    const c = snapshot.collections.find((x) => x.id === collectionId);
+    if (c) c.group = group;
+    emit({ snapshot });
+  },
+
   async setReciteLines(collectionId: string, lines: number) {
     const value = clampReciteLines(lines);
     await saveReciteLines(db(), collectionId, value);

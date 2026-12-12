@@ -20,6 +20,7 @@ export function AnkiImportSheet({ result, onCancel, onConfirm }: { result: AnkiI
 
   const num = (n: number) => n.toLocaleString(locale);
   const infos = [
+    r.shortCollections ? t("ankiImportShort", { n: r.shortCollections }) : "",
     r.convertedNotes ? t("ankiImportConverted", { n: r.convertedNotes }) : "",
     r.mergedNotes ? t("ankiImportMerged", { n: r.mergedNotes }) : "",
     r.lpcgLines ? t("ankiImportLpcg", { n: r.lpcgLines }) : "",

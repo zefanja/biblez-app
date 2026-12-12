@@ -249,6 +249,19 @@ CSS, Sortierfeld; Tabelle `anki_notetype`, Schema v9). Der Export schreibt
 genau dieses Layout, sonst legt Anki beim Import einen zweiten Notiztyp
 „Bible Memorizer+“ an und meldet die Notizen als Konflikt.
 
+**Kurze Sammlungen → „Einzelne Lernverse“:** Sammlungen mit weniger als fünf
+Abschnitten aus einem Import kommen in die Gruppe „Einzelne Lernverse“
+(engl. „Single verses“; `collection.grp = 'short'`, Schema v10). Sie bleiben
+eigene Sammlungen (eigene Stellen-Karte, eigene Anki-Notizen, kein Kontext
+über Versgrenzen hinweg auf Stufe 3); die Versliste zeigt sie nur gemeinsam
+in einer aufklappbaren Karte. In der Sammlung lässt sich das umschalten.
+Der Anki-Export ändert sich dadurch nicht.
+
+**Sortierung der Versliste:** Neueste (Standard), Bibel (Buch, Kapitel, Vers;
+deutsche und englische Buchnamen, Titel ohne Buch am Ende), A–Z, Fortschritt
+(am wenigsten gelernt zuerst), Fällig (meiste fällige Karten zuerst). Die Wahl
+wird gespeichert und gilt auch innerhalb der Gruppe.
+
 ---
 
 ## 5. Bibeltexte
@@ -465,6 +478,7 @@ mit echten Lerndaten überprüfen.
 - [x] Import aus Anki (Bible-Memorizer-Karten mit Lernverlauf), Rundweg zurück nach Anki ohne Duplikate
 - [x] Einfache Verskarten (Stelle / Vers) aus Anki umwandeln, Stellen-Karte „Text → Stelle“ (4.7)
 - [x] LPCG-Gedichtkarten, ältere Bible-Memorizer-Notiztypen (Layout bleibt beim Export erhalten) (4.7)
+- [x] Kurze Sammlungen als „Einzelne Lernverse“ gruppiert, Versliste sortierbar (4.7)
 
 **Als Nächstes:**
 1. NeÜ: Erlaubnis anfragen (optional)

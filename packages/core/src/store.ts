@@ -23,11 +23,11 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS collection (id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, translation TEXT, source TEXT NOT NULL, learn_reference INTEGER NOT NULL, created_at INTEGER NOT NULL, anki_deck_id INTEGER NOT NULL, anki_notetype_id INTEGER, recite_lines INTEGER, anki_ref_note_id INTEGER, anki_ref_guid TEXT, anki_source_guid TEXT)`,
+  `CREATE TABLE IF NOT EXISTS collection (id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, translation TEXT, source TEXT NOT NULL, learn_reference INTEGER NOT NULL, created_at INTEGER NOT NULL, anki_deck_id INTEGER NOT NULL, anki_notetype_id INTEGER, recite_lines INTEGER, anki_ref_note_id INTEGER, anki_ref_guid TEXT, anki_source_guid TEXT, grp TEXT)`,
   `CREATE TABLE IF NOT EXISTS segment (id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collection(id) ON DELETE CASCADE, position INTEGER NOT NULL, verse_number TEXT NOT NULL, part TEXT NOT NULL, text TEXT NOT NULL, anki_note_id INTEGER NOT NULL, anki_guid TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER, help_since INTEGER)`,
   `CREATE TABLE IF NOT EXISTS review (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES card(id) ON DELETE CASCADE, reviewed_at INTEGER NOT NULL, rating TEXT NOT NULL, duration_ms INTEGER NOT NULL, answer_mode TEXT NOT NULL DEFAULT 'reveal')`,
@@ -55,6 +55,8 @@ export async function initSchema(db: SqlDriver): Promise<void> {
   for (const [name, type] of [["anki_ref_note_id", "INTEGER"], ["anki_ref_guid", "TEXT"], ["anki_source_guid", "TEXT"]] as const) {
     if (!columns.some((c) => c.name === name)) migrations.push(st(`ALTER TABLE collection ADD COLUMN ${name} ${type}`));
   }
+  // v10: collection.grp (group on the verse list, e.g. short collections from an Anki import)
+  if (!columns.some((c) => c.name === "grp")) migrations.push(st("ALTER TABLE collection ADD COLUMN grp TEXT"));
   // v3: card.help_since (a resting stage brought back as help)
   const cardColumns = await db.all<{ name: string }>("PRAGMA table_info(card)");
   if (!cardColumns.some((c) => c.name === "help_since")) migrations.push(st("ALTER TABLE card ADD COLUMN help_since INTEGER"));
@@ -86,6 +88,7 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
     learnReference: num(r.learn_reference) === 1, createdAt: num(r.created_at), ankiDeckId: num(r.anki_deck_id),
     ankiNotetypeId: optNum(r.anki_notetype_id), reciteLines: optNum(r.recite_lines) ?? undefined,
     ankiRefNoteId: optNum(r.anki_ref_note_id), ankiRefGuid: optStr(r.anki_ref_guid), ankiSourceGuid: optStr(r.anki_source_guid),
+    group: optStr(r.grp),
   }));
   snap.segments = segments.map((r) => ({
     id: String(r.id), collectionId: String(r.collection_id), position: num(r.position), verseNumber: String(r.verse_number),
@@ -127,9 +130,9 @@ export async function saveAnkiNotetypes(db: SqlDriver, layouts: readonly AnkiNot
 function collectionStatements(created: CreatedCollection): Statement[] {
   const c: Collection = created.collection;
   return [
-    st("INSERT INTO collection (id, title, kind, translation, source, learn_reference, created_at, anki_deck_id, anki_notetype_id, recite_lines, anki_ref_note_id, anki_ref_guid, anki_source_guid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    st("INSERT INTO collection (id, title, kind, translation, source, learn_reference, created_at, anki_deck_id, anki_notetype_id, recite_lines, anki_ref_note_id, anki_ref_guid, anki_source_guid, grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [c.id, c.title, c.kind, c.translation, c.source, c.learnReference ? 1 : 0, c.createdAt, c.ankiDeckId, c.ankiNotetypeId ?? null, c.reciteLines ?? null,
-        c.ankiRefNoteId ?? null, c.ankiRefGuid ?? null, c.ankiSourceGuid ?? null]),
+        c.ankiRefNoteId ?? null, c.ankiRefGuid ?? null, c.ankiSourceGuid ?? null, c.group ?? null]),
     ...created.segments.map((s: Segment) =>
       st("INSERT INTO segment VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [s.id, s.collectionId, s.position, s.verseNumber, s.part, s.text, s.ankiNoteId, s.ankiGuid])),
     ...cardStatements(created.cards),
@@ -171,6 +174,11 @@ export async function saveCollection(db: SqlDriver, created: CreatedCollection):
 /** Changes a collection's chunks on stage 3 (UPDATE only: the collection row is referenced with ON DELETE CASCADE). */
 export async function saveReciteLines(db: SqlDriver, collectionId: string, lines: number): Promise<void> {
   await db.batch([st("UPDATE collection SET recite_lines = ? WHERE id = ?", [clampReciteLines(lines), collectionId])]);
+}
+
+/** Moves a collection into a group or out of it (UPDATE only, see saveReciteLines). */
+export async function saveCollectionGroup(db: SqlDriver, collectionId: string, group: string | null): Promise<void> {
+  await db.batch([st("UPDATE collection SET grp = ? WHERE id = ?", [group, collectionId])]);
 }
 
 export async function saveCards(db: SqlDriver, cards: Card[]): Promise<void> {

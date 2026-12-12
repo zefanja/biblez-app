@@ -3,7 +3,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyReview, buildQueue, cardFace, DEFAULT_SETTINGS, exportApkg, importAnkiPackage, initSchema, isReferenceCard, loadSnapshot,
-  REF_NOTETYPE_ID, REFERENCE_STAGE, saveImport, simpleVerseNote, sqlJsDriver, type AnkiImportResult, type Snapshot,
+  REF_NOTETYPE_ID, REFERENCE_STAGE, saveImport, SHORT_COLLECTION_SEGMENTS, SHORT_GROUP, simpleVerseNote, sqlJsDriver, type AnkiImportResult, type Snapshot,
 } from "../src";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
@@ -48,6 +48,11 @@ describe("Anki import of simple verse notes (front/back, Anki 26)", async () => 
       "Römer 4,20 🙂", "Joh 3,16", "Röm 8,28", "Ps 23,1", "Röm 12,1-2", "Mt 6,33", "5. Mose 31,6 💪", "Philipper 2,3+4", "Zwei Wege zur Wahl",
     ]);
     expect(converted(results[kind]!).every(Boolean)).toBe(true);
+    // short collections (fewer than 5 chunks) are shown together as "single verses"
+    for (const c of created) expect(c.collection.group ?? null).toBe(c.segments.length < SHORT_COLLECTION_SEGMENTS ? SHORT_GROUP : null);
+    expect(report.shortCollections).toBe(created.filter((c) => c.segments.length < 5).length);
+    expect(report.shortCollections).toBeGreaterThan(0);
+    expect(report.collections.map((c) => c.group)).toEqual(created.map((c) => c.collection.group ?? null));
   });
 
   it("reads references with emojis, \"5. Mose\" and verses joined with \"+\"", () => {
@@ -167,6 +172,7 @@ describe("Anki import of simple verse notes (front/back, Anki 26)", async () => 
     const snap = await loadSnapshot(db);
     expect(snap.cards.filter((c) => c.stage === REFERENCE_STAGE)).toHaveLength(verseNotes.length);
     expect(snap.ankiNotetypes).toEqual(results.modern!.notetypes);
+    expect(snap.collections.map((c) => c.group)).toEqual(results.modern!.created.map((c) => c.collection.group ?? null));
     expect(buildQueue(snap, now, DEFAULT_SETTINGS).now.length).toBeGreaterThan(0);
 
     const out = exportApkg(SQL, snap, { now });

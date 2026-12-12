@@ -71,6 +71,15 @@ const de = {
   nextReviewTomorrow: "Nächste Wiederholung morgen",
   verseCount: "{n} Verse",
   singleVerse: "Einzelvers",
+  orderLabel: "Sortieren",
+  orderRecent: "Neueste",
+  orderBible: "Bibel",
+  orderAlpha: "A–Z",
+  orderProgress: "Fortschritt",
+  orderDue: "Fällig",
+  groupShort: "Einzelne Lernverse",
+  groupShortCount: "{n} Sammlungen · {v} Verse",
+  groupShortMember: "Unter „Einzelne Lernverse“ zeigen",
   customText: "Eigener Text",
   delete: "Löschen",
   deleteConfirm: "„{title}“ mit allem Lernfortschritt löschen?",
@@ -169,6 +178,7 @@ const de = {
   ankiImportShowAll: "Alle {n} anzeigen",
   ankiImportShowLess: "Weniger anzeigen",
   ankiImportGo: "Übernehmen",
+  ankiImportShort: "{n} kurze Sammlung(en) mit weniger als 5 Abschnitten kommen zusammen unter „Einzelne Lernverse“.",
   ankiImportSkipped: "{n} Abschnitte sind schon in BibleZ und werden übersprungen.",
   ankiImportTable: "{n} Übersichtstabellen-Karten werden nicht übernommen.",
   ankiImportConverted: "{n} einfache Karte(n) (Stelle / Vers) werden in Abschnitte umgewandelt. Der Lernstand „Stelle → Text“ geht auf Stufe 3 über, „Text → Stelle“ auf die Stellen-Karte. Beim Export nach Anki entstehen dafür neue Notizen.",
@@ -299,7 +309,7 @@ const de = {
   collectionsProgress: "Sammlungen",
 };
 
-type Key = keyof typeof de;
+export type Key = keyof typeof de;
 
 const en: Record<Key, string> = {
   appTagline: "Carry God’s Word in your heart.",
@@ -371,6 +381,15 @@ const en: Record<Key, string> = {
   nextReviewTomorrow: "Next review tomorrow",
   verseCount: "{n} verses",
   singleVerse: "Single verse",
+  orderLabel: "Sort",
+  orderRecent: "Newest",
+  orderBible: "Bible",
+  orderAlpha: "A–Z",
+  orderProgress: "Progress",
+  orderDue: "Due",
+  groupShort: "Single verses",
+  groupShortCount: "{n} collections · {v} verses",
+  groupShortMember: "Show under “Single verses”",
   customText: "Own text",
   delete: "Delete",
   deleteConfirm: "Delete “{title}” with all progress?",
@@ -469,6 +488,7 @@ const en: Record<Key, string> = {
   ankiImportShowAll: "Show all {n}",
   ankiImportShowLess: "Show less",
   ankiImportGo: "Import",
+  ankiImportShort: "{n} short collection(s) with fewer than 5 chunks are put together under “Single verses”.",
   ankiImportSkipped: "{n} chunks are already in BibleZ and will be skipped.",
   ankiImportTable: "{n} overview table cards are not imported.",
   ankiImportConverted: "{n} simple card(s) (reference / verse) will be split into chunks. Progress on “reference → text” moves to stage 3, “text → reference” to the reference card. Exporting to Anki creates new notes for them.",

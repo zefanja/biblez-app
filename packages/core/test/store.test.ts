@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyReview, createCollection, deleteCollection, initSchema, isEmpty, loadMeta, loadSettings, loadSnapshot, makeBackup,
   parseBackup, restoreBackup, saveCards, saveCollection, saveMeta, saveReview, saveSettings, SAMPLES, DEFAULT_SETTINGS, sqlJsDriver,
-  SCHEMA_VERSION, saveReciteLines, type SqlDriver,
+  SCHEMA_VERSION, saveReciteLines, saveCollectionGroup, SHORT_GROUP, type SqlDriver,
 } from "../src";
 
 async function driver(): Promise<SqlDriver> {
@@ -54,6 +54,21 @@ describe("SQLite store", () => {
     // older rows without the column value read as "not set" (default 2)
     await db.run("UPDATE collection SET recite_lines = NULL");
     expect((await loadSnapshot(db)).collections[0]!.reciteLines).toBeUndefined();
+  });
+
+  it("moves a collection into a group and out again without touching its reviews", async () => {
+    const db = await driver();
+    const created = createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses });
+    await saveCollection(db, created);
+    const res = applyReview(await loadSnapshot(db), created.cards[0]!.id, "good", Date.now(), 100);
+    await saveReview(db, res.review, res.changedCards);
+    expect((await loadSnapshot(db)).collections[0]!.group).toBeNull();
+    await saveCollectionGroup(db, created.collection.id, SHORT_GROUP);
+    expect((await loadSnapshot(db)).collections[0]!.group).toBe(SHORT_GROUP);
+    await saveCollectionGroup(db, created.collection.id, null);
+    const snap = await loadSnapshot(db);
+    expect(snap.collections[0]!.group).toBeNull();
+    expect(snap.reviews).toHaveLength(1);
   });
 
   it("stores how a review was answered", async () => {

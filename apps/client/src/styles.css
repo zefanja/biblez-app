@@ -325,3 +325,28 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
   .heatmap-wrap, .hm-legend { --cell: 14px; }
   .add-inline { display: none; }
 }
+
+/* bottom sheet (e.g. Anki import) */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(15, 20, 18, 0.45); display: flex; align-items: flex-end; justify-content: center; animation: sheet-fade 0.2s ease; }
+.sheet { width: 100%; max-width: 520px; max-height: min(88dvh, 760px); display: flex; flex-direction: column; background: var(--ground); border-radius: 26px 26px 0 0; box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18); animation: sheet-up 0.25s ease; }
+.sheet::before { content: ""; align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); margin-top: 10px; flex: none; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; padding: 14px 20px 16px; }
+.sheet-actions { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 10px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--ground); }
+.sheet-body > * { flex-shrink: 0; }
+.sheet-body .tip { font-size: 0.875rem; padding: 10px 12px; border-radius: 12px; }
+.import-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.import-stats > div { display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; font-variant-numeric: tabular-nums; }
+.import-stats .stat-value { font-size: 1.35rem; }
+.import-stats .tiny { hyphens: auto; overflow-wrap: anywhere; }
+.import-list .list-row { min-height: 46px; }
+.import-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-more { justify-content: center; color: var(--accent); cursor: pointer; }
+.tip svg, .warn svg { margin-top: 2px; }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0.6; } }
+@keyframes sheet-fade { from { opacity: 0; } }
+@media (min-width: 560px) {
+  .sheet-backdrop { align-items: center; }
+  .sheet { border-radius: 26px; }
+  .sheet::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-backdrop { animation: none; } }

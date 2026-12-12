@@ -1,0 +1,1 @@
+First release: memorize Bible verses in short chunks with three levels of help and FSRS, Anki export and import, six free translations, reminders, dark mode.

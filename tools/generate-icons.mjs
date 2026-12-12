@@ -4,7 +4,7 @@
 // Android: launcher (legacy, round, adaptive foreground, monochrome), notification icon, launch screen icon
 // Web:     favicon, apple-touch-icon, PWA icons (any + maskable)
 // iOS:     app icon 1024 in the Xcode asset catalog (apps/client/ios), launch screen icon
-// Stores:  Play Store 512, iOS App Store 1024 (design/icon/out/)
+// Stores:  Play Store 512, iOS App Store 1024 (design/icon/out/), F-Droid icon (fastlane/)
 
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -90,6 +90,11 @@ await render("icon-maskable.svg", join(pub, "icon-maskable-512.png"), { w: 512 }
 // ---- Store artwork
 await render("icon-full.svg", join(out, "play-store-512.png"), { w: 512 });
 await render("icon-full.svg", join(out, "ios-appicon-1024.png"), { w: 1024, background: TEAL });
+
+// ---- F-Droid / IzzyOnDroid listing icon (fastlane layout)
+for (const locale of ["de-DE", "en-US"]) {
+  copyFileSync(join(out, "play-store-512.png"), join(root, "fastlane", "metadata", "android", locale, "images", "icon.png"));
+}
 
 // ---- iOS app icon (single 1024 image, no transparency; Xcode derives the other sizes)
 copyFileSync(

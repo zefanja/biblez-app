@@ -1,0 +1,61 @@
+# Draft of the F-Droid build recipe. It goes to fdroiddata (gitlab.com/fdroid/fdroiddata) as
+# metadata/de.biblez.app.yml – see docs/ENTWICKLUNG.md, section "F-Droid".
+# Store texts, icon and screenshots come from fastlane/metadata/android in this repository.
+Categories:
+  - Religion
+  - Science & Education
+License: MIT
+AuthorName: zefanja
+SourceCode: https://github.com/zefanja/biblez-app
+IssueTracker: https://github.com/zefanja/biblez-app/issues
+Changelog: https://github.com/zefanja/biblez-app/releases
+
+AutoName: BibleZ
+
+RepoType: git
+Repo: https://github.com/zefanja/biblez-app.git
+# Reproducible builds: F-Droid builds the app itself, compares it with the APK from the GitHub
+# release and then ships *our* signed APK. Enable once a release APK reproduces.
+# Binaries: https://github.com/zefanja/biblez-app/releases/download/v%v/BibleZ-%v.apk
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 100
+    commit: v0.1.0
+    subdir: apps/client/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y xz-utils
+      - curl -Lo /tmp/node.tar.xz https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz
+      - echo "d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2  /tmp/node.tar.xz" | sha256sum -c -
+      - tar xJf /tmp/node.tar.xz --strip-components=1 -C /usr/local
+      - npm install -g pnpm@10.28.0
+    gradle:
+      - yes
+    prebuild:
+      - cd ../../../..
+      - pnpm install --frozen-lockfile --filter @biblez/client...
+      - pnpm bibles
+      - pnpm --filter @biblez/client build
+      - cd apps/client
+      - npx cap sync android
+    # Build tools only needed in prebuild.
+    scandelete:
+      - node_modules/.pnpm/@esbuild+*
+      - node_modules/.pnpm/@capacitor+cli@*
+      - node_modules/.pnpm/flatted@*
+      - node_modules/.pnpm/sql.js@*
+      - apps/client/dist
+    # OPEN: assets/public/assets/sql-wasm-*.wasm is the prebuilt sql.js from npm (Anki import/export
+    # needs it on Android too). F-Droid wants it built from source: sql.js at the same version with
+    # a pinned emsdk, then copied over node_modules/sql.js/dist/sql-wasm.wasm before the web build.
+
+# BIBLEZ_* signing variables are unset on the build server: release builds stay unsigned and
+# F-Droid signs them. With Binaries: (above) also set the SHA-256 of our release certificate:
+# AllowedAPKSigningKeys: <keytool -list -v -keystore … | SHA256, lower case, no colons>
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+UpdateCheckData: package.json|"versionCode":\s*(\d+)|.|"version":\s*"([\d.]+)"
+CurrentVersion: 0.1.0
+CurrentVersionCode: 100

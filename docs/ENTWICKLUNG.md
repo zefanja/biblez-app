@@ -251,7 +251,9 @@ unsignierter Build mit Warnung.
 - Für eine Build-Pipeline statt der Datei Umgebungsvariablen setzen:
   `BIBLEZ_KEYSTORE_FILE`, `BIBLEZ_KEYSTORE_PASSWORD`, `BIBLEZ_KEY_ALIAS`,
   `BIBLEZ_KEY_PASSWORD`; optional `BIBLEZ_VERSION_CODE`.
-- Version: `version` in der Root-`package.json` (1.2.3 → versionCode 10203).
+- Version: `version` und `versionCode` in der Root-`package.json`, immer zusammen ändern
+  (1.2.3 → versionCode 10203; Gradle bricht ab, wenn beide nicht zusammenpassen). Für
+  jede Version eine Änderungsnotiz `fastlane/metadata/android/{de-DE,en-US}/changelogs/<versionCode>.txt`.
 
 ### Teilen
 
@@ -432,6 +434,46 @@ das Verteilungszertifikat in der Cloud anlegen darf) – keine Zertifikate oder
 Profile im Repo. Vorher einmalig in App Store Connect die App mit der
 Bundle-ID `de.biblez.app` anlegen. Die Build-Nummer ist die Laufnummer des
 Workflows, die Version kommt aus der Root-`package.json`.
+
+## F-Droid
+
+Die Android-App ist frei von Google-Diensten (kein Firebase, kein `google-services`, keine
+Google-Schriften, kein signierter Abhängigkeits-Blob in APK/AAB) und kann daher über
+F-Droid verteilt werden. Zwei Wege, beide aus demselben Repo:
+
+- **IzzyOnDroid** (schnell): nimmt die signierte APK aus dem GitHub-Release
+  (`BibleZ-<version>.apk`, entsteht beim Tag `v*`, siehe „Builds in GitHub Actions“; dafür
+  müssen die Keystore-Secrets gesetzt sein). Aufnahme per Issue bei IzzyOnDroid
+  (gitlab.com/IzzyOnDroid/repo).
+- **f-droid.org** (offiziell): F-Droid baut selbst aus dem Quellcode. Rezept-Entwurf:
+  `docs/fdroid/de.biblez.app.yml`, einzureichen als Merge Request in
+  gitlab.com/fdroid/fdroiddata (`metadata/de.biblez.app.yml`). Neue Tags `v*` erkennt
+  F-Droid selbst (liest `version`/`versionCode` aus `package.json`).
+  **Offen:** Die App liefert die WebAssembly von sql.js mit (Anki-Import/-Export, auch
+  auf Android). F-Droid verlangt, dass sie im Rezept aus dem Quellcode gebaut wird
+  (Emscripten); bis dahin meldet der Scanner genau diese eine Datei.
+
+Store-Texte, Icon und Screenshots liegen im Fastlane-Format unter
+`fastlane/metadata/android/{de-DE,en-US}/` und werden von beiden gelesen. Screenshots neu:
+`pnpm screenshots`; Icon kommt aus `pnpm icons`.
+
+Rezept lokal prüfen (wie der F-Droid-Scanner):
+
+```bash
+python3 -m venv /tmp/fd && /tmp/fd/bin/pip install fdroidserver
+mkdir -p /tmp/fdd/metadata /tmp/fdd/config && cd /tmp/fdd
+# Kategorien von fdroiddata/config/categories.yml holen; im Rezept Repo und commit
+# auf den lokalen Checkout bzw. einen Commit setzen
+sed -e "s#^Repo: .*#Repo: $OLDPWD#" -e "s#commit: v.*#commit: $(git -C $OLDPWD rev-parse HEAD)#" \
+  $OLDPWD/docs/fdroid/de.biblez.app.yml > metadata/de.biblez.app.yml
+printf 'sdk_path: /opt/android-sdk\n' > config.yml && chmod 600 config.yml
+/tmp/fd/bin/fdroid scanner -e de.biblez.app
+```
+
+**Signatur:** Google Play signiert mit Googles App-Signing-Schlüssel, IzzyOnDroid
+liefert unsere Upload-Signatur aus, f-droid.org signiert mit eigenem Schlüssel
+(außer bei reproduzierbaren Builds, siehe `Binaries:` im Rezept). Ein Wechsel zwischen
+diesen Quellen geht daher nur über Deinstallieren – vorher Backup oder Konto-Sync.
 
 ## Bibeltexte
 

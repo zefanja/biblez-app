@@ -176,7 +176,12 @@ export function Study({ collectionId }: { collectionId?: string }) {
           <>
             <div className="divider" ref={answerRef} />
             <span className="verse answer">
-              {face.answerLines.map((line, i) => <span key={i} style={{ display: "block" }}>{line}</span>)}
+              {face.answerLines.map((line, i) => (
+                <span key={i} className="answer-line">
+                  {face.answerLabels[i] && <span className="answer-tag">{face.answerLabels[i]}</span>}
+                  <span>{line}</span>
+                </span>
+              ))}
             </span>
           </>
         )}

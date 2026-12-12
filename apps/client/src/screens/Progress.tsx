@@ -43,6 +43,7 @@ export function Progress() {
   const from = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7 * (WEEKS - 1), settings.dayStartHour).getTime();
 
   // `now` is left out on purpose: the history only changes with the data
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   const history = useMemo(() => progressHistory(snapshot, now, settings, from), [snapshot, settings, from]);
   const scroller = useRef<HTMLDivElement>(null);
   // the chart is drawn in real pixels of its box, so its text keeps its size on wide screens

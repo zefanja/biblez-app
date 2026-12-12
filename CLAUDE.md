@@ -18,7 +18,8 @@ Planning and decisions: `docs/planung/01-produkt-steckbrief.md` (German); develo
 - `pnpm e2e` – builds the client and runs the browser E2E (Chromium via Playwright), then `pnpm e2e:admin`
 - `pnpm e2e:admin` – builds server + dashboard and runs the dashboard E2E
 - `pnpm --filter @biblez/client e2e:account` – app sign-in against a real server on another origin (part of `pnpm e2e`)
-- `pnpm check` – typecheck + unit tests (core, client, admin, server) + E2E in one go
+- `pnpm lint` – ESLint, type-aware: no floating promises, React hook rules
+- `pnpm check` – typecheck + lint + unit tests (core, client, admin, server) + E2E in one go
 - `pnpm android:apk` – Android debug APK (JDK 21 + SDK in /opt/android-sdk)
 - `pnpm android:release` – signed .aab + .apk into dist-android/ (needs keystore, see docs)
 - `pnpm icons` – regenerate all icons from design/icon/*.svg
@@ -34,7 +35,7 @@ scheduling, storage or export.
 ## Agent setup (.claude/)
 
 - Hooks: after each edit of a .ts/.tsx file its package is typechecked; before you finish,
-  typecheck + unit tests (+ `verify:anki` for scheduling/storage/export) run on the changed
+  typecheck + lint of changed files + unit tests (+ `verify:anki` for scheduling/storage/export) run on the changed
   packages. They only print failures. Don't rerun these checks by hand just to confirm a
   green hook; E2E is still yours via `pnpm check`.
 - For changes to scheduling, storage, data model or Anki import/export, ask the
@@ -57,14 +58,15 @@ scheduling, storage or export.
 - Bible texts: only public-domain or licensed translations (see brief §5.1).
 - Never commit keystores (`*.jks`, `keystore.properties`) or their passwords.
 - Storage goes through the async `SqlDriver` (native SQLite / sql.js); group related
-  writes into one `batch` so they are atomic.
+  writes into one `batch` so they are atomic. Await every promise; deliberate
+  fire-and-forget is `void promise` with its own `.catch` (lint enforces the first part).
 - Accounts are created by admins only (no self sign-up). Passwords are never seen by admins:
   they hand out a one-time setup code. Store only hashes of passwords, codes and session tokens.
 - The app must keep working without an account: the account is optional (sync, community
   features). The app authenticates with a bearer token (`client: "app"`), never the cookie; the
   token lives in the `meta` table and never goes into backups.
 - Server errors are stable codes (`{ error: "usernameTaken" }`); every code has a text in
-  `apps/admin/src/i18n.ts` (and, if the app can get it, `accErr.*` in `apps/client/src/i18n.ts`; DE and EN). Server schema changes: append a migration in
+  `apps/admin/src/i18n-strings.ts` (and, if the app can get it, `accErr.*` in `apps/client/src/i18n-strings.ts`; DE and EN). Server schema changes: append a migration in
   `apps/server/src/db.ts`, never edit a shipped one.
 - Never `INSERT OR REPLACE` a row that other tables reference with `ON DELETE CASCADE`
   (card, segment, collection; on the server user, grp): REPLACE deletes first and cascades. Use UPDATE + INSERT OR IGNORE.

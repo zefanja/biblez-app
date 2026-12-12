@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Stop hook: before Claude reports "done", runs typecheck and unit tests for the
-// packages with uncommitted changes, and the Anki check (pnpm verify:anki) when
+// Stop hook: before Claude reports "done", runs typecheck, lint (changed files) and
+// unit tests for the packages with uncommitted changes, and the Anki check (pnpm verify:anki) when
 // scheduling, storage or export changed. E2E stays in `pnpm check` / CI.
 //
 // Token-saving on purpose: silent when everything passes, only failing lines
@@ -52,6 +52,8 @@ const packages = [
 const steps = [];
 for (const [name] of packages) steps.push([`${name} typecheck`, `pnpm --filter @biblez/${name} exec tsc --noEmit --pretty false`]);
 for (const [name, , tests] of packages) if (tests) steps.push([`${name} tests`, `pnpm --filter @biblez/${name} exec vitest run --reporter=dot`]);
+const lintable = changed.filter((f) => /\.(ts|tsx)$/.test(f) && existsSync(join(root, f)));
+if (lintable.length) steps.push(["lint", `npx --no-install eslint --no-warn-ignored ${lintable.map((f) => JSON.stringify(f)).join(" ")}`]);
 if (anki && ankiAvailable()) steps.push(["verify:anki", "pnpm verify:anki"]);
 
 const failures = [];
@@ -75,7 +77,7 @@ function ankiAvailable() {
 // Keep only what helps fixing: errors, failing tests, assertion diffs.
 function condense(text) {
   const lines = text.replace(/\x1b\[[0-9;]*m/g, "").split("\n");
-  const keep = lines.filter((l) => /error|fail|✗|×|FAIL|Error|expected|received|^\s+[-+] |❯|→|AssertionError| at .*\.(ts|tsx):\d+/.test(l) && !/^\s*$/.test(l));
+  const keep = lines.filter((l) => /error|fail|✗|×|FAIL|Error|expected|received|^\s+[-+] |❯|→|AssertionError| at .*\.(ts|tsx):\d+|^\/\S+\.(ts|tsx)$/.test(l) && !/^\s*$/.test(l));
   const out = (keep.length ? keep : lines.filter((l) => l.trim()).slice(-30)).slice(0, 60);
   return out.join("\n");
 }

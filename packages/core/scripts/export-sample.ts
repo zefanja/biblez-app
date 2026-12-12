@@ -81,4 +81,4 @@ async function main() {
   console.log(`sample.apkg: ${result.noteCount} notes, ${result.cardCount} cards, ${result.reviewCount} reviews`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

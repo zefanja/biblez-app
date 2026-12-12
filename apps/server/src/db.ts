@@ -78,6 +78,21 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX audit_at ON audit_log(at);
   `,
+  // 2: learning data synced between a person's devices (opaque rows, see packages/core/src/sync.ts)
+  `
+  CREATE TABLE sync_row (
+    user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+    tbl     TEXT NOT NULL,
+    row_id  TEXT NOT NULL,
+    scope   TEXT,              -- the collection the row belongs to
+    m       INTEGER NOT NULL,  -- time of the change on the device (newest wins)
+    seq     INTEGER NOT NULL,  -- per person, increasing: the devices' cursor
+    data    TEXT,              -- JSON array of values; NULL = deleted
+    PRIMARY KEY (user_id, tbl, row_id)
+  );
+  CREATE INDEX sync_row_seq ON sync_row(user_id, seq);
+  CREATE INDEX sync_row_scope ON sync_row(user_id, scope);
+  `,
 ];
 
 export function openDb(path: string): Db {

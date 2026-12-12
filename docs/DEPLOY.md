@@ -74,6 +74,13 @@ In der Web-App unter derselben Adresse ist der Server schon eingetragen; in der
 Android-/iOS-App gibt man die Adresse ein, z. B. `biblez.meine-gemeinde.de`.
 Dafür muss der Server über **HTTPS** erreichbar sein.
 
+Angemeldet gleicht die App die **Lerndaten** (Sammlungen, Abschnitte, Lernstand,
+Wiederholungen, Lerneinstellungen) mit dem Server ab, damit sie auf allen Geräten
+der Person gleich sind. Übertragen werden nur Änderungen, größere Pakete gzip-komprimiert.
+Die Daten liegen pro Konto in derselben SQLite-Datei und werden mit dem Konto
+gelöscht. Ein eigener Reverse Proxy davor sollte Anfragen bis **8 MB** zulassen
+(Nginx: `client_max_body_size`); der mitgelieferte tut das.
+
 ## HTTPS (empfohlen)
 
 Für die Installation auf dem Homescreen (PWA), das Teilen-Menü im mobilen
@@ -86,7 +93,7 @@ gehen dann aber unverschlüsselt über das Netz – im Internet nur mit HTTPS be
 
 ## Kontodaten sichern
 
-Alle Konten liegen in einer SQLite-Datei im Volume `biblez-data`. Sicherung im
+Alle Konten und die abgeglichenen Lerndaten liegen in einer SQLite-Datei im Volume `biblez-data`. Sicherung im
 laufenden Betrieb:
 
 ```bash
@@ -95,7 +102,8 @@ docker cp biblez-server:/data/backup.db ./biblez-backup-$(date +%F).db
 ```
 
 Wiederherstellen: Container stoppen, Datei als `/data/biblez.db` ins Volume
-kopieren, Container starten.
+kopieren, Container starten. Geräte, die seit der Sicherung abgeglichen haben,
+merken das und laden ihre Lerndaten von selbst noch einmal hoch.
 
 ## Gut zu wissen
 

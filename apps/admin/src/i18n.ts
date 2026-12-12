@@ -230,6 +230,10 @@ const de = {
   "err.notSignedIn": "Bitte melde dich an.",
   "err.offline": "Keine Verbindung zum Server.",
   "err.internal": "Etwas ist schiefgelaufen. Bitte versuch es noch einmal.",
+  "err.badRequest": "Die Anfrage war ungültig.",
+  "err.tooLarge": "Die Daten sind zu groß für den Server.",
+  "err.syncVersion": "Diese App-Version passt nicht zum Server. Bitte aktualisiere BibleZ.",
+  "err.syncReset": "Die Lerndaten auf dem Server fehlen. Das Gerät lädt sie neu hoch.",
 };
 
 type Key = keyof typeof de;
@@ -452,6 +456,10 @@ const en: Record<Key, string> = {
   "err.notSignedIn": "Please sign in.",
   "err.offline": "No connection to the server.",
   "err.internal": "Something went wrong. Please try again.",
+  "err.badRequest": "The request was invalid.",
+  "err.tooLarge": "The data is too large for the server.",
+  "err.syncVersion": "This app version doesn't match the server. Please update BibleZ.",
+  "err.syncReset": "The learning data is missing on the server. The device uploads it again.",
 };
 
 const dicts: Record<Lang, Record<Key, string>> = { de, en };

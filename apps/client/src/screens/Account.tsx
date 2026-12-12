@@ -3,6 +3,7 @@ import { AccountError, dismissAccountNotice, isBiblezServer, manageUrl, normaliz
 import { go } from "../App";
 import { useT, type Key, type T } from "../i18n";
 import { useApp } from "../store";
+import { chooseSync, syncNow } from "../sync";
 import { Icon } from "../ui";
 
 function errorText(t: T, e: unknown): string {
@@ -64,7 +65,7 @@ export function AccountCard({ onToast }: { onToast: (m: string) => void }) {
           <span className="small muted" style={{ overflowWrap: "anywhere" }}>@{session.user.username} · {host(account.server)}</span>
         </span>
       </div>
-      <span className="small muted" style={{ lineHeight: 1.5 }}>{t("accDataStays")}</span>
+      <SyncPanel />
       <div className="grid2">
         <a className="btn soft" href={manageUrl(account.server)} target="_blank" rel="noopener noreferrer">{t("accManage")}</a>
         <button
@@ -78,6 +79,58 @@ export function AccountCard({ onToast }: { onToast: (m: string) => void }) {
           {t("accSignOut")}
         </button>
       </div>
+    </div>
+  );
+}
+
+function syncTime(at: number, lang: string): string {
+  const d = new Date(at);
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Sync status, the "sync now" button, and the choice after the first sign-in. */
+function SyncPanel() {
+  const t = useT();
+  const { sync, ui } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  if (sync.status === "choice") {
+    const choose = async (mode: "merge" | "account") => {
+      if (mode === "account" && !window.confirm(t("syncTakeConfirm"))) return;
+      setBusy(true);
+      try {
+        await chooseSync(mode);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <div className="stack sync-choice" style={{ gap: 10 }} data-testid="sync-choice">
+        <span style={{ fontWeight: 700 }}>{t("syncChoiceTitle")}</span>
+        <span className="small" style={{ lineHeight: 1.5 }}>{t("syncChoiceText")}</span>
+        <button className="btn primary" disabled={busy} onClick={() => void choose("merge")} aria-describedby="sync-merge-hint">{t("syncMerge")}</button>
+        <span id="sync-merge-hint" className="tiny muted" style={{ marginTop: -4 }}>{t("syncMergeHint")}</span>
+        <button className="btn secondary" disabled={busy} onClick={() => void choose("account")} aria-describedby="sync-take-hint">{t("syncTakeAccount")}</button>
+        <span id="sync-take-hint" className="tiny muted" style={{ marginTop: -4 }}>{t("syncTakeAccountHint")}</span>
+      </div>
+    );
+  }
+
+  const line =
+    sync.status === "syncing"
+      ? t("syncSyncing")
+      : sync.status === "error"
+        ? t("syncFailed", { reason: errorText(t, new AccountError(sync.error ?? "internal")) })
+        : sync.lastSyncAt
+          ? t("syncLast", { time: syncTime(sync.lastSyncAt, ui.lang) })
+          : t("syncNever");
+  return (
+    <div className="row between" style={{ gap: 8 }}>
+      <span className="small muted" role="status" data-testid="sync-status" style={{ lineHeight: 1.5 }}>{line}</span>
+      <button className="btn ghost" style={{ minHeight: 36, padding: "0 4px", flexShrink: 0 }} disabled={sync.status === "syncing"} onClick={() => void syncNow()}>
+        {t("syncNow")}
+      </button>
     </div>
   );
 }

@@ -17,7 +17,7 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E4 | Anki-Kompatibilität | **Export auf Knopfdruck, mit Lernverlauf** |
 | E5 | Antwortmodus im MVP | **Aufdecken + selbst bewerten** |
 | E6 | Bewertungsknöpfe | **Nur „Nochmal" / „Gut"** (in Anki: ease 1 / 3) |
-| E7 | Sync zwischen Geräten | **Später** (v1: lokal + Backup als Datei) |
+| E7 | Sync zwischen Geräten | **Mit Konto** über den Server der Gemeinde, nur Änderungen (15); ohne Konto lokal + Backup als Datei |
 | E8 | Wer programmiert? | **LLM (Claude)** → Stack, der sich in der Cloud automatisch testen lässt |
 | E9 | Sprachen im MVP | **Deutsch + Englisch** (Oberfläche und Bibeltexte) |
 | E10 | Bibelstelle mitlernen | **Ja**: bei Einzelversen immer, bei Abschnitten optional |
@@ -390,7 +390,7 @@ fsrs_config   (version, params[], desired_retention, updated_at)
 **Wichtig für die Architektur:** `review` ist ein Protokoll, an das nur
 angehängt wird. Der Kartenzustand ist eine Ableitung davon. Daraus folgt:
 - Anki-Export mit vollständigem Verlauf ist trivial.
-- Sync zwischen Geräten (später) ist nahezu konfliktfrei: Wiederholungen
+- Sync zwischen Geräten ist nahezu konfliktfrei: Wiederholungen
   zusammenführen und Zustand neu berechnen.
 - Neue FSRS-Parameter oder ein Bugfix im Planer lassen sich durch Neuberechnung
   rückwirkend anwenden.
@@ -533,6 +533,9 @@ mit echten Lerndaten überprüfen.
   bestätigt der Admin die Einwilligung der Eltern (Zeitpunkt und wer wird
   gespeichert). Verantwortlich im Sinne der DSGVO ist dann die Gemeinde, die den
   Server betreibt.
+- **Sync (15):** Nur angemeldet liegen die Lerndaten (Verse, Lernstand,
+  Wiederholungen, Lerneinstellungen) zusätzlich auf dem Server der Gemeinde, pro
+  Konto getrennt. Sie werden mit dem Konto gelöscht. Admins sehen sie im Dashboard nicht.
 
 ## 14. Gestaltung (Prototyp v0.1)
 
@@ -601,8 +604,20 @@ löschen) · Gruppen (anlegen, Mitglieder und Rollen) · Protokoll · Mein Konto
   (mit Hinweis). Offline bleibt man angemeldet.
 - „Verwalten“ öffnet das Dashboard (Passwort ändern).
 
+**Sync der Lerndaten (7)**
+- Angemeldet gleicht die App Verse, Lernstand, Wiederholungen und
+  Lerneinstellungen mit dem Server ab: beim Start, kurz nach jeder Änderung, beim
+  Zurückkehren in die App und auf Knopfdruck („Jetzt abgleichen“).
+- **So wenig Daten wie möglich:** Es gehen nur geänderte Zeilen über die Leitung,
+  ohne Feldnamen, größere Pakete komprimiert. Eine gelöschte Sammlung ist ein
+  einziger Eintrag. Ein neues Gerät bekommt nur den aktuellen Stand.
+- Wiederholungen werden nur angehängt, deshalb gehen keine verloren. Sonst gewinnt
+  die neueste Änderung.
+- Haben Konto und Gerät bei der ersten Anmeldung beide schon Verse, wählt man:
+  „Beides behalten“ oder „Nur die Daten aus dem Konto“.
+- Abmelden beendet den Abgleich; die Daten bleiben auf dem Gerät.
+
 **Noch offen**
-- Sync der Lerndaten (Wiederholungen zusammenführen, 7).
 - Was Gruppenleitungen sehen dürfen (z. B. Fortschritt ihrer Gruppe) – erst mit
   Sync und nur mit Zustimmung der Mitglieder.
 - Gemeinsame Sammlungen für eine Gruppe („Monatsvers“).

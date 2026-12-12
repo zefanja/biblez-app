@@ -3,12 +3,16 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { refreshAccount } from "./account";
 import { startReminderSync } from "./reminders";
-import { actions, initStore } from "./store";
+import { actions, getState, initStore } from "./store";
+import { startSync } from "./sync";
 import "./styles.css";
 
 startReminderSync();
 // the optional account is checked in the background; offline nothing changes
-void initStore().then(() => refreshAccount());
+void initStore().then(() => {
+  if (!getState().error) startSync();
+  void refreshAccount();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void refreshAccount(6 * 60 * 60 * 1000);
 });

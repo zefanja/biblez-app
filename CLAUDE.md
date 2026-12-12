@@ -56,3 +56,7 @@ scheduling, storage or export.
   `apps/server/src/db.ts`, never edit a shipped one.
 - Never `INSERT OR REPLACE` a row that other tables reference with `ON DELETE CASCADE`
   (card, segment, collection): REPLACE deletes first and cascades. Use UPDATE + INSERT OR IGNORE.
+- Sync (`packages/core/src/sync.ts`): every change to a synced table must go through SQL the
+  triggers see (no raw table rewrites); deletes the other devices derive themselves go in
+  `quietly()`. Wire columns in `SYNC_TABLES` are append-only; a new synced table gets its
+  triggers via `syncSchema()`. Send only changes, never whole tables (except the first upload).

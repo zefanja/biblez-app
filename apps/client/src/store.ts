@@ -55,6 +55,19 @@ export interface AccountState {
   endedByServer?: boolean;
 }
 
+/**
+ * Sync with the account (only while signed in). "choice": both the account and this
+ * device have learning data; the person decides how to combine them.
+ */
+export interface SyncUi {
+  status: "off" | "choice" | "idle" | "syncing" | "error";
+  lastSyncAt: number | null;
+  /** error code (accErr.*) of the last attempt */
+  error?: string;
+}
+
+export const SYNC_OFF: SyncUi = { status: "off", lastSyncAt: null };
+
 export const NO_ACCOUNT: AccountState = { server: "", username: "", session: null };
 
 export interface AppState {
@@ -65,6 +78,7 @@ export interface AppState {
   settings: Settings;
   ui: UiPrefs;
   account: AccountState;
+  sync: SyncUi;
   /** Bumped on every change so React re-renders. */
   version: number;
 }
@@ -91,6 +105,7 @@ let state: AppState = {
   settings: { ...DEFAULT_SETTINGS },
   ui: DEFAULT_UI,
   account: NO_ACCOUNT,
+  sync: SYNC_OFF,
   version: 0,
 };
 
@@ -123,9 +138,15 @@ const cloneSnapshot = (s: Snapshot): Snapshot => ({
 });
 
 /** Reloads everything from the database (after bulk changes or an error). */
-async function reload() {
-  emit({ snapshot: await loadSnapshot(db()), settings: await loadSettings(db()) });
+async function reload(notifyHooks = true) {
+  emit({ snapshot: await loadSnapshot(db()), settings: await loadSettings(db()) }, notifyHooks);
 }
+
+/** For the sync module (sync.ts): the database and a reload after rows came in. */
+export function database(): SqlDriver {
+  return db();
+}
+export const reloadData = () => reload();
 
 export async function initStore(): Promise<void> {
   try {
@@ -279,6 +300,10 @@ export const actions = {
   async setAccount(account: AccountState) {
     await saveMeta(db(), "account", account);
     emit({ account }, false);
+  },
+
+  setSync(patch: Partial<SyncUi>) {
+    emit({ sync: { ...state.sync, ...patch } }, false);
   },
 
   async exportAnki(): Promise<{ blob: Blob; notes: number; reviews: number }> {

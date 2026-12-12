@@ -68,7 +68,7 @@ export interface Actor {
 export class AccountError extends Error {
   constructor(
     public code: string,
-    public status: 400 | 401 | 403 | 404 | 409 | 429 = 400,
+    public status: 400 | 401 | 403 | 404 | 409 | 413 | 429 = 400,
   ) {
     super(code);
   }

@@ -1,7 +1,13 @@
 import { Hono, type Context } from "hono";
+import { compress } from "hono/compress";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { gunzipSync } from "node:zlib";
 import * as A from "./accounts";
 import type { Db } from "./db";
+import * as S from "./sync";
+
+/** Largest request body we accept, after unpacking (a first upload of a big collection). */
+const MAX_BODY = 32 * 1024 * 1024;
 
 export const COOKIE = "biblez_session";
 
@@ -119,7 +125,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
         c.header("Vary", "Origin");
         if (c.req.method === "OPTIONS") {
           c.header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
-          c.header("Access-Control-Allow-Headers", "Authorization, Content-Type");
+          c.header("Access-Control-Allow-Headers", "Authorization, Content-Type, Content-Encoding");
           c.header("Access-Control-Max-Age", "86400");
           return c.body(null, 204);
         }
@@ -131,8 +137,21 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     await next();
   });
 
+  // the app may gzip large bodies (sync uploads); unpacked with a size limit
   const body = async (c: Context): Promise<Record<string, unknown>> => {
-    const text = await c.req.text();
+    const raw = Buffer.from(await c.req.arrayBuffer());
+    let text: string;
+    if (c.req.header("content-encoding") === "gzip") {
+      try {
+        text = gunzipSync(raw, { maxOutputLength: MAX_BODY }).toString("utf8");
+      } catch (e) {
+        const big = (e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE";
+        throw big ? new A.AccountError("tooLarge", 413) : new A.AccountError("badRequest");
+      }
+    } else {
+      if (raw.length > MAX_BODY) throw new A.AccountError("tooLarge", 413);
+      text = raw.toString("utf8");
+    }
     if (!text) return {};
     const v = JSON.parse(text) as unknown;
     if (!v || typeof v !== "object" || Array.isArray(v)) throw new A.AccountError("badRequest");
@@ -195,9 +214,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get("/api/groups", (c) => c.json({ groups: A.listGroups(db, c.get("auth").actor) }));
   app.get("/api/groups/:id", (c) => c.json({ group: A.getGroup(db, c.get("auth").actor, c.req.param("id")) }));
 
+  const actor = (c: Context<Env>) => c.get("auth").actor;
+
+  // learning data: only the person's own, answers gzipped when the device accepts it
+  app.use("/api/sync", compress({ encoding: "gzip" }));
+  app.post("/api/sync", async (c) => c.json(S.sync(db, actor(c), await body(c))));
+  app.get("/api/sync", (c) => c.json(S.syncStatus(db, actor(c))));
+
   // ---------------------------------------------------------------- admin
 
-  const actor = (c: Context<Env>) => c.get("auth").actor;
 
   app.get("/api/admin/overview", (c) => c.json(A.overview(db, actor(c))));
   app.get("/api/admin/audit", (c) => c.json({ entries: A.auditLog(db, actor(c), Number(c.req.query("limit") ?? 100)) }));

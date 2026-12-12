@@ -1,9 +1,11 @@
 // Optional account on a BibleZ server (apps/server). The app works fully without it;
-// the account is only for sync between devices and, later, community features.
+// the account is only for syncing the learning data between devices (sync.ts) and,
+// later, community features.
 // The app signs in with a bearer token (not the dashboard's cookie), so it also works
 // from the native apps, whose origin differs from the server's.
 import { Capacitor } from "@capacitor/core";
 import { actions, getState, type AccountUser } from "./store";
+import { pauseSync, syncNow } from "./sync";
 
 /** Error with the server's code ("wrongCredentials", …) or a local one ("offline", "notBiblez"). */
 export class AccountError extends Error {
@@ -40,18 +42,31 @@ function deviceName(): string {
   return p === "android" ? "BibleZ-App (Android)" : p === "ios" ? "BibleZ-App (iOS)" : "BibleZ (Web)";
 }
 
-async function call<T>(server: string, path: string, init: { method?: string; body?: unknown; token?: string; timeoutMs?: number } = {}): Promise<T> {
+interface CallInit {
+  method?: string;
+  body?: unknown;
+  /** body that is already encoded (sync: JSON or gzipped JSON) */
+  raw?: string | Uint8Array;
+  gzip?: boolean;
+  token?: string;
+  timeoutMs?: number;
+}
+
+/** JSON call to the account server; errors become AccountError with the server's code. */
+export async function callApi<T>(server: string, path: string, init: CallInit = {}): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), init.timeoutMs ?? 15000);
+  const payload = init.raw ?? (init.body ? JSON.stringify(init.body) : undefined);
   let res: Response;
   try {
     res = await fetch(`${server}/api${path}`, {
-      method: init.method ?? (init.body ? "POST" : "GET"),
+      method: init.method ?? (payload ? "POST" : "GET"),
       headers: {
-        ...(init.body ? { "content-type": "application/json" } : {}),
+        ...(payload ? { "content-type": "application/json" } : {}),
+        ...(init.gzip ? { "content-encoding": "gzip" } : {}),
         ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
       },
-      body: init.body ? JSON.stringify(init.body) : undefined,
+      body: payload as BodyInit | undefined,
       credentials: "omit",
       signal: ctrl.signal,
     });
@@ -65,6 +80,7 @@ async function call<T>(server: string, path: string, init: { method?: string; bo
   if (!res.ok) throw new AccountError(json.error ?? "internal");
   return json;
 }
+const call = callApi;
 
 /** True if a BibleZ server answers at this address. */
 export async function isBiblezServer(server: string, timeoutMs = 4000): Promise<boolean> {
@@ -94,7 +110,8 @@ interface SessionResponse {
 async function store(server: string, r: SessionResponse) {
   const now = Date.now();
   const user: AccountUser = { id: r.user.id, username: r.user.username, displayName: r.user.displayName, role: r.user.role };
-  await actions.setAccount({ server, username: user.username, session: { token: r.token, user, signedInAt: now, checkedAt: now } });
+  await actions.setAccount({ ...getState().account, server, username: user.username, endedByServer: false, session: { token: r.token, user, signedInAt: now, checkedAt: now } });
+  void syncNow();
   return user;
 }
 
@@ -113,11 +130,21 @@ export async function setUp(serverInput: string, username: string, code: string,
   return store(server, r);
 }
 
-/** Signs out on this device; the learning data stays. Works offline (the token is dropped locally). */
+/**
+ * Signs out on this device; the learning data stays. Works offline (the token is dropped locally).
+ * Changes keep being noted, so signing in again with the same account sends only those.
+ */
 export async function signOut(): Promise<void> {
   const a = getState().account;
   if (a.session) await call(a.server, "/auth/logout", { body: {}, token: a.session.token, timeoutMs: 5000 }).catch(() => {});
-  await actions.setAccount({ ...a, session: null, endedByServer: false });
+  pauseSync();
+  await actions.setAccount({ ...getState().account, session: null, endedByServer: false });
+}
+
+/** The server no longer accepts the session (access reset, account disabled). */
+export async function endSession(): Promise<void> {
+  pauseSync();
+  await actions.setAccount({ ...getState().account, session: null, endedByServer: true });
 }
 
 /**
@@ -134,8 +161,7 @@ export async function refreshAccount(maxAgeMs = 0): Promise<void> {
     const user: AccountUser = { id: r.user.id, username: r.user.username, displayName: r.user.displayName, role: r.user.role };
     await actions.setAccount({ ...cur, username: user.username, session: { ...cur.session, user, checkedAt: Date.now() } });
   } catch (e) {
-    if (e instanceof AccountError && e.code === "notSignedIn" && getState().account.session?.token === a.session.token)
-      await actions.setAccount({ ...getState().account, session: null, endedByServer: true });
+    if (e instanceof AccountError && e.code === "notSignedIn" && getState().account.session?.token === a.session.token) await endSession();
   }
 }
 

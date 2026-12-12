@@ -76,8 +76,8 @@ Verlauf, ausgesetzte Stufen, Duplikate bei erneutem Import.
 
 ## Konten und Verwaltung
 
-Die App selbst braucht weiterhin kein Konto. Der Kontoserver ist der erste
-Baustein für Gruppen und (später) Sync. Konten entstehen **nur manuell** durch
+Die App selbst braucht weiterhin kein Konto. Der Kontoserver ist die Grundlage
+für den Sync der Lerndaten und für Gruppen. Konten entstehen **nur manuell** durch
 Admins im Dashboard; eine Selbstregistrierung gibt es nicht.
 
 Lokal starten (zwei Terminals):
@@ -130,7 +130,7 @@ Technik:
 ### Anmeldung in der App
 
 Die App funktioniert ohne Konto. Unter **Einstellungen → Konto** kann man sich
-optional anmelden; das Konto ist für den Sync (kommt als Nächstes) und spätere
+optional anmelden; das Konto ist für den Sync der Lerndaten und spätere
 Gemeinde-Funktionen da.
 
 - Code: `apps/client/src/account.ts` (API-Aufrufe), `screens/Account.tsx`
@@ -154,9 +154,50 @@ Gemeinde-Funktionen da.
   über **HTTPS** erreichbar sein.
 - Lokal: `pnpm dev:server` und `pnpm dev` – Vite leitet `/api` an :3000 weiter.
 
-Tests: `pnpm --filter @biblez/server test` (API mit Vitest),
-`pnpm --filter @biblez/client e2e:account` (App-Anmeldung über Origin-Grenzen,
-braucht gebaute App und gebauten Server) und `pnpm e2e:admin` (baut Server und Dashboard, klickt das Dashboard in Chromium
+### Sync der Lerndaten
+
+Angemeldet gleicht die App ihre Lerndaten mit dem Server ab. Ziel: **so wenig
+Daten wie möglich**, nur Änderungen.
+
+- **Was:** Tabellen `collection`, `segment`, `card`, `review`, `review_undo`,
+  `similar_pair`, `anki_notetype` und die Lerneinstellungen (`meta.settings`).
+  Nicht: Oberfläche (`meta.ui`), Konto, Erinnerungen.
+- **Änderungen merken** (`packages/core/src/sync.ts`): SQLite-Trigger schreiben
+  nur *welche* Zeile sich geändert hat in `sync_outbox` (Tabelle + id; mehrere
+  Änderungen einer Zeile ergeben einen Eintrag). Beim Senden werden die aktuellen
+  Werte gelesen. Ohne Konto sind die Trigger aus (Meta-Schlüssel `sync_on` fehlt).
+  Nach dem Abmelden merken sie weiter, damit erneutes Anmelden mit demselben Konto
+  nur die Änderungen schickt.
+- **Format:** Zeilen als Wert-Arrays in fester Spaltenreihenfolge (`SYNC_TABLES`),
+  ohne Feldnamen. Spalten nur **hinten anhängen**, Tabellen nie umbenennen.
+  Ab 2 KB geht der Body gzip-komprimiert, die Antwort ebenso.
+- **Sammlung löschen** schickt einen einzigen Grabstein für die Sammlung; ihre
+  Abschnitte, Karten und Wiederholungen werden „leise“ gelöscht (`quietly()`), der
+  Server und die anderen Geräte löschen sie mit (Feld `s` = Sammlung).
+- **Abholen** per Cursor (Folgenummer des Servers): nur Zeilen, die sich seither
+  geändert haben, ohne die eben selbst gesendeten. Ein neues Gerät (Cursor 0)
+  bekommt nur den aktuellen Stand, keine Grabsteine. Seitenweise (2000 hoch,
+  5000 runter); Zeilen, deren Sammlung noch fehlt, parken in `sync_inbox`.
+- **Konflikte:** Wiederholungen und Rücknahmen werden nur angehängt (kein
+  Konflikt); sonst gewinnt die neueste Änderung (`m`, Zeitpunkt der Änderung).
+  Lokale Änderungen, die noch nicht gesendet sind, überschreibt ein Abgleich nicht.
+- **Erste Anmeldung:** Server leer → alles hochladen; Gerät leer → herunterladen;
+  beide haben Daten → die Person wählt „Beides behalten“ oder „Nur die Daten aus
+  dem Konto“ (ersetzt die Verse auf dem Gerät).
+- **Wann** (`apps/client/src/sync.ts`): beim Start, 4 Sekunden nach einer
+  Änderung (nur wenn etwas wartet), beim Verlassen der App, beim Zurückkehren
+  (höchstens einmal pro Minute), wenn das Netz wiederkommt, und per „Jetzt abgleichen“.
+- **Server** (`apps/server/src/sync.ts`): Tabelle `sync_row` (pro Person eine Zeile
+  je Datensatz, Inhalt undurchsichtig als JSON). `POST /api/sync`
+  `{ v, cursor, changes }` → `{ cursor, changes, more }`; `GET /api/sync` →
+  `{ rows, collections, lastChangeAt }`. Kennt ein Gerät einen höheren Cursor als
+  der Server (Sicherung zurückgespielt), antwortet er `syncReset` und das Gerät
+  lädt alles neu hoch.
+
+Tests: `pnpm --filter @biblez/server test` (API und Sync mit Vitest),
+`packages/core/test/sync.test.ts` (zwei Geräte gegen einen Test-Server),
+`pnpm --filter @biblez/client e2e:account` (App-Anmeldung über Origin-Grenzen und
+Sync zwischen zwei Browsern, braucht gebaute App und gebauten Server) und `pnpm e2e:admin` (baut Server und Dashboard, klickt das Dashboard in Chromium
 durch). Beides läuft in `pnpm check`.
 
 ## Docker / Portainer

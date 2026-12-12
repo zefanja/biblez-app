@@ -8,6 +8,7 @@ import { Login, Setup } from "./screens/Login";
 import { Overview } from "./screens/Overview";
 import { People } from "./screens/People";
 import { PersonScreen } from "./screens/Person";
+import { hideSplash } from "./splash";
 import { Icon, Logo, Toast } from "./ui";
 
 // ---------------------------------------------------------------- routing
@@ -63,7 +64,12 @@ export function App() {
     void refresh();
   }, [refresh]);
 
-  if (state === undefined) return <div className="boot" aria-busy="true" />;
+  // the start screen from index.html stays until we know whether someone is signed in
+  useEffect(() => {
+    if (state !== undefined) hideSplash();
+  }, [state]);
+
+  if (state === undefined) return null;
   if (state === null) return <SignedOut onSignedIn={refresh} />;
   return (
     <Session.Provider value={{ ...state, refresh, toast: setToast }}>

@@ -13,6 +13,7 @@ import { Similar } from "./screens/Similar";
 import { SettingsScreen } from "./screens/Settings";
 import { Study } from "./screens/Study";
 import { Today } from "./screens/Today";
+import { hideSplash } from "./splash";
 import { useApp } from "./store";
 import { Icon, Logo } from "./ui";
 
@@ -114,14 +115,9 @@ export function App() {
     root.lang = app.ui.lang;
   }, [app.ui.theme, app.ui.fontSize, app.ui.lang]);
 
-  // the start screen in index.html stays until the data is loaded, then fades out
+  // the start screen from index.html stays until the data is loaded
   useEffect(() => {
-    if (!app.ready) return;
-    const boot = document.getElementById("boot");
-    if (!boot) return;
-    boot.classList.add("done");
-    const timer = setTimeout(() => boot.remove(), 300);
-    return () => clearTimeout(timer);
+    if (app.ready) hideSplash();
   }, [app.ready]);
 
   if (!app.ready) return null;

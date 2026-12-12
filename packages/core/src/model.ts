@@ -7,6 +7,19 @@ export type Rating = "again" | "good";
 export type Stage = 1 | 2 | 3;
 export const STAGES: readonly Stage[] = [1, 2, 3];
 
+/**
+ * The reference card of a collection ("Text → Welche Stelle?"): the whole text
+ * is shown, the reference is asked. It is not part of the stage ladder, belongs
+ * to the collection (stored on its first segment) and is exported to Anki as a
+ * note of its own note type ("BibleZ Stelle"). Stored as stage 0.
+ */
+export const REFERENCE_STAGE = 0;
+export type CardStage = Stage | typeof REFERENCE_STAGE;
+
+export function isReferenceCard(card: Pick<Card, "stage">): boolean {
+  return card.stage === REFERENCE_STAGE;
+}
+
 export interface Collection {
   id: string;
   title: string;
@@ -29,6 +42,15 @@ export interface Collection {
    * Missing = DEFAULT_RECITE_LINES.
    */
   reciteLines?: number;
+  /** Anki note of the reference card (note type "BibleZ Stelle"); null = no reference card. */
+  ankiRefNoteId?: number | null;
+  ankiRefGuid?: string | null;
+  /**
+   * GUID of the simple Anki note (front/back) this collection was converted
+   * from, so a second import does not duplicate it. The note itself is not
+   * exported again: BibleZ exports chunks and a reference note instead.
+   */
+  ankiSourceGuid?: string | null;
 }
 
 export const DEFAULT_RECITE_LINES = 2;
@@ -59,7 +81,8 @@ export interface Segment {
 export interface Card {
   id: string;
   segmentId: string;
-  stage: Stage;
+  /** 1–3 = stage of the chunk; REFERENCE_STAGE (0) = the collection's reference card. */
+  stage: CardStage;
   ankiCardId: number;
   /** When this stage became active; null = still locked. */
   unlockedAt: number | null;

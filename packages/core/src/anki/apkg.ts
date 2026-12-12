@@ -10,12 +10,12 @@
 import { zipSync, strToU8 } from "fflate";
 import type { Database, SqlJsStatic } from "sql.js";
 import { helpIsPending, type Snapshot } from "../engine";
-import { DEFAULT_SETTINGS, reciteLinesOf, type Card, type Collection, type Segment, type Settings } from "../model";
-import { reciteWindow, segmentsOf } from "../render";
+import { DEFAULT_SETTINGS, isReferenceCard, reciteLinesOf, type Card, type Collection, type Segment, type Settings } from "../model";
+import { collectionText, reciteWindow, segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
 import { fsrsDecay, replay, State, type ReplayStep } from "../scheduler/fsrs";
 import { firstLetters, maskLastLetters } from "../text/words";
-import { FIELD_NAMES, NOTETYPE_ID, notetypeJson, SORT_FIELD_INDEX, type FieldName } from "./notetype";
+import { FIELD_NAMES, NOTETYPE_ID, notetypeJson, REF_FIELD_NAMES, REF_NOTETYPE_ID, refNotetypeJson, SORT_FIELD_INDEX, type FieldName, type RefFieldName } from "./notetype";
 import { sha1Hex } from "./sha1";
 
 export const ROOT_DECK_NAME = "BibleZ";
@@ -61,6 +61,16 @@ export function noteFields(collection: Collection, segments: Segment[], index: n
     last_letters: escapeHtml(maskLastLetters(seg.text)),
     title: escapeHtml(collection.title),
     id: `${collection.createdAt}-${String(index).padStart(4, "0")}`,
+  };
+}
+
+/** Fields of a collection's reference note ("BibleZ Stelle"). */
+export function refNoteFields(collection: Collection, segments: Segment[]): Record<RefFieldName, string> {
+  return {
+    text: escapeHtml(collectionText(collection, segments)),
+    reference: escapeHtml(collection.title),
+    title: escapeHtml(collection.title),
+    id: `${collection.createdAt}-ref`,
   };
 }
 
@@ -135,10 +145,19 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
   const decks: Record<string, unknown> = { 1: deckJson(1, "Default", 0), [ROOT_DECK_ID]: deckJson(ROOT_DECK_ID, ROOT_DECK_NAME, nowSec, preset) };
   for (const c of collections) decks[c.ankiDeckId] = deckJson(c.ankiDeckId, `${ROOT_DECK_NAME}::${c.title}`, nowSec, preset);
   const firstDeck = collections[0]?.ankiDeckId ?? ROOT_DECK_ID;
+  const cardsBySegment = new Map<string, Card[]>();
+  for (const card of snapshot.cards) cardsBySegment.set(card.segmentId, [...(cardsBySegment.get(card.segmentId) ?? []), card]);
+  const refCardOf = (c: Collection): Card | undefined => {
+    const first = segmentsOf(snapshot, c.id)[0];
+    return first && c.ankiRefNoteId != null && c.ankiRefGuid ? cardsBySegment.get(first.id)?.find(isReferenceCard) : undefined;
+  };
+  const withReference = collections.some((c) => refCardOf(c));
+  const notetypes = Object.fromEntries([...new Set(collections.map(notetypeOf))].map((id) => [id, notetypeJson(firstDeck, nowSec, id)]));
+  if (withReference) notetypes[REF_NOTETYPE_ID] = refNotetypeJson(firstDeck, nowSec);
   const conf = { activeDecks: [firstDeck], curDeck: firstDeck, curModel: collections[0] ? notetypeOf(collections[0]) : NOTETYPE_ID, nextPos: 1, sortType: "noteFld", sortBackwards: false, addToCur: true, dayLearnFirst: false, schedVer: 2, rollover: settings.dayStartHour, collapseTime: 1200, estTimes: true, dueCounts: true, newSpread: 0, timeLim: 0 };
   db.run("INSERT INTO col VALUES (1, ?, ?, ?, 11, 0, 0, 0, ?, ?, ?, ?, '{}')", [
     Math.floor(crtMs / 1000), now, now, JSON.stringify(conf),
-    JSON.stringify(Object.fromEntries([...new Set(collections.map(notetypeOf))].map((id) => [id, notetypeJson(firstDeck, nowSec, id)]))),
+    JSON.stringify(notetypes),
     JSON.stringify(decks), JSON.stringify(deckConfigs(settings, nowSec)),
   ]);
 
@@ -152,10 +171,47 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
   let newPosition = 0;
   type RevlogRow = [id: number, cid: number, ease: number, ivl: number, lastIvl: number, factor: number, time: number, type: number];
   const revlogRows: RevlogRow[] = [];
-  const cardsBySegment = new Map<string, Card[]>();
-  for (const card of snapshot.cards) cardsBySegment.set(card.segmentId, [...(cardsBySegment.get(card.segmentId) ?? []), card]);
   const reviewsByCard = new Map<string, typeof snapshot.reviews>();
   for (const r of snapshot.reviews) reviewsByCard.set(r.cardId, [...(reviewsByCard.get(r.cardId) ?? []), r]);
+
+  const writeCard = (card: Card, noteId: number, collection: Collection, ord: number) => {
+    const reviews = reviewsByCard.get(card.id) ?? [];
+    const { card: st, steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? collection.createdAt, settings.fsrsParams);
+    const suspended = card.retiredAt !== null;
+    let type = 0, queue = 0, due = 0, ivl = 0, factor = 0, left = 0, data = "";
+    if (steps.length === 0) {
+      due = ++newPosition;
+    } else {
+      data = JSON.stringify({
+        s: Math.round(st.stability * 10000) / 10000,
+        d: Math.round(st.difficulty * 1000) / 1000,
+        dr: settings.desiredRetention,
+        decay: fsrsDecay(settings.fsrsParams),
+        lrt: Math.floor((st.last_review?.getTime() ?? now) / 1000),
+      });
+      if (st.state === State.Review) {
+        type = 2; queue = 2; ivl = Math.max(1, st.scheduled_days); factor = 2500;
+        due = daysBetween(crtMs, st.due.getTime(), settings.dayStartHour);
+        if (card.retiredAt === null && helpIsPending(card, reviews)) due = Math.min(due, 0); // help: due today
+      } else {
+        type = st.state === State.Relearning ? 3 : 1; queue = 1;
+        due = Math.floor(st.due.getTime() / 1000);
+        left = st.state === State.Relearning ? 1 : Math.max(1, 2 - st.learning_steps);
+        factor = st.state === State.Relearning ? 2500 : 0;
+      }
+      let lastIvl = 0;
+      for (const step of steps) {
+        const thisIvl = revlogIvl(step);
+        revlogRows.push([step.review.reviewedAt, card.ankiCardId, step.review.rating === "again" ? 1 : 3, thisIvl, lastIvl,
+          Math.round(step.after.difficulty * 100), Math.min(60_000, step.review.durationMs), revlogType(step.before.state)]);
+        lastIvl = thisIvl;
+      }
+    }
+    if (suspended) queue = -1;
+    insCard.run([card.ankiCardId, noteId, collection.ankiDeckId, ord, nowSec,
+      type, queue, due, ivl, factor, st.reps, st.lapses, left, data]);
+    cardCount++;
+  };
 
   for (const collection of collections) {
     const segments = segmentsOf(snapshot, collection.id);
@@ -166,45 +222,21 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
       insNote.run([seg.ankiNoteId, seg.ankiGuid, notetypeOf(collection), nowSec, flds, fields[FIELD_NAMES[SORT_FIELD_INDEX]!], csum]);
       noteCount++;
 
-      for (const card of (cardsBySegment.get(seg.id) ?? []).sort((a, b) => a.stage - b.stage)) {
-        const reviews = reviewsByCard.get(card.id) ?? [];
-        const { card: st, steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? collection.createdAt, settings.fsrsParams);
-        const suspended = card.retiredAt !== null;
-        let type = 0, queue = 0, due = 0, ivl = 0, factor = 0, left = 0, data = "";
-        if (steps.length === 0) {
-          due = ++newPosition;
-        } else {
-          data = JSON.stringify({
-            s: Math.round(st.stability * 10000) / 10000,
-            d: Math.round(st.difficulty * 1000) / 1000,
-            dr: settings.desiredRetention,
-            decay: fsrsDecay(settings.fsrsParams),
-            lrt: Math.floor((st.last_review?.getTime() ?? now) / 1000),
-          });
-          if (st.state === State.Review) {
-            type = 2; queue = 2; ivl = Math.max(1, st.scheduled_days); factor = 2500;
-            due = daysBetween(crtMs, st.due.getTime(), settings.dayStartHour);
-            if (card.retiredAt === null && helpIsPending(card, reviews)) due = Math.min(due, 0); // help: due today
-          } else {
-            type = st.state === State.Relearning ? 3 : 1; queue = 1;
-            due = Math.floor(st.due.getTime() / 1000);
-            left = st.state === State.Relearning ? 1 : Math.max(1, 2 - st.learning_steps);
-            factor = st.state === State.Relearning ? 2500 : 0;
-          }
-          let lastIvl = 0;
-          for (const step of steps) {
-            const thisIvl = revlogIvl(step);
-            revlogRows.push([step.review.reviewedAt, card.ankiCardId, step.review.rating === "again" ? 1 : 3, thisIvl, lastIvl,
-              Math.round(step.after.difficulty * 100), Math.min(60_000, step.review.durationMs), revlogType(step.before.state)]);
-            lastIvl = thisIvl;
-          }
-        }
-        if (suspended) queue = -1;
-        insCard.run([card.ankiCardId, seg.ankiNoteId, collection.ankiDeckId, STAGE_ORD[card.stage], nowSec,
-          type, queue, due, ivl, factor, st.reps, st.lapses, left, data]);
-        cardCount++;
+      for (const card of (cardsBySegment.get(seg.id) ?? []).filter((c) => !isReferenceCard(c)).sort((a, b) => a.stage - b.stage)) {
+        writeCard(card, seg.ankiNoteId, collection, STAGE_ORD[card.stage as 1 | 2 | 3]);
       }
     });
+
+    // the reference card ("Text → Stelle") as a note of its own note type
+    const ref = refCardOf(collection);
+    if (ref && segments.length) {
+      const fields = refNoteFields(collection, segments);
+      const flds = REF_FIELD_NAMES.map((f) => fields[f]).join("\x1f");
+      const csum = parseInt(sha1Hex(fields.text.replace(/<[^>]*>/g, "")).slice(0, 8), 16);
+      insNote.run([collection.ankiRefNoteId!, collection.ankiRefGuid!, REF_NOTETYPE_ID, nowSec, flds, fields.reference, csum]);
+      noteCount++;
+      writeCard(ref, collection.ankiRefNoteId!, collection, 0);
+    }
   }
   // revlog ids are review timestamps (ms) and must be unique: assign them in chronological order.
   revlogRows.sort((a, b) => a[0] - b[0]);

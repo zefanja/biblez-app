@@ -7,6 +7,8 @@ import {
   clampReciteLines,
   DEFAULT_RECITE_LINES,
   DEFAULT_SETTINGS,
+  isReferenceCard,
+  REFERENCE_STAGE,
   STAGES,
   type AnswerMode,
   type Card,
@@ -74,6 +76,8 @@ export function createCollection(
     createdAt: now,
     ankiDeckId: nextAnkiId(now),
     reciteLines: clampReciteLines(input.reciteLines ?? settings.reciteLines ?? DEFAULT_RECITE_LINES),
+    ankiRefNoteId: null,
+    ankiRefGuid: null,
   };
   const segments: Segment[] = [];
   const cards: Card[] = [];
@@ -104,7 +108,40 @@ export function createCollection(
       }
     });
   });
+  // single verses also ask the other way round: text → reference
+  if (kind === "verse" && collection.learnReference) cards.push(addReferenceCard(collection, segments, now, settings));
   return { collection, segments, cards };
+}
+
+/**
+ * Gives a collection its reference card ("Text → Welche Stelle?") and the Anki
+ * ids of its reference note. Locked until every chunk has reached stage 3
+ * (in Anki mode active right away).
+ */
+export function addReferenceCard(collection: Collection, segments: Segment[], now: number, settings: Settings = DEFAULT_SETTINGS): Card {
+  const first = segments[0];
+  if (!first) throw new Error(`collection ${collection.id} has no segments`);
+  collection.ankiRefNoteId = nextAnkiId(now);
+  collection.ankiRefGuid = ankiGuid();
+  return {
+    id: uid(now),
+    segmentId: first.id,
+    stage: REFERENCE_STAGE,
+    ankiCardId: nextAnkiId(now),
+    unlockedAt: settings.allStagesAtOnce ? now : null,
+    retiredAt: null,
+  };
+}
+
+/** True when every chunk's stage-3 card has been unlocked: then the reference card may start. */
+export function referenceReady(cards: readonly Card[]): boolean {
+  const stage3 = new Map<string, boolean>();
+  for (const c of cards) {
+    if (isReferenceCard(c)) continue;
+    if (!stage3.has(c.segmentId)) stage3.set(c.segmentId, false);
+    if (c.stage === 3 && c.unlockedAt !== null) stage3.set(c.segmentId, true);
+  }
+  return stage3.size > 0 && [...stage3.values()].every(Boolean);
 }
 
 // ------------------------------------------------------------------ status
@@ -130,6 +167,10 @@ interface SnapshotIndex {
   cardCount: number;
   cardById: Map<string, Card>;
   cardsBySegment: Map<string, Card[]>;
+  /** Built lazily from segments (see cardsOfCollection). */
+  segments: Segment[] | null;
+  segmentCount: number;
+  collectionOfSegment: Map<string, string>;
 }
 const indexes = new WeakMap<Snapshot, SnapshotIndex>();
 
@@ -142,7 +183,10 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 function snapshotIndex(snapshot: Snapshot): SnapshotIndex {
   let idx = indexes.get(snapshot);
   if (!idx) {
-    idx = { reviews: [], reviewCount: 0, reviewsByCard: new Map(), cards: [], cardCount: 0, cardById: new Map(), cardsBySegment: new Map() };
+    idx = {
+      reviews: [], reviewCount: 0, reviewsByCard: new Map(), cards: [], cardCount: 0, cardById: new Map(), cardsBySegment: new Map(),
+      segments: null, segmentCount: 0, collectionOfSegment: new Map(),
+    };
     indexes.set(snapshot, idx);
   }
   // Reviews are append-only: a grown array only needs its new entries indexed.
@@ -162,7 +206,28 @@ function snapshotIndex(snapshot: Snapshot): SnapshotIndex {
     idx.cardsBySegment = new Map();
     for (const c of snapshot.cards) push(idx.cardsBySegment, c.segmentId, c);
   }
+  if (idx.segments !== snapshot.segments || idx.segmentCount !== snapshot.segments.length) {
+    idx.segments = snapshot.segments;
+    idx.segmentCount = snapshot.segments.length;
+    idx.collectionOfSegment = new Map(snapshot.segments.map((s) => [s.id, s.collectionId]));
+  }
   return idx;
+}
+
+/** Collection a card belongs to (via its segment). */
+export function collectionOfCard(snapshot: Snapshot, card: Card): string | undefined {
+  return snapshotIndex(snapshot).collectionOfSegment.get(card.segmentId);
+}
+
+/** All cards of a collection: the chunks' stage cards and the reference card, if any. */
+export function cardsOfCollection(snapshot: Snapshot, collectionId: string): Card[] {
+  const idx = snapshotIndex(snapshot);
+  return snapshot.segments.filter((s) => s.collectionId === collectionId).flatMap((s) => idx.cardsBySegment.get(s.id) ?? []);
+}
+
+/** The collection's reference card ("Text → Welche Stelle?"), if it has one. */
+export function referenceCardOf(snapshot: Snapshot, collectionId: string): Card | undefined {
+  return cardsOfCollection(snapshot, collectionId).find(isReferenceCard);
 }
 
 const NO_REVIEWS: readonly Review[] = [];
@@ -242,7 +307,7 @@ export function applyReview(
   const changedCards: Card[] = [];
   let unlockedStage: Stage | null = null;
 
-  if (!settings.allStagesAtOnce && card.stage < 3 && card.retiredAt === null) {
+  if (!settings.allStagesAtOnce && !isReferenceCard(card) && card.stage < 3 && card.retiredAt === null) {
     const graduated = status.fsrs.state === State.Review && status.fsrs.stability >= settings.unlockStabilityDays;
     if (graduated) {
       const next = cardsOfSegment(snapshot, card.segmentId).find((c) => c.stage === card.stage + 1);
@@ -251,7 +316,14 @@ export function applyReview(
         card.retiredAt = now;
         card.helpSince = null;
         changedCards.push(next, card);
-        unlockedStage = next.stage;
+        unlockedStage = next.stage as Stage;
+        // the last chunk reaching stage 3 lets the reference card start (tomorrow, like a stage)
+        const collectionId = collectionOfCard(snapshot, card);
+        const ref = collectionId ? referenceCardOf(snapshot, collectionId) : undefined;
+        if (ref && ref.unlockedAt === null && next.stage === 3 && referenceReady(cardsOfCollection(snapshot, collectionId!))) {
+          ref.unlockedAt = next.unlockedAt;
+          changedCards.push(ref);
+        }
       } else if (next && next.retiredAt === null) {
         // a stage brought back as help: it sits again, so it rests again
         card.retiredAt = now;
@@ -289,7 +361,7 @@ export function undoReview(snapshot: Snapshot, reviewId: string, previous: reado
  */
 export function fallbackCandidate(snapshot: Snapshot, cardId: string): Card | null {
   const card = snapshotIndex(snapshot).cardById.get(cardId);
-  if (!card || card.stage === 1) return null;
+  if (!card || card.stage === 1 || isReferenceCard(card)) return null;
   const reviews = reviewsOf(snapshot, cardId).sort((a, b) => a.reviewedAt - b.reviewedAt);
   const lastTwo = reviews.slice(-2);
   if (lastTwo.length < 2 || lastTwo.some((r) => r.rating !== "again")) return null;
@@ -315,10 +387,13 @@ export function reactivate(card: Card, now: number = Date.now()): Card {
 export function applyStageMode(snapshot: Snapshot, settings: Settings, now: number = Date.now()): Card[] {
   const changed: Card[] = [];
   const idx = snapshotIndex(snapshot);
-  for (const cards of idx.cardsBySegment.values()) {
+  const references: Card[] = [];
+  for (const segmentCards of idx.cardsBySegment.values()) {
+    const cards = segmentCards.filter((c) => !isReferenceCard(c));
+    references.push(...segmentCards.filter(isReferenceCard));
     const reviewed = (c: Card) => (idx.reviewsByCard.get(c.id)?.length ?? 0) > 0;
     const studied = cards.filter(reviewed).sort((a, b) => b.stage - a.stage)[0];
-    let active: Stage = studied?.stage ?? 1;
+    let active = (studied?.stage ?? 1) as Stage;
     if (studied && active < 3) {
       const st = cardStatus(snapshot, studied, now, settings);
       if (st.fsrs.state === State.Review && st.fsrs.stability >= settings.unlockStabilityDays) active = (active + 1) as Stage;
@@ -344,6 +419,19 @@ export function applyStageMode(snapshot: Snapshot, settings: Settings, now: numb
       card.helpSince = null;
       if ([card.unlockedAt, card.retiredAt, card.helpSince].join() !== before) changed.push(card);
     }
+  }
+  // reference cards: active in Anki mode, once studied, or once every chunk has reached stage 3
+  for (const ref of references) {
+    const before = [ref.unlockedAt, ref.retiredAt].join();
+    const collectionId = collectionOfCard(snapshot, ref);
+    const first = idx.reviewsByCard.get(ref.id)?.reduce((m, r) => Math.min(m, r.reviewedAt), Infinity);
+    ref.retiredAt = null;
+    ref.helpSince = null;
+    if (settings.allStagesAtOnce) ref.unlockedAt ??= now;
+    else if (first !== undefined && Number.isFinite(first)) ref.unlockedAt ??= first;
+    else if (collectionId && referenceReady(cardsOfCollection(snapshot, collectionId))) ref.unlockedAt ??= nextDayStart(now, settings.dayStartHour);
+    else ref.unlockedAt = null;
+    if ([ref.unlockedAt, ref.retiredAt].join() !== before) changed.push(ref);
   }
   return changed;
 }
@@ -437,10 +525,10 @@ export function buildQueue(snapshot: Snapshot, now: number = Date.now(), setting
   later.sort((a, b) => a.due - b.due);
   fresh.sort(byOrder);
 
-  // Stage-1 new cards are limited per day; newly unlocked higher stages are not.
+  // Stage-1 new cards are limited per day; newly unlocked higher stages (and reference cards) are not.
   let budget = newLeftToday;
   const newCards = fresh.filter((s) => {
-    if (s.card.stage > 1 || settings.allStagesAtOnce) return true;
+    if (s.card.stage !== 1 || settings.allStagesAtOnce) return true;
     if (budget <= 0) return false;
     budget--;
     return true;
@@ -449,22 +537,30 @@ export function buildQueue(snapshot: Snapshot, now: number = Date.now(), setting
   // At most one card per segment per day (no siblings), lower stage first.
   const seen = new Set<string>();
   const cardById = snapshotIndex(snapshot).cardById;
-  const reviewedToday = new Set(
-    snapshot.reviews
-      .filter((r) => r.reviewedAt >= todayStart)
-      .map((r) => cardById.get(r.cardId)?.segmentId),
-  );
+  const todaysCards = snapshot.reviews.filter((r) => r.reviewedAt >= todayStart).map((r) => cardById.get(r.cardId)).filter((c): c is Card => !!c);
+  const reviewedToday = new Set(todaysCards.filter((c) => !isReferenceCard(c)).map((c) => c.segmentId));
   const pick = (list: CardStatus[], allowReviewedToday: boolean) =>
     list.filter((s) => {
-      const segId = s.card.segmentId;
-      if (seen.has(segId)) return false;
-      if (!allowReviewedToday && reviewedToday.has(segId) && s.isNew) return false;
-      seen.add(segId);
+      const key = isReferenceCard(s.card) ? s.card.id : s.card.segmentId;
+      if (seen.has(key)) return false;
+      if (!allowReviewedToday && reviewedToday.has(key) && s.isNew) return false;
+      seen.add(key);
       return true;
     });
 
   const nowList = [...pick(learningNow, true), ...pick(dueReviews, true), ...pick(newCards, false), ...pick(learnAhead, true)];
-  return { now: nowList, later: pick(later, true), newLeftToday, braked };
+  const laterList = pick(later, true);
+
+  // The reference card shows the whole text: it waits for a day on which no chunk
+  // of its collection is studied (or was studied), so it never gives the answer away.
+  const collectionOf = (c: Card) => segById.get(c.segmentId)?.collectionId;
+  const busy = new Set<string | undefined>([
+    ...todaysCards.filter((c) => !isReferenceCard(c)).map(collectionOf),
+    ...[...nowList, ...laterList].filter((s) => !isReferenceCard(s.card)).map((s) => collectionOf(s.card)),
+  ]);
+  const refReviewedToday = new Set(todaysCards.filter(isReferenceCard).map((c) => c.id));
+  const free = (s: CardStatus) => !isReferenceCard(s.card) || refReviewedToday.has(s.card.id) || !busy.has(collectionOf(s.card));
+  return { now: nowList.filter(free), later: laterList.filter(free), newLeftToday, braked };
 }
 
 // ---------------------------------------------------------------- progress
@@ -484,6 +580,8 @@ export interface CollectionProgress {
   verses: VerseProgress[];
   dueToday: number;
   nextDue: number | null;
+  /** The reference card ("Text → Welche Stelle?"): null = the collection has none. */
+  reference: { active: boolean; safe: boolean } | null;
 }
 
 export function collectionProgress(
@@ -507,11 +605,11 @@ export function collectionProgress(
     let safe = true;
     let progressSum = 0;
     for (const seg of segs) {
-      const cards = cardsOfSegment(snapshot, seg.id).filter((c) => c.unlockedAt !== null && c.retiredAt === null);
+      const cards = cardsOfSegment(snapshot, seg.id).filter((c) => !isReferenceCard(c) && c.unlockedAt !== null && c.retiredAt === null);
       const current = cards.sort((a, b) => a.stage - b.stage)[0];
       if (!current) continue;
       const st = cardStatus(snapshot, current, now, settings);
-      if (current.stage < minStage) minStage = current.stage;
+      if (current.stage < minStage) minStage = current.stage as Stage;
       const stability = st.isNew ? 0 : st.fsrs.stability;
       const target = current.stage === 3 ? settings.safeStabilityDays : settings.unlockStabilityDays;
       if (current.stage < 3 || stability < settings.safeStabilityDays) safe = false;
@@ -523,7 +621,17 @@ export function collectionProgress(
     }
     verses.push({ verseNumber, stage: minStage, safe, progress: progressSum / segs.length });
   }
-  return { collection, verses, dueToday, nextDue };
+  const ref = referenceCardOf(snapshot, collectionId);
+  let reference: CollectionProgress["reference"] = null;
+  if (ref) {
+    const st = cardStatus(snapshot, ref, now, settings);
+    reference = { active: st.active, safe: !st.isNew && st.fsrs.state === State.Review && st.fsrs.stability >= settings.safeStabilityDays };
+    if (st.active) {
+      if (st.isNew || st.due < tomorrow) dueToday++;
+      else nextDue = nextDue === null ? st.due : Math.min(nextDue, st.due);
+    }
+  }
+  return { collection, verses, dueToday, nextDue, reference };
 }
 
 export interface Overview {

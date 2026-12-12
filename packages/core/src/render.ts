@@ -1,18 +1,25 @@
 // What a card looks like in the app (stage → prompt).
 
 import type { Snapshot } from "./engine";
-import { reciteLinesOf, type Card, type Collection, type Segment, type Stage } from "./model";
+import { isReferenceCard, reciteLinesOf, type Card, type CardStage, type Collection, type Segment, type Stage } from "./model";
 import { firstLetters, maskLastLetters } from "./text/words";
 
 export interface CardFace {
   collection: Collection;
   segment: Segment;
-  stage: Stage;
-  /** e.g. "Johannes 3,16c" or "Psalm 23 · Vers 4b" */
+  /** 1–3, or REFERENCE_STAGE (0) for the reference card ("Text → Welche Stelle?"). */
+  stage: CardStage;
+  /**
+   * e.g. "Johannes 3,16c" or "Psalm 23 · Vers 4b". On the reference card this
+   * is the answer and must stay hidden until revealed.
+   */
   reference: string;
   /** Up to two previous segments, as context. */
   context: string[];
-  /** Hint shown before revealing; null on stage 3 (recall from context/reference only). */
+  /**
+   * Hint shown before revealing; null on stage 3 (recall from context/reference only).
+   * On the reference card: the whole text of the collection.
+   */
   prompt: string | null;
   /** All answer lines joined with spaces. */
   answer: string;
@@ -43,12 +50,25 @@ export function stageHint(stage: Stage, text: string): string | null {
   return null;
 }
 
+/** The whole text of a collection, verse numbers in front of each verse of a passage. */
+export function collectionText(collection: Collection, segments: Segment[]): string {
+  return segments
+    .map((s, i) => (collection.kind === "passage" && (i === 0 || segments[i - 1]!.verseNumber !== s.verseNumber) ? `${s.verseNumber} ${s.text}` : s.text))
+    .join(" ");
+}
+
 export function cardFace(snapshot: Snapshot, card: Card): CardFace {
   const segment = snapshot.segments.find((s) => s.id === card.segmentId);
   if (!segment) throw new Error(`segment missing for card ${card.id}`);
   const collection = snapshot.collections.find((c) => c.id === segment.collectionId);
   if (!collection) throw new Error(`collection missing for segment ${segment.id}`);
   const all = segmentsOf(snapshot, collection.id);
+  if (isReferenceCard(card)) {
+    return {
+      collection, segment, stage: card.stage, reference: collection.title, context: [],
+      prompt: collectionText(collection, all), answer: collection.title, answerLines: [collection.title],
+    };
+  }
   const idx = all.findIndex((s) => s.id === segment.id);
   const win = reciteWindow(all, idx, reciteLinesOf(collection));
   const answerLines = card.stage === 3 ? win.answer.map((s) => s.text) : [segment.text];
@@ -58,7 +78,7 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
     stage: card.stage,
     reference: segmentReference(collection, segment, all.length),
     context: win.before.map((s) => s.text),
-    prompt: stageHint(card.stage, segment.text),
+    prompt: stageHint(card.stage as Stage, segment.text),
     answer: answerLines.join(" "),
     answerLines,
   };

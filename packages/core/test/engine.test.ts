@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyReview, applyStageMode, buildQueue, cardFace, cardStatus, collectionProgress, createCollection, DEFAULT_SETTINGS, emptySnapshot,
-  fallbackCandidate, nextDayStart, overview, reactivate, replay, SAMPLES, type Snapshot,
+  fallbackCandidate, nextDayStart, overview, reactivate, replay, SAMPLES, REFERENCE_STAGE, referenceCardOf, isReferenceCard, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -37,9 +37,11 @@ describe("collections", () => {
     const snap = setup();
     expect(snap.collections[0]!.kind).toBe("verse");
     expect(snap.segments.map((s) => s.part)).toEqual(["a", "b", "c", "d", "e"]);
-    expect(snap.cards).toHaveLength(15);
+    // 5 × 3 stage cards + the locked reference card of the single verse
+    expect(snap.cards).toHaveLength(16);
+    expect(snap.cards.filter((c) => c.stage === REFERENCE_STAGE)).toEqual([expect.objectContaining({ unlockedAt: null, segmentId: snap.segments[0]!.id })]);
     expect(snap.cards.filter((c) => c.unlockedAt !== null).every((c) => c.stage === 1)).toBe(true);
-    expect(new Set(snap.cards.map((c) => c.ankiCardId)).size).toBe(15);
+    expect(new Set(snap.cards.map((c) => c.ankiCardId)).size).toBe(16);
   });
 
   it("renders stage prompts with context", () => {
@@ -255,5 +257,57 @@ describe("cached card state", () => {
     const own = replay(snap.reviews.filter((r) => r.cardId === c.id), 0.9, c.unlockedAt!, params).card.due.getTime();
     expect(cardStatus(snap, c, T0 + 5 * DAY, { ...DEFAULT_SETTINGS, fsrsParams: params }).due).toBe(own);
     expect(own).not.toBe(cardStatus(snap, c, T0 + 5 * DAY).due);
+  });
+});
+
+describe("reference card (text → reference)", () => {
+  it("starts the day after the last chunk reached stage 3, and only once no chunk is studied that day", () => {
+    const snap = setup();
+    const ref = referenceCardOf(snap, snap.collections[0]!.id)!;
+    expect(ref).toBeDefined();
+    expect(fallbackCandidate(snap, ref.id)).toBeNull();
+    let unlockedOn: number | null = null;
+    for (let d = 0; d < 120 && ref.unlockedAt === null; d++) {
+      studyDay(snap, T0 + d * DAY);
+      if (ref.unlockedAt !== null) unlockedOn = d;
+    }
+    expect(unlockedOn).not.toBeNull();
+    // unlocked together with the last stage 3, so the chunks all sit on stage 3
+    expect(snap.cards.filter((c) => c.stage === 3).every((c) => c.unlockedAt !== null)).toBe(true);
+    // … from the same (next) day on as the last chunk's stage 3
+    expect(ref.unlockedAt).toBe(Math.max(...snap.cards.filter((c) => c.stage === 3).map((c) => c.unlockedAt!)));
+    expect(ref.unlockedAt).toBeGreaterThan(T0 + unlockedOn! * DAY);
+    // it is studied on some later day, never on a day with chunk reviews of the verse
+    let studied = false;
+    for (let d = unlockedOn! + 1; d < unlockedOn! + 60 && !studied; d++) {
+      const day = T0 + d * DAY;
+      const q = buildQueue(snap, day);
+      const withRef = q.now.some((s) => s.card.id === ref.id);
+      if (withRef) {
+        expect(q.now.some((s) => !isReferenceCard(s.card))).toBe(false);
+        studied = true;
+      }
+      studyDay(snap, day);
+    }
+    expect(studied).toBe(true);
+    // it counts as due in the collection's progress, not as a stage of a verse
+    const progress = collectionProgress(snap, snap.collections[0]!.id, T0 + 200 * DAY);
+    expect(progress.reference).toMatchObject({ active: true });
+    expect(progress.verses.every((v) => v.stage === 3)).toBe(true);
+  });
+
+  it("follows the stage mode: active in Anki mode, locked again before stage 3", () => {
+    const snap = setup();
+    const ref = referenceCardOf(snap, snap.collections[0]!.id)!;
+    applyStageMode(snap, { ...DEFAULT_SETTINGS, allStagesAtOnce: true }, T0);
+    expect(ref.unlockedAt).toBe(T0);
+    applyStageMode(snap, DEFAULT_SETTINGS, T0);
+    expect(ref.unlockedAt).toBeNull();
+  });
+
+  it("only single verses get one; passages don't", () => {
+    const passage = createCollection({ title: "Ps 23,1-2", verses: [{ number: "1", text: "Der HERR ist mein Hirte, mir wird nichts mangeln." }, { number: "2", text: "Er weidet mich auf grüner Aue." }] }, T0);
+    expect(passage.cards.some(isReferenceCard)).toBe(false);
+    expect(passage.collection.ankiRefNoteId).toBeNull();
   });
 });

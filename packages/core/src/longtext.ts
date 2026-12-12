@@ -5,7 +5,7 @@
 
 import { applyReview, buildQueue, cardsOfSegment, reviewsOf, type CardStatus, type Queue, type Snapshot } from "./engine";
 import { uid } from "./ids";
-import { DEFAULT_SETTINGS, type AnswerMode, type Card, type Rating, type Review, type Settings, type SimilarPair } from "./model";
+import { DEFAULT_SETTINGS, isReferenceCard, type AnswerMode, type Card, type Rating, type Review, type Settings, type SimilarPair } from "./model";
 import { segmentsOf } from "./render";
 import { State } from "./scheduler/fsrs";
 
@@ -57,7 +57,8 @@ export function chunksToMemorize(snapshot: Snapshot, collectionId: string, now: 
 export function dueForRecitation(snapshot: Snapshot, now: number = Date.now(), settings: Settings = DEFAULT_SETTINGS): Map<string, CardStatus> {
   const queue = buildQueue(snapshot, now, settings);
   const map = new Map<string, CardStatus>();
-  for (const s of queue.now) if (!s.isNew) map.set(s.card.segmentId, s);
+  // reciting says the text, it does not answer the reference card
+  for (const s of queue.now) if (!s.isNew && !isReferenceCard(s.card)) map.set(s.card.segmentId, s);
   return map;
 }
 

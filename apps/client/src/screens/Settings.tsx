@@ -65,6 +65,7 @@ export function SettingsScreen() {
       const notes = [
         r.skippedDuplicates ? t("ankiImportSkipped", { n: r.skippedDuplicates }) : "",
         r.ignoredTableCards ? t("ankiImportTable", { n: r.ignoredTableCards }) : "",
+        r.convertedNotes ? t("ankiImportConverted", { n: r.convertedNotes }) : "",
         r.fsrs ? t("ankiImportFsrs", { preset: r.fsrs.preset, r: Math.round(r.fsrs.desiredRetention * 100) }) : "",
         r.fsrsParamsMissing ? t("ankiImportFsrsMissing") : "",
       ].filter(Boolean).join("\n");

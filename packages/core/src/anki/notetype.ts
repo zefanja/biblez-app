@@ -128,3 +128,26 @@ export function notetypeJson(deckId: number, nowSec: number, id: number = NOTETY
     vers: [],
   };
 }
+
+// ------------------------------------------------- reference card ("Text → Stelle")
+// BibleZ's own small note type for a collection's reference card: the whole
+// text on the front, the reference on the back. One note (and card) per collection.
+
+export const REF_NOTETYPE_NAME = "BibleZ Stelle";
+export const REF_NOTETYPE_ID = 1731000000004;
+export const REF_FIELD_NAMES = ["text", "reference", "title", "id"] as const;
+export type RefFieldName = (typeof REF_FIELD_NAMES)[number];
+
+const REF_FRONT = '<div id="card">\n<div class="front">{{text}}</div>\n</div>';
+const REF_BACK = '{{FrontSide}}\n<br>\n<hr id="answer">\n<div class="back">{{reference}}</div>';
+
+export function refNotetypeJson(deckId: number, nowSec: number): Record<string, unknown> {
+  return {
+    ...notetypeJson(deckId, nowSec, REF_NOTETYPE_ID),
+    name: REF_NOTETYPE_NAME,
+    sortf: REF_FIELD_NAMES.indexOf("reference"),
+    tmpls: [{ name: "Text → Stelle", ord: 0, qfmt: REF_FRONT, afmt: REF_BACK, bqfmt: "", bafmt: "", did: null, bfont: "", bsize: 0 }],
+    flds: REF_FIELD_NAMES.map((name, ord) => ({ name, ord, sticky: false, rtl: false, font: "Arial", size: 20, description: "", plainText: false, collapsed: false, excludeFromSearch: false })),
+    req: [[0, "all", [REF_FIELD_NAMES.indexOf("text")]]],
+  };
+}

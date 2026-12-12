@@ -73,6 +73,7 @@ async function main() {
     cards: result.cardCount,
     reviews: result.reviewCount,
     decks: snap.collections.map((c) => `BibleZ::${c.title}`),
+    referenceNotes: snap.collections.filter((c) => c.ankiRefNoteId != null).map((c) => ({ noteId: c.ankiRefNoteId, title: c.title })),
     stage3Generated: true,
     cardsDetail: cards,
   };

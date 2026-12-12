@@ -1,7 +1,7 @@
 import initSqlJs from "sql.js";
 import { unzipSync, strFromU8 } from "fflate";
 import { describe, expect, it } from "vitest";
-import { exportApkg, NOTETYPE_ID, noteFields, createCollection, SAMPLES, segmentsOf, emptySnapshot } from "../src";
+import { exportApkg, NOTETYPE_ID, REF_NOTETYPE_ID, noteFields, createCollection, SAMPLES, segmentsOf, emptySnapshot } from "../src";
 import { simulate } from "../scripts/export-sample";
 
 describe("Anki export", async () => {
@@ -18,8 +18,11 @@ describe("Anki export", async () => {
     expect(strFromU8(files.media!)).toBe("{}");
   });
 
-  it("exports every segment, card and review", () => {
-    expect(noteCount).toBe(snap.segments.length);
+  it("exports every segment, card and review (plus one reference note per single verse)", () => {
+    const refs = snap.collections.filter((c) => c.ankiRefNoteId != null).length;
+    expect(refs).toBeGreaterThan(0);
+    expect(noteCount).toBe(snap.segments.length + refs);
+    expect(one(`select count() from notes where mid = ${REF_NOTETYPE_ID}`)[0]![0]).toBe(refs);
     expect(cardCount).toBe(snap.cards.length);
     expect(reviewCount).toBe(snap.reviews.length);
     expect(one("select count() from revlog")[0]![0]).toBe(snap.reviews.length);

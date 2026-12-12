@@ -78,6 +78,11 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 Anki-Karte. Neue Übungsformen kommen deshalb als neuer **Antwortmodus**
 dazu, nicht als neue Karte. So bleibt der Export immer verlustfrei.
 
+*Ausnahme (2026-12-12):* Die **Stellen-Karte** („Text → Welche Stelle?“, siehe 4.7)
+ist eine eigene Karte. Sie gehört nicht zu einem Abschnitt, sondern zur
+Sammlung, und ist in Anki eine eigene Notiz im Notiztyp „BibleZ Stelle“.
+Die Regel „eine geplante Karte = eine Anki-Karte“ gilt also weiter.
+
 ---
 
 ## 4. Lernkonzept
@@ -169,6 +174,53 @@ Wiederholungen schreiben: eine pro Abschnitt, auf die gerade aktive Karte,
 und nur, wenn diese Karte fällig ist. Es entstehen keine neuen Karten.
 Erster Schritt ist das Abhören; Spracherkennung folgt später. Details: `02-lernmodell-lange-texte.md`.
 
+### 4.7 Stellen-Karte und einfache Karten aus Anki
+
+*Entschieden am 2026-12-12.*
+
+**Stellen-Karte („Text → Welche Stelle?“):**
+- Eine Karte pro Sammlung. Vorderseite: der ganze Text, Rückseite: die Stelle.
+- Jeder **Einzelvers** bekommt sie (Abschnitte mit mehreren Versen vorerst
+  nicht; aus Anki umgewandelte einfache Karten immer).
+- Sie steht außerhalb der Hilfestufen und wird freigeschaltet, wenn **alle
+  Abschnitte Stufe 3 erreicht haben** (ab dem nächsten Tag, wie eine Stufe).
+  Im Anki-Modus ist sie sofort aktiv.
+- Sie zeigt den ganzen Text und würde damit die Antwort verraten. Deshalb
+  kommt sie **nur an Tagen, an denen kein Abschnitt dieser Sammlung geübt
+  wird oder wurde**.
+- Abhören und Rezitieren bewerten sie nie.
+- Antwortmodus: Aufdecken und selbst bewerten. Später denkbar: Stelle tippen.
+- Anki: eigener Notiztyp „BibleZ Stelle“ (Felder `text`, `reference`,
+  `title`, `id`), eine Vorlage, feste ID. Beim Re-Import wird die Notiz am
+  Titel der Sammlung wiedererkannt und behält IDs und Verlauf.
+- Technik: gespeichert als Karte mit `stage = 0` am ersten Abschnitt der
+  Sammlung; Notiz-ID und GUID stehen an der Sammlung (`anki_ref_note_id`, `anki_ref_guid`).
+
+**Einfache Karten aus Anki (Vorder-/Rückseite):**
+- Erkannt wird jede Notiz, bei der **genau ein Feld eine Bibelstelle** ist
+  (Stellen-Parser, höchstens 40 Zeichen, Zusätze in Klammern wie „(Luther)“
+  werden ignoriert) und ein anderes Feld mindestens drei Wörter Text enthält.
+  Lückentext-Notizen (Cloze) werden nicht umgewandelt.
+- Der Text wird **umgewandelt wie eine neu angelegte Sammlung**: Versnummer
+  vorne und eine Stelle in Klammern hinten entfernt, Abschnitte, Anfangsbuchstaben,
+  Wortenden. Bei Bereichen (z. B. „Röm 12,1-2“) mit Versnummern im Text
+  entsteht ein Abschnitt mit mehreren Versen.
+- Die Richtung jeder Anki-Karte ergibt sich aus ihrer Vorlage (welches Feld
+  die Vorderseite zeigt):
+  - **Stelle → Text:** Der Verlauf geht auf die **Stufe-3-Karte jedes
+    Abschnitts** über. Stufe 3 ist dann aktiv, Stufe 1 und 2 ruhen. So behält
+    ein bekannter Vers seinen Rhythmus, und neue Abschnitts-Karten überschwemmen
+    nicht den ersten Tag.
+  - **Text → Stelle:** Der Verlauf geht auf die **Stellen-Karte** über, die
+    dann sofort aktiv ist.
+  - Ohne Verlauf beginnt der Vers ganz normal auf Stufe 1.
+- **Kein 1:1-Export** (mit dem Nutzer so vereinbart): BibleZ exportiert
+  Abschnitts-Notizen („Bible Memorizer“) und eine Stellen-Notiz mit neuen
+  IDs. Die ursprüngliche Notiz wird nicht wieder geschrieben; wer zurück
+  nach Anki geht, löscht die alten einfachen Notizen dort selbst.
+- Die GUID der ursprünglichen Notiz wird gespeichert (`anki_source_guid`),
+  damit ein zweiter Import sie nicht noch einmal umwandelt.
+
 ---
 
 ## 5. Bibeltexte
@@ -226,6 +278,7 @@ ausliefern oder bei Bedarf herunterladen.
 | FSRS-Zustand | `cards.type/queue/due/ivl/reps/lapses` + `cards.data` = `{"s":…, "d":…}` |
 | Wiederholung | `revlog` (id = Zeitstempel in ms, ease 1–4, ivl, time in ms, type) |
 | Noch nicht freigeschaltete Karte | neue Karte (type 0) |
+| Stellen-Karte (4.7) | eigene Notiz vom Typ „BibleZ Stelle“ (ord 0) im Deck der Sammlung |
 
 Die HTML-Felder (`table`, `front`, `back`, `first_letters` …) werden **erst
 beim Export** aus den Daten erzeugt. In der App liegen nur strukturierte Daten.
@@ -276,11 +329,12 @@ Ursprüngliche Fragen:
 ```
 translation   (id, name, language, license, versification, source_url)
 collection    (id, title, kind[verse|passage], translation_id?, source[bundled|custom],
-               learn_reference,
+               learn_reference, anki_ref_note_id?, anki_ref_guid?, anki_source_guid?,
                anki_deck_id, owner_id, created_at, updated_at, deleted_at)
 segment       (id, collection_id, position, verse_number, part_letter, text,
                anki_note_id, anki_guid, updated_at, deleted_at)
 card          (id, segment_id, card_type[1..4], anki_card_id, unlocked_at,
+               -- stage 0 = Stellen-Karte der Sammlung (am ersten Abschnitt), siehe 4.7
                -- Cache, jederzeit aus review berechenbar:
                state, due, stability, difficulty, reps, lapses, last_review)
 review        (id[ULID], card_id, reviewed_at, rating[1..4], answer_mode,
@@ -381,6 +435,7 @@ mit echten Lerndaten überprüfen.
 
 - [x] Freie Übersetzungen (6) + Stellenangaben-Parser + Vorschläge (15 bekannte Stellen)
 - [x] Import aus Anki (Bible-Memorizer-Karten mit Lernverlauf), Rundweg zurück nach Anki ohne Duplikate
+- [x] Einfache Verskarten (Stelle / Vers) aus Anki umwandeln, Stellen-Karte „Text → Stelle“ (4.7)
 
 **Als Nächstes:**
 1. NeÜ: Erlaubnis anfragen (optional)

@@ -140,6 +140,10 @@ h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .study-card { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; display: flex; flex-direction: column; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 24px; }
 .context { color: var(--context); }
 .answer { color: var(--accent); }
+/* answer line by line, verse number and part in front ("14c") */
+.answer-line { display: flex; gap: 12px; align-items: baseline; }
+.answer-line + .answer-line { margin-top: 4px; }
+.answer-tag { flex: none; position: relative; top: -0.2em; min-width: 2.6em; text-align: center; font-family: "Figtree", system-ui, sans-serif; font-size: 0.8rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; padding: 5px 7px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-strong); }
 .divider { height: 1px; background: var(--line); }
 
 .forecast { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; height: 72px; }

@@ -28,6 +28,11 @@ export interface CardFace {
    * after it (Collection.reciteLines in all), like the add-on's Card 4 ("back" field).
    */
   answerLines: string[];
+  /**
+   * Verse number and part of each answer line ("14c", "15a"), shown in front of
+   * the line; null when the collection is a single chunk (nothing to tell apart).
+   */
+  answerLabels: (string | null)[];
 }
 
 /** Context before and answer on stage 3, as in the add-on's "front"/"back" fields. */
@@ -42,6 +47,11 @@ export function segmentsOf(snapshot: Snapshot, collectionId: string): Segment[] 
 export function segmentReference(collection: Collection, segment: Segment, segmentCount: number): string {
   if (collection.kind === "verse") return segmentCount > 1 ? `${collection.title}${segment.part}` : collection.title;
   return `${collection.title} · ${segment.verseNumber}${segment.part}`;
+}
+
+/** "14c" for a chunk; null when the collection has only one chunk. */
+export function chunkTag(segment: Segment, segmentCount: number): string | null {
+  return segmentCount > 1 ? `${segment.verseNumber}${segment.part}` : null;
 }
 
 export function stageHint(stage: Stage, text: string): string | null {
@@ -66,12 +76,13 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
   if (isReferenceCard(card)) {
     return {
       collection, segment, stage: card.stage, reference: collection.title, context: [],
-      prompt: collectionText(collection, all), answer: collection.title, answerLines: [collection.title],
+      prompt: collectionText(collection, all), answer: collection.title, answerLines: [collection.title], answerLabels: [null],
     };
   }
   const idx = all.findIndex((s) => s.id === segment.id);
   const win = reciteWindow(all, idx, reciteLinesOf(collection));
-  const answerLines = card.stage === 3 ? win.answer.map((s) => s.text) : [segment.text];
+  const answerSegments = card.stage === 3 ? win.answer : [segment];
+  const answerLines = answerSegments.map((s) => s.text);
   return {
     collection,
     segment,
@@ -81,5 +92,6 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
     prompt: stageHint(card.stage as Stage, segment.text),
     answer: answerLines.join(" "),
     answerLines,
+    answerLabels: answerSegments.map((s) => chunkTag(s, all.length)),
   };
 }

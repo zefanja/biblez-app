@@ -8,7 +8,7 @@ export type Db = DatabaseSync;
  * Schema migrations, applied in order. Never edit a migration that has shipped:
  * add a new one. `PRAGMA user_version` holds the number applied.
  */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE user (
     id                  TEXT PRIMARY KEY,
@@ -93,6 +93,37 @@ const MIGRATIONS: string[] = [
   CREATE INDEX sync_row_seq ON sync_row(user_id, seq);
   CREATE INDEX sync_row_scope ON sync_row(user_id, scope);
   `,
+  // 3: role "groupadmin" (manages the groups they lead) and last activity. The CHECK on role can
+  // only change by rebuilding the table (runs with foreign keys off, see migrate()).
+  `
+  CREATE TABLE user_new (
+    id                  TEXT PRIMARY KEY,
+    username            TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name        TEXT NOT NULL,
+    email               TEXT,
+    role                TEXT NOT NULL CHECK (role IN ('admin', 'groupadmin', 'member')),
+    minor               INTEGER NOT NULL DEFAULT 0,
+    parental_consent_at INTEGER,
+    parental_consent_by TEXT,
+    note                TEXT NOT NULL DEFAULT '',
+    password_hash       TEXT,
+    disabled_at         INTEGER,
+    last_login_at       INTEGER,
+    created_at          INTEGER NOT NULL,
+    created_by          TEXT,
+    updated_at          INTEGER NOT NULL,
+    last_active_at      INTEGER   -- last request with a session (minutes precision)
+  );
+  INSERT INTO user_new (id, username, display_name, email, role, minor, parental_consent_at, parental_consent_by, note,
+                        password_hash, disabled_at, last_login_at, created_at, created_by, updated_at, last_active_at)
+    SELECT id, username, display_name, email, role, minor, parental_consent_at, parental_consent_by, note,
+           password_hash, disabled_at, last_login_at, created_at, created_by, updated_at,
+           MAX(COALESCE(last_login_at, 0), COALESCE((SELECT MAX(last_seen_at) FROM session s WHERE s.user_id = user.id), 0))
+    FROM user;
+  UPDATE user_new SET last_active_at = NULL WHERE last_active_at = 0;
+  DROP TABLE user;
+  ALTER TABLE user_new RENAME TO user;
+  `,
 ];
 
 export function openDb(path: string): Db {
@@ -106,11 +137,21 @@ export function openDb(path: string): Db {
 
 function migrate(db: Db) {
   const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  for (let v = row.user_version; v < MIGRATIONS.length; v++) {
-    tx(db, () => {
-      db.exec(MIGRATIONS[v]!);
-      db.exec(`PRAGMA user_version = ${v + 1}`);
-    });
+  if (row.user_version >= MIGRATIONS.length) return;
+  // Rebuilding a table (new table, copy, drop, rename) must not cascade into the tables that
+  // reference it: foreign keys are off while migrating (they can't change inside a transaction)
+  // and are checked before each commit.
+  db.exec("PRAGMA foreign_keys = OFF");
+  try {
+    for (let v = row.user_version; v < MIGRATIONS.length; v++) {
+      tx(db, () => {
+        db.exec(MIGRATIONS[v]!);
+        if (db.prepare("PRAGMA foreign_key_check").all().length) throw new Error(`migration ${v + 1} broke foreign keys`);
+        db.exec(`PRAGMA user_version = ${v + 1}`);
+      });
+    }
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
   }
 }
 

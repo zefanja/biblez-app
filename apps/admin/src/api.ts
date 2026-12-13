@@ -1,6 +1,6 @@
 // Types mirror apps/server/src/accounts.ts (JSON over /api).
 
-export type Role = "admin" | "member";
+export type Role = "admin" | "groupadmin" | "member";
 export type GroupRole = "leader" | "member";
 export type Status = "pending" | "active" | "disabled";
 
@@ -15,6 +15,8 @@ export interface User {
   parentalConsentAt: number | null;
   note: string;
   lastLoginAt: number | null;
+  lastActiveAt: number | null;
+  storage: { bytes: number; rows: number; collections: number };
   createdAt: number;
   updatedAt: number;
   setupExpiresAt: number | null;
@@ -32,7 +34,17 @@ export interface Group {
 }
 
 export interface GroupDetail extends Group {
-  members: { id: string; username: string; displayName: string; status: Status; role: GroupRole; addedAt: number }[];
+  members: {
+    id: string;
+    username: string;
+    displayName: string;
+    status: Status;
+    role: GroupRole;
+    addedAt: number;
+    /** null unless you manage the group */
+    lastActiveAt: number | null;
+    storageBytes: number | null;
+  }[];
 }
 
 export interface AuditEntry {
@@ -52,11 +64,13 @@ export interface Overview {
   pending: number;
   disabled: number;
   admins: number;
+  groupadmins: number;
   minors: number;
   groups: number;
   withoutGroup: number;
   expiredCodes: number;
   activeLast30: number;
+  storageBytes: number;
   recent: AuditEntry[];
 }
 

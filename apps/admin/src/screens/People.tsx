@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Access, type Group, type GroupRole, type Role } from "../api";
 import { go, useRoute, useSession } from "../App";
-import { formatDate, useLang, useT } from "../i18n";
+import { formatBytes, formatDate, useLang, useT } from "../i18n";
 import { AccessCard, Avatar, Dialog, ErrorNote, Field, Icon, RoleBadge, StatusBadge, suggestUsername, useLoad } from "../ui";
 
 const FILTERS = [
@@ -16,6 +16,7 @@ export function People() {
   const t = useT();
   const lang = useLang();
   const { me } = useSession();
+  const admin = me.role === "admin";
   const { query } = useRoute();
   const status = query.get("status") ?? "";
   const group = query.get("group") ?? "";
@@ -66,7 +67,7 @@ export function People() {
         </div>
         <select className="select" value={group} onChange={(e) => setQuery("group", e.target.value)} aria-label={t("colGroups")}>
           <option value="">{t("allGroups")}</option>
-          <option value="none">{t("noGroup")}</option>
+          {admin && <option value="none">{t("noGroup")}</option>}
           {groups.data?.groups.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
@@ -83,7 +84,8 @@ export function People() {
               <th>{t("colName")}</th>
               <th className="hide-sm">{t("colGroups")}</th>
               <th>{t("colStatus")}</th>
-              <th className="hide-sm">{t("colLastLogin")}</th>
+              <th className="hide-sm">{t("colLastActive")}</th>
+              <th className="hide-sm num">{t("colStorage")}</th>
             </tr>
           </thead>
           <tbody>
@@ -116,7 +118,10 @@ export function People() {
                 <td>
                   <StatusBadge status={u.status} />
                 </td>
-                <td className="hide-sm small muted">{u.lastLoginAt ? formatDate(lang, u.lastLoginAt) : t("never")}</td>
+                <td className="hide-sm small muted">{u.lastActiveAt ? formatDate(lang, u.lastActiveAt) : t("never")}</td>
+                <td className="hide-sm small muted num" title={t("storageDetail", { collections: u.storage.collections, rows: u.storage.rows })}>
+                  {u.storage.bytes ? formatBytes(lang, u.storage.bytes) : "–"}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -126,6 +131,7 @@ export function People() {
 
       {creating && (
         <NewPersonDialog
+          admin={admin}
           groups={groups.data?.groups ?? []}
           presetGroup={group && group !== "none" ? group : undefined}
           onClose={() => setQuery("new", "")}
@@ -141,7 +147,20 @@ export function People() {
   );
 }
 
-function NewPersonDialog({ groups, presetGroup, onClose, onCreated }: { groups: Group[]; presetGroup?: string; onClose: () => void; onCreated: (a: Access) => void }) {
+function NewPersonDialog({
+  admin,
+  groups,
+  presetGroup,
+  onClose,
+  onCreated,
+}: {
+  /** a groupadmin creates members of their own groups only */
+  admin: boolean;
+  groups: Group[];
+  presetGroup?: string;
+  onClose: () => void;
+  onCreated: (a: Access) => void;
+}) {
   const t = useT();
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
@@ -151,7 +170,8 @@ function NewPersonDialog({ groups, presetGroup, onClose, onCreated }: { groups: 
   const [minor, setMinor] = useState(false);
   const [consent, setConsent] = useState(false);
   const [note, setNote] = useState("");
-  const [picked, setPicked] = useState<Record<string, GroupRole>>(presetGroup ? { [presetGroup]: "member" } : {});
+  const preset = presetGroup ?? (!admin && groups.length === 1 ? groups[0]!.id : undefined);
+  const [picked, setPicked] = useState<Record<string, GroupRole>>(preset ? { [preset]: "member" } : {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -211,21 +231,26 @@ function NewPersonDialog({ groups, presetGroup, onClose, onCreated }: { groups: 
           <Field label={t("email")} hint={t("emailHint")} optional>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
           </Field>
-          <fieldset className="field">
-            <legend>{t("role")}</legend>
-            <label className="radio">
-              <input type="radio" name="role" checked={role === "member"} onChange={() => setRole("member")} />
-              <span>
-                <strong>{t("roleMember")}</strong> <span className="hint">{t("roleMemberHint")}</span>
-              </span>
-            </label>
-            <label className="radio">
-              <input type="radio" name="role" checked={role === "admin"} onChange={() => setRole("admin")} />
-              <span>
-                <strong>{t("roleAdmin")}</strong> <span className="hint">{t("roleAdminHint")}</span>
-              </span>
-            </label>
-          </fieldset>
+          {admin && (
+            <fieldset className="field">
+              <legend>{t("role")}</legend>
+              {(
+                [
+                  ["member", "roleMember", "roleMemberHint"],
+                  ["groupadmin", "roleGroupAdmin", "roleGroupAdminHint"],
+                  ["admin", "roleAdmin", "roleAdminHint"],
+                ] as const
+              ).map(([r, label, hint]) => (
+                <label key={r} className="radio">
+                  <input type="radio" name="role" checked={role === r} onChange={() => setRole(r)} />
+                  <span>
+                    <strong>{t(label)}</strong> <span className="hint">{t(hint)}</span>
+                  </span>
+                </label>
+              ))}
+              {role === "groupadmin" && <span className="hint">{t("roleGroupAdminNote")}</span>}
+            </fieldset>
+          )}
         </div>
 
         <fieldset className="field">

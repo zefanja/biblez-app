@@ -93,8 +93,8 @@ Einrichtungscode“ wählt man damit das eigene Passwort.
 
 Ablauf und Modell:
 
-- **Person anlegen** (nur Admins): Name, Benutzername, E-Mail (optional), Rolle
-  (Mitglied/Admin), Gruppen, Notiz. Bei Minderjährigen (unter 16) muss die
+- **Person anlegen** (Admins; Gruppenadmins nur Mitglieder ihrer Gruppen): Name,
+  Benutzername, E-Mail (optional), Rolle (Mitglied/Gruppenadmin/Admin), Gruppen, Notiz. Bei Minderjährigen (unter 16) muss die
   Einwilligung der Eltern bestätigt werden (Steckbrief §13).
 - Der Server erzeugt einen **Einrichtungscode** (12 Zeichen, 14 Tage gültig,
   einmal nutzbar, nur als SHA-256 gespeichert). Der Admin gibt ihn weiter
@@ -103,6 +103,14 @@ Ablauf und Modell:
   alle Geräte ab. **Deaktivieren** sperrt die Anmeldung, die Daten bleiben.
 - **Gruppen** mit Rollen *Leitung* / *Mitglied*. Leitungen sehen ihre Gruppen
   (nur lesend), Admins verwalten alles.
+- **Gruppenadmin** (Kontorolle): verwaltet die Gruppen, in denen er Leitung ist –
+  Gruppe umbenennen, Mitglieder aufnehmen/entfernen, Personen anlegen,
+  bearbeiten, Zugang zurücksetzen, deaktivieren; löschen nur, wenn die Person in
+  keiner fremden Gruppe ist. Sieht nur Personen seiner Gruppen, keine Übersicht,
+  kein Protokoll; Admins und andere Gruppenadmins bleiben unberührt.
+- **Zuletzt aktiv** (jede Anfrage mit Sitzung, minutengenau) und **Speicher**
+  (Lerndaten in `sync_row`, ungefähre Bytes) stehen in Personenliste, Personenseite,
+  Gruppenmitgliedern (nur für Verwaltende) und als Summe in der Übersicht.
 - Schutz: Der letzte aktive Admin kann nicht entfernt werden, niemand kann sich
   selbst sperren, löschen oder die eigene Rolle ändern.
 - **Protokoll**: Jede Änderung wird mit Person und Zeitpunkt festgehalten.

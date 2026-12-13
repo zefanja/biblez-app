@@ -573,8 +573,9 @@ Erster Baustein für Gruppen (E2) und Sync (E7). Stand 2026-12-12.
 **Modell (wie in Gemeinde-Verwaltungen)**
 
 ```
-user        (id, username, display_name, email?, role[admin|member], minor,
-             parental_consent_at?, note, password_hash?, disabled_at?, last_login_at, …)
+user        (id, username, display_name, email?, role[admin|groupadmin|member], minor,
+             parental_consent_at?, note, password_hash?, disabled_at?, last_login_at,
+             last_active_at, …)
 grp         (id, name, description)
 membership  (group_id, user_id, role[leader|member])
 setup_code  (user_id, code_hash, expires_at)     -- nur der Hash
@@ -584,8 +585,10 @@ audit_log   (at, actor, action, target, detail)  -- wer hat was geändert
 
 - Status einer Person ergibt sich: **wartet auf Einrichtung** (noch kein
   Passwort), **aktiv**, **deaktiviert**.
-- **Admin** verwaltet alles. **Leitung** einer Gruppe sieht ihre Gruppe (nur
-  lesend). **Mitglied** verwaltet das eigene Konto (Passwort).
+- **Admin** verwaltet alles. **Gruppenadmin** verwaltet die Gruppen, die er
+  leitet, und deren Mitglieder (keine anderen Personen, keine Admins).
+  **Leitung** einer Gruppe sieht ihre Gruppe (nur lesend). **Mitglied** verwaltet
+  das eigene Konto (Passwort).
 - Der letzte aktive Admin kann nicht entfernt, deaktiviert oder herabgestuft werden.
 
 **Dashboard (`/admin`)**: Übersicht (Kennzahlen, Hinweise auf abgelaufene Codes

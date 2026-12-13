@@ -1,10 +1,11 @@
 import { api } from "../api";
-import { useT } from "../i18n";
+import { formatBytes, useLang, useT } from "../i18n";
 import { ErrorNote, Icon, useLoad } from "../ui";
 import { ActivityList } from "./Activity";
 
 export function Overview() {
   const t = useT();
+  const lang = useLang();
   const { data, error } = useLoad(() => api.overview(), []);
   return (
     <div className="page">
@@ -43,8 +44,14 @@ export function Overview() {
               <span className="stat-num">{data.activeLast30}</span>
               <span className="stat-label">{t("statActive30")}</span>
               <span className="small muted">
-                {t("statAdmins")}: {data.admins} · {t("statMinors")}: {data.minors}
+                {t("statAdmins")}: {data.admins}
+                {data.groupadmins > 0 && ` · ${t("statGroupAdmins")}: ${data.groupadmins}`} · {t("statMinors")}: {data.minors}
               </span>
+            </div>
+            <div className="stat">
+              <span className="stat-num" data-testid="stat-storage">{formatBytes(lang, data.storageBytes)}</span>
+              <span className="stat-label">{t("statStorage")}</span>
+              <span className="small muted">{t("statStorageHint")}</span>
             </div>
           </div>
           {data.expiredCodes > 0 && (

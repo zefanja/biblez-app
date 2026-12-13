@@ -39,7 +39,7 @@ export interface AccountUser {
   id: string;
   username: string;
   displayName: string;
-  role: "admin" | "member";
+  role: "admin" | "groupadmin" | "member";
 }
 
 /**

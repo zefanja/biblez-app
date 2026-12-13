@@ -308,6 +308,8 @@ describe("groups", () => {
     const me = (await jonas.get("/api/me")).json;
     expect(me.leads.map((x: any) => x.name)).toEqual(["Jugendkreis"]);
     expect((await jonas.get(`/api/groups/${g.id}`)).json.group.members).toHaveLength(2);
+    // a leader who is no groupadmin doesn't see activity or storage
+    expect((await jonas.get(`/api/groups/${g.id}`)).json.group.members[1]).toMatchObject({ lastActiveAt: null, storageBytes: null });
     expect((await jonas.put(`/api/admin/groups/${g.id}/members/${leader.user.id}`, { role: "member" })).status).toBe(403);
 
     const mia = client();
@@ -347,5 +349,122 @@ describe("overview and audit log", () => {
     expect(o.recent[0].actorName).toBe("admin");
     // the setup code never appears in the log
     expect(JSON.stringify(o)).not.toMatch(/[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/);
+  });
+});
+
+describe("groupadmin", () => {
+  async function setup() {
+    const admin = await signedInAdmin();
+    const g1 = (await admin.post("/api/admin/groups", { name: "Jugendkreis" })).json.group;
+    const g2 = (await admin.post("/api/admin/groups", { name: "Hauskreis" })).json.group;
+    const ga = await createPerson(admin, { username: "gina", displayName: "Gina", role: "groupadmin", groups: [{ id: g1.id, role: "leader" }] });
+    const inG1 = await createPerson(admin, { username: "mia", displayName: "Mia", groups: [g1.id] });
+    const both = await createPerson(admin, { username: "ben", displayName: "Ben", groups: [g1.id, g2.id] });
+    const inG2 = await createPerson(admin, { username: "ole", displayName: "Ole", groups: [g2.id] });
+    const gina = client();
+    expect((await gina.post("/api/auth/setup", { username: "gina", code: ga.setupCode, password: "gina-passw" })).status).toBe(200);
+    return { admin, gina, g1, g2, ga, inG1, both, inG2 };
+  }
+
+  it("sees and manages only the people of the groups they lead", async () => {
+    const { gina, g1, g2, ga, inG1, both, inG2 } = await setup();
+    expect((await gina.get("/api/me")).json.user.role).toBe("groupadmin");
+    expect((await gina.get("/api/groups")).json.groups.map((g: any) => g.name)).toEqual(["Jugendkreis"]);
+    expect((await gina.get(`/api/groups/${g2.id}`)).status).toBe(403);
+    expect((await gina.get("/api/admin/users")).json.users.map((u: any) => u.username)).toEqual(["ben", "gina", "mia"]);
+    expect((await gina.get(`/api/admin/users/${inG2.user.id}`)).status).toBe(404);
+    expect((await gina.get("/api/admin/overview")).status).toBe(403);
+    expect((await gina.get("/api/admin/audit")).status).toBe(403);
+
+    // edit, reset, disable a member of the group; but no role changes
+    expect((await gina.patch(`/api/admin/users/${inG1.user.id}`, { displayName: "Mia M." })).json.user.displayName).toBe("Mia M.");
+    expect((await gina.patch(`/api/admin/users/${inG1.user.id}`, { role: "admin" })).status).toBe(403);
+    expect((await gina.post(`/api/admin/users/${inG1.user.id}/reset`)).json.setupCode).toMatch(/-/);
+    expect((await gina.post(`/api/admin/users/${inG1.user.id}/disable`)).json.user.status).toBe("disabled");
+    expect((await gina.patch(`/api/admin/users/${inG2.user.id}`, { displayName: "X" })).status).toBe(403);
+    expect((await gina.post(`/api/admin/users/${inG2.user.id}/reset`)).status).toBe(403);
+    // not the own account, not the admins
+    expect((await gina.patch(`/api/admin/users/${ga.user.id}`, { role: "admin" })).status).toBe(403);
+
+    // new people: members, in the own groups only
+    expect((await gina.post("/api/admin/users", { username: "lea", displayName: "Lea" })).json.error).toBe("groupRequired");
+    expect((await gina.post("/api/admin/users", { username: "lea", displayName: "Lea", groups: [g2.id] })).status).toBe(403);
+    expect((await gina.post("/api/admin/users", { username: "lea", displayName: "Lea", role: "admin", groups: [g1.id] })).status).toBe(403);
+    const lea = await createPerson(gina, { username: "lea", displayName: "Lea", groups: [g1.id] });
+
+    // group: rename yes, create/delete no; members in and out, not herself
+    expect((await gina.patch(`/api/admin/groups/${g1.id}`, { description: "Freitags" })).json.group.description).toBe("Freitags");
+    expect((await gina.patch(`/api/admin/groups/${g2.id}`, { description: "x" })).status).toBe(403);
+    expect((await gina.post("/api/admin/groups", { name: "Neu" })).status).toBe(403);
+    expect((await gina.del(`/api/admin/groups/${g1.id}`)).status).toBe(403);
+    expect((await gina.put(`/api/admin/groups/${g1.id}/members/${inG2.user.id}`, { role: "member" })).status).toBe(404);
+    expect((await gina.put(`/api/admin/groups/${g1.id}/members/${ga.user.id}`, { role: "member" })).json.error).toBe("cannotChangeOwnRole");
+    expect((await gina.del(`/api/admin/groups/${g1.id}/members/${ga.user.id}`)).json.error).toBe("cannotChangeOwnRole");
+    let detail = (await gina.put(`/api/admin/groups/${g1.id}/members/${lea.user.id}`, { role: "leader" })).json.group;
+    expect(detail.members.find((m: any) => m.username === "lea").role).toBe("leader");
+    detail = (await gina.del(`/api/admin/groups/${g1.id}/members/${lea.user.id}`)).json.group;
+    expect(detail.members.map((m: any) => m.username)).not.toContain("lea");
+    // lea is in no group of gina's any more: out of sight
+    expect((await gina.get(`/api/admin/users/${lea.user.id}`)).status).toBe(404);
+
+    // delete only people who are in no other group
+    expect((await gina.del(`/api/admin/users/${both.user.id}`)).json.error).toBe("inOtherGroups");
+    expect((await gina.del(`/api/admin/users/${inG1.user.id}`)).status).toBe(200);
+  });
+
+  it("only admins hand out the role; a groupadmin without a group sees nobody", async () => {
+    const { admin, gina, g1, ga, inG1 } = await setup();
+    const mia = client();
+    await admin.post(`/api/admin/users/${inG1.user.id}/reset`).then((r) => mia.post("/api/auth/setup", { username: "mia", code: r.json.setupCode, password: "mia-passw" }));
+    expect((await mia.get("/api/admin/users")).status).toBe(403);
+    expect((await admin.patch(`/api/admin/users/${inG1.user.id}`, { role: "groupadmin" })).json.user.role).toBe("groupadmin");
+    // groupadmins can't manage each other
+    expect((await gina.patch(`/api/admin/users/${inG1.user.id}`, { displayName: "X" })).status).toBe(403);
+    await admin.del(`/api/admin/groups/${g1.id}/members/${ga.user.id}`);
+    expect((await gina.get("/api/admin/users")).json.users.map((u: any) => u.username)).toEqual(["gina"]);
+    expect((await gina.get("/api/groups")).json.groups).toEqual([]);
+  });
+});
+
+describe("activity and storage", () => {
+  it("shows when someone was last active and how much learning data they keep", async () => {
+    const admin = await signedInAdmin();
+    const g = (await admin.post("/api/admin/groups", { name: "Jugendkreis" })).json.group;
+    const p = await createPerson(admin, { username: "mia", displayName: "Mia", groups: [g.id] });
+    let u = (await admin.get(`/api/admin/users/${p.user.id}`)).json.user;
+    expect(u.lastActiveAt).toBeNull();
+    expect(u.storage).toEqual({ bytes: 0, rows: 0, collections: 0 });
+
+    const r = await app.request("/api/auth/setup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "mia", code: p.setupCode, password: "mia-passw", client: "app" }),
+    });
+    const { token } = (await r.json()) as { token: string };
+    const before = Date.now();
+    db.prepare("UPDATE user SET last_active_at = 1 WHERE id = ?").run(p.user.id);
+    await app.request("/api/sync", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        v: 1,
+        cursor: 0,
+        changes: [
+          { t: "collection", i: "c1", m: 1, d: ["c1", "Psalm 23"] },
+          { t: "segment", i: "s1", m: 1, d: ["s1", "c1", "Der Herr ist mein Hirte"], s: "c1" },
+        ],
+      }),
+    });
+    u = (await admin.get(`/api/admin/users/${p.user.id}`)).json.user;
+    expect(u.lastActiveAt).toBeGreaterThanOrEqual(before);
+    expect(u.storage.rows).toBe(2);
+    expect(u.storage.collections).toBe(1);
+    expect(u.storage.bytes).toBeGreaterThan(40);
+    const m = (await admin.get(`/api/groups/${g.id}`)).json.group.members[0];
+    expect(m.storageBytes).toBe(u.storage.bytes);
+    expect(m.lastActiveAt).toBe(u.lastActiveAt);
+    const o = (await admin.get("/api/admin/overview")).json;
+    expect(o.storageBytes).toBe(u.storage.bytes);
+    expect(o.activeLast30).toBe(2);
   });
 });

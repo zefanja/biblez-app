@@ -27,7 +27,7 @@ try {
       disabled_at: number | null;
       active: number;
     }[])
-      console.log(`${u.username.padEnd(24)} ${u.role.padEnd(7)} ${u.disabled_at ? "deaktiviert" : u.active ? "aktiv" : "wartet"}  ${u.display_name}`);
+      console.log(`${u.username.padEnd(24)} ${u.role.padEnd(10)} ${u.disabled_at ? "deaktiviert" : u.active ? "aktiv" : "wartet"}  ${u.display_name}`);
   } else {
     console.log("Befehle: create-admin <benutzername> [anzeigename] · reset <benutzername> · list");
     process.exitCode = 1;

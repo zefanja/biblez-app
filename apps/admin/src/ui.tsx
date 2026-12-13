@@ -53,7 +53,8 @@ export function StatusBadge({ status }: { status: Status }) {
 export function RoleBadge({ role }: { role: Role | GroupRole }) {
   const t = useT();
   if (role === "member") return null;
-  return <span className={`badge role-${role}`}>{role === "admin" ? t("roleAdmin") : t("roleLeader")}</span>;
+  const label = role === "admin" ? t("roleAdmin") : role === "groupadmin" ? t("roleGroupAdmin") : t("roleLeader");
+  return <span className={`badge role-${role}`}>{label}</span>;
 }
 
 /** Initials in a circle (no photos: nothing personal is uploaded). */

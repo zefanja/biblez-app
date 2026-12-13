@@ -53,3 +53,16 @@ export function formatDate(l: Lang, ms: number | null, withTime = false): string
   if (!ms) return "";
   return new Intl.DateTimeFormat(l === "de" ? "de-DE" : "en-GB", withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(ms);
 }
+
+/** 1536 → "1,5 KB" (de) / "1.5 KB" (en). */
+export function formatBytes(l: Lang, bytes: number): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let v = bytes;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  const n = new Intl.NumberFormat(l === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: i === 0 || v >= 100 ? 0 : 1 }).format(v);
+  return `${n} ${units[i]}`;
+}

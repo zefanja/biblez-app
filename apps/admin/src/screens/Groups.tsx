@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type GroupDetail, type GroupRole } from "../api";
 import { go, useRoute, useSession } from "../App";
-import { useT } from "../i18n";
+import { formatBytes, formatDate, useLang, useT } from "../i18n";
 import { Avatar, Confirm, Dialog, ErrorNote, Field, Icon, StatusBadge, useLoad } from "../ui";
 
 export function Groups() {
@@ -23,7 +23,9 @@ export function Groups() {
         )}
       </header>
       <ErrorNote error={error} />
-      {data && !groups.length && <p className="empty muted">{admin ? t("noGroups") : t("myGroupsEmpty")}</p>}
+      {data && !groups.length && (
+        <p className="empty muted">{admin ? t("noGroups") : me.role === "groupadmin" ? t("groupAdminEmpty") : t("myGroupsEmpty")}</p>
+      )}
       <div className="group-grid">
         {groups.map((g) => (
           <a key={g.id} className="group-card" href={`#/groups/${g.id}`}>
@@ -95,10 +97,13 @@ function GroupDialog({ group, onClose, onSaved }: { group?: GroupDetail; onClose
 
 export function GroupDetailScreen({ id }: { id: string }) {
   const t = useT();
-  const { me } = useSession();
+  const lang = useLang();
+  const { me, leads } = useSession();
   const admin = me.role === "admin";
+  // admins manage every group, groupadmins the ones they lead; other leaders only look
+  const manage = admin || (me.role === "groupadmin" && leads.some((g) => g.id === id));
   const { data, error, setData, reload } = useLoad(() => api.group(id), [id]);
-  const people = useLoad(() => (admin ? api.users() : Promise.resolve({ users: [] })), [admin]);
+  const people = useLoad(() => (manage ? api.users() : Promise.resolve({ users: [] })), [manage]);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pick, setPick] = useState("");
@@ -115,7 +120,10 @@ export function GroupDetailScreen({ id }: { id: string }) {
     }
   };
 
-  const available = (people.data?.users ?? []).filter((u) => !group?.members.some((m) => m.id === u.id));
+  const roleOf = new Map((people.data?.users ?? []).map((u) => [u.id, u.role]));
+  // a groupadmin moves members (not admins, other groupadmins or themselves)
+  const canChange = (userId: string) => admin || (manage && userId !== me.id && roleOf.get(userId) === "member");
+  const available = (people.data?.users ?? []).filter((u) => !group?.members.some((m) => m.id === u.id) && (admin || u.role === "member"));
   return (
     <div className="page">
       <a className="back" href="#/groups">
@@ -129,25 +137,27 @@ export function GroupDetailScreen({ id }: { id: string }) {
               <h1>{group.name}</h1>
               {group.description && <p className="muted pre">{group.description}</p>}
             </div>
-            {admin && (
+            {manage && (
               <div className="row wrap">
                 <button className="btn secondary" onClick={() => setEditing(true)}>
                   {t("edit")}
                 </button>
-                <button className="btn danger" onClick={() => setDeleting(true)}>
-                  {t("deleteGroup")}
-                </button>
+                {admin && (
+                  <button className="btn danger" onClick={() => setDeleting(true)}>
+                    {t("deleteGroup")}
+                  </button>
+                )}
               </div>
             )}
           </header>
-          {!admin && <div className="note">{t("readOnlyLeader")}</div>}
+          {!admin && <div className="note">{manage ? t("groupAdminLead") : t("readOnlyLeader")}</div>}
 
           <section className="panel">
             <div className="panel-head">
               <h2>
                 {t("members")} <span className="muted">({group.memberCount})</span>
               </h2>
-              {admin && (
+              {manage && (
                 <a className="small" href={`#/people?group=${group.id}&new=1`}>
                   <Icon name="plus" size={16} /> {t("newPerson")}
                 </a>
@@ -159,12 +169,18 @@ export function GroupDetailScreen({ id }: { id: string }) {
                 <li key={m.id}>
                   <Avatar name={m.displayName} muted={m.status === "disabled"} />
                   <div>
-                    {admin ? <a href={`#/people/${m.id}`}>{m.displayName}</a> : <strong>{m.displayName}</strong>}
+                    {manage ? <a href={`#/people/${m.id}`}>{m.displayName}</a> : <strong>{m.displayName}</strong>}
                     <div className="small muted">@{m.username}</div>
                   </div>
                   <span className="grow" />
                   {m.status !== "active" && <StatusBadge status={m.status} />}
-                  {admin ? (
+                  {m.storageBytes !== null && (
+                    <div className="small muted member-meta hide-sm">
+                      <div title={t("colLastActive")}>{m.lastActiveAt ? formatDate(lang, m.lastActiveAt) : t("never")}</div>
+                      <div title={t("colStorage")}>{formatBytes(lang, m.storageBytes)}</div>
+                    </div>
+                  )}
+                  {canChange(m.id) ? (
                     <>
                       <select className="select small" value={m.role} onChange={(e) => run(() => api.setMember(group.id, m.id, e.target.value as GroupRole))} aria-label={`${t("groupRole")}: ${m.displayName}`}>
                         <option value="member">{t("roleMember")}</option>
@@ -180,7 +196,7 @@ export function GroupDetailScreen({ id }: { id: string }) {
                 </li>
               ))}
             </ul>
-            {admin && available.length > 0 && (
+            {manage && available.length > 0 && (
               <div className="add-row">
                 <select className="select" value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t("addMember")}>
                   <option value="">{t("choosePerson")}</option>

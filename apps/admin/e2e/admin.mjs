@@ -143,6 +143,25 @@ try {
   await page.getByText("admin hat Tim Kind deaktiviert").or(page.getByText("admin hat tim.kind deaktiviert")).first().waitFor();
   step("activity log");
 
+  // ------------------------------------------------------------ a group admin
+  await page.getByRole("link", { name: "Personen" }).click();
+  await page.getByRole("button", { name: "Person anlegen" }).click();
+  await dialog().getByLabel("Name", { exact: true }).fill("Gabi Gruppe");
+  await dialog().getByLabel("Gruppenadmin").check();
+  await dialog().getByText("Teile die Person daher unten einer Gruppe als Leitung zu.").waitFor();
+  await dialog().getByLabel("Jugendkreis").check();
+  await dialog().getByLabel("Rolle in der Gruppe: Jugendkreis").selectOption("leader");
+  await dialog().getByRole("button", { name: "Anlegen" }).click();
+  await page.getByText("Zugangsdaten für Gabi Gruppe").waitFor();
+  const gabiCode = (await page.getByTestId("access-code").textContent()).trim();
+  await dialog().getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("columnheader", { name: "Zuletzt aktiv" }).waitFor();
+  await page.getByRole("columnheader", { name: "Speicher" }).waitFor();
+  await page.locator("tbody tr", { hasText: "Gabi Gruppe" }).getByText("Gruppenadmin").waitFor();
+  await page.getByRole("link", { name: "Übersicht" }).click();
+  await page.getByTestId("stat-storage").waitFor();
+  step("admin creates a group admin; people list shows last activity and storage");
+
   // ------------------------------------------------------------ the leader signs in
   await page.getByRole("button", { name: "Abmelden" }).click();
   await page.getByRole("heading", { name: "Anmelden" }).waitFor();
@@ -162,10 +181,48 @@ try {
   if (await page.getByRole("link", { name: "Personen" }).count()) throw new Error("member sees people");
   await page.getByRole("link", { name: /Jugendkreis/ }).click();
   await page.getByText("Du leitest diese Gruppe.").waitFor();
-  if ((await page.locator(".member-list li").count()) !== 2) throw new Error("expected 2 members");
+  if ((await page.locator(".member-list li").count()) !== 3) throw new Error("expected 3 members");
+  if (await page.locator(".member-meta").count()) throw new Error("leader sees activity and storage");
   if (await page.getByRole("button", { name: "Gruppe löschen" }).count()) throw new Error("leader can delete");
   await shot("07-leader-group");
   step("group leader sees their group read-only, no admin pages");
+
+  // ------------------------------------------------------------ the group admin signs in
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await page.getByRole("heading", { name: "Anmelden" }).waitFor();
+  await page.goto(`${base}/admin/#/setup?user=gabi.gruppe`);
+  await page.getByLabel("Einrichtungscode").fill(gabiCode);
+  await page.getByLabel("Neues Passwort").fill("gabi-passwort");
+  await page.getByLabel("Passwort wiederholen").fill("gabi-passwort");
+  await page.getByRole("button", { name: "Konto einrichten" }).click();
+  await page.getByRole("heading", { name: "Meine Gruppen" }).waitFor();
+  if (await page.getByRole("link", { name: "Übersicht" }).count()) throw new Error("group admin sees the overview");
+  if (await page.getByRole("link", { name: "Protokoll" }).count()) throw new Error("group admin sees the log");
+  await page.getByRole("link", { name: /Jugendkreis/ }).click();
+  await page.getByText("Du verwaltest diese Gruppe als Gruppenadmin.").waitFor();
+  await page.getByRole("button", { name: "Bearbeiten" }).waitFor();
+  if (await page.getByRole("button", { name: "Gruppe löschen" }).count()) throw new Error("group admin can delete the group");
+  await page.locator(".member-meta").first().waitFor();
+  await shot("08-groupadmin-group");
+
+  await page.getByRole("link", { name: "Personen" }).click();
+  await page.waitForFunction(() => document.querySelectorAll("tbody tr").length === 3);
+  if (await page.locator("tbody tr", { hasText: "Administrator" }).count()) throw new Error("group admin sees the admin");
+  await page.getByRole("button", { name: "Person anlegen" }).click();
+  await dialog().getByLabel("Name", { exact: true }).fill("Paul Neu");
+  if (await dialog().getByText("Rolle", { exact: true }).count()) throw new Error("group admin can choose a role");
+  if (!(await dialog().getByRole("checkbox", { name: "Jugendkreis" }).isChecked())) throw new Error("own group not preselected");
+  await dialog().getByRole("button", { name: "Anlegen" }).click();
+  await page.getByText("Zugangsdaten für Paul Neu").waitFor();
+  await dialog().getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("link", { name: "Paul Neu" }).click();
+  await page.getByTestId("usage").getByText("Zuletzt aktiv: noch nie").waitFor();
+  await page.getByRole("button", { name: "Person löschen" }).waitFor();
+  await page.goto(`${base}/admin/#/people`);
+  await page.getByRole("link", { name: "Gabi Gruppe" }).click();
+  await page.getByText("Dieses Konto verwalten die Admins.").waitFor();
+  await shot("09-groupadmin-self");
+  step("group admin manages their group and its people, nothing else");
 
   // ------------------------------------------------------------ phone + English
   const phone = await ctx.newPage();
@@ -174,7 +231,7 @@ try {
   await phone.getByRole("heading", { name: "Mein Konto" }).waitFor();
   // on phones the sidebar footer is hidden; language and sign-out sit on the account page
   await phone.locator(".mobile-only").getByRole("button", { name: "Abmelden" }).waitFor();
-  await shot("08-phone-account", phone);
+  await shot("10-phone-account", phone);
   await phone.close();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await page.getByRole("link", { name: "My account" }).click();

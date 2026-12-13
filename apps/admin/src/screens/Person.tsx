@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Access, type GroupRole, type Role, type User } from "../api";
 import { go, useSession } from "../App";
-import { formatDate, useLang, useT } from "../i18n";
+import { formatBytes, formatDate, useLang, useT } from "../i18n";
 import { AccessCard, Avatar, Confirm, ErrorNote, Field, Icon, RoleBadge, StatusBadge, useLoad } from "../ui";
 
 export function PersonScreen({ id }: { id: string }) {
@@ -24,6 +24,9 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
   const lang = useLang();
   const { me, toast, refresh } = useSession();
   const isMe = user.id === me.id;
+  const admin = me.role === "admin";
+  // a groupadmin manages the members of their groups, not admins, groupadmins or themselves
+  const canManage = admin || (me.role === "groupadmin" && user.role === "member" && !isMe);
   const [access, setAccess] = useState<Access | null>(null);
   const [confirm, setConfirm] = useState<null | "reset" | "disable" | "delete">(null);
 
@@ -48,18 +51,24 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
 
       <div className="columns">
         <div className="col">
-          <EditPerson
-            user={user}
-            isMe={isMe}
-            onSaved={async (u) => {
-              onChange(u);
-              toast(t("saved"));
-              if (isMe) await refresh();
-            }}
-          />
+          {canManage ? (
+            <EditPerson
+              user={user}
+              isMe={isMe}
+              admin={admin}
+              onSaved={async (u) => {
+                onChange(u);
+                toast(t("saved"));
+                if (isMe) await refresh();
+              }}
+            />
+          ) : (
+            <div className="note">{t("managedByAdmins")}</div>
+          )}
+          <Usage user={user} />
         </div>
         <div className="col">
-          <Memberships user={user} onChange={onChange} />
+          <Memberships user={user} onChange={onChange} editable={canManage} />
 
           <section className="panel">
             <h2>{t("access")}</h2>
@@ -75,7 +84,7 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
               <p className="small muted">{t("lastLogin", { date: user.lastLoginAt ? formatDate(lang, user.lastLoginAt, true) : t("never") })}</p>
             )}
             {user.minor && user.parentalConsentAt && <p className="small muted">{t("consentGiven", { date: formatDate(lang, user.parentalConsentAt) })}</p>}
-            {!isMe && (
+            {!isMe && canManage && (
               <>
                 <p className="small">{t("resetAccessHint")}</p>
                 <button className="btn secondary" onClick={() => setConfirm("reset")}>
@@ -85,7 +94,7 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
             )}
           </section>
 
-          {!isMe && (
+          {!isMe && canManage && (
             <section className="panel">
               <h2>{t("dangerZone")}</h2>
               {user.status === "disabled" ? (
@@ -151,7 +160,28 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
   );
 }
 
-function EditPerson({ user, isMe, onSaved }: { user: User; isMe: boolean; onSaved: (u: User) => void }) {
+/** When the person was last active and how much learning data they keep on the server. */
+function Usage({ user }: { user: User }) {
+  const t = useT();
+  const lang = useLang();
+  const s = user.storage;
+  return (
+    <section className="panel" data-testid="usage">
+      <h2>{t("usage")}</h2>
+      <p className="small">{t("lastActive", { date: user.lastActiveAt ? formatDate(lang, user.lastActiveAt, true) : t("never") })}</p>
+      {s.rows > 0 || s.bytes > 0 ? (
+        <>
+          <p className="small">{t("storageLine", { size: formatBytes(lang, s.bytes) })}</p>
+          <p className="small muted">{t("storageDetail", { collections: s.collections, rows: s.rows })}</p>
+        </>
+      ) : (
+        <p className="small muted">{t("storageNone")}</p>
+      )}
+    </section>
+  );
+}
+
+function EditPerson({ user, isMe, admin, onSaved }: { user: User; isMe: boolean; admin: boolean; onSaved: (u: User) => void }) {
   const t = useT();
   const [displayName, setDisplayName] = useState(user.displayName);
   const [username, setUsername] = useState(user.username);
@@ -178,7 +208,7 @@ function EditPerson({ user, isMe, onSaved }: { user: User; isMe: boolean; onSave
     setBusy(true);
     setError(null);
     try {
-      const r = await api.updateUser(user.id, { displayName, username, email, role, minor, parentalConsent: consent, note });
+      const r = await api.updateUser(user.id, { displayName, username, email, ...(admin ? { role } : {}), minor, parentalConsent: consent, note });
       onSaved(r.user);
       setConsent(false);
     } catch (err) {
@@ -201,13 +231,17 @@ function EditPerson({ user, isMe, onSaved }: { user: User; isMe: boolean; onSave
       <Field label={t("email")} optional>
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
       </Field>
-      <label className="field">
-        {t("role")}
-        <select className="select" value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={isMe}>
-          <option value="member">{t("roleMember")}</option>
-          <option value="admin">{t("roleAdmin")}</option>
-        </select>
-      </label>
+      {admin && (
+        <label className="field">
+          {t("role")}
+          <select className="select" value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={isMe}>
+            <option value="member">{t("roleMember")}</option>
+            <option value="groupadmin">{t("roleGroupAdmin")}</option>
+            <option value="admin">{t("roleAdmin")}</option>
+          </select>
+          {role === "groupadmin" && <span className="hint">{t("roleGroupAdminHint")}</span>}
+        </label>
+      )}
       <div className="field">
         <label className="check">
           <input type="checkbox" checked={minor} onChange={(e) => setMinor(e.target.checked)} />
@@ -236,9 +270,13 @@ function EditPerson({ user, isMe, onSaved }: { user: User; isMe: boolean; onSave
   );
 }
 
-function Memberships({ user, onChange }: { user: User; onChange: (u: User) => void }) {
+function Memberships({ user, onChange, editable }: { user: User; onChange: (u: User) => void; editable: boolean }) {
   const t = useT();
+  // admins get every group, a groupadmin the groups they lead: only those can be changed here
+  const { me } = useSession();
   const groups = useLoad(() => api.groups(), []);
+  const led = new Set((groups.data?.groups ?? []).map((g) => g.id));
+  const own = (id: string) => me.role === "admin" || led.has(id);
   const [pick, setPick] = useState("");
   const [pickRole, setPickRole] = useState<GroupRole>("member");
   const [error, setError] = useState<unknown>(null);
@@ -259,22 +297,31 @@ function Memberships({ user, onChange }: { user: User; onChange: (u: User) => vo
         <p className="small muted">{t("notInGroup")}</p>
       ) : (
         <ul className="member-list">
-          {user.groups.map((g) => (
-            <li key={g.id}>
-              <a href={`#/groups/${g.id}`}>{g.name}</a>
-              <span className="grow" />
-              <select className="select small" value={g.role} onChange={(e) => run(() => api.setMember(g.id, user.id, e.target.value as GroupRole))} aria-label={`${t("groupRole")}: ${g.name}`}>
-                <option value="member">{t("roleMember")}</option>
-                <option value="leader">{t("roleLeader")}</option>
-              </select>
-              <button className="icon-btn" onClick={() => run(() => api.removeMember(g.id, user.id))} aria-label={`${t("remove")}: ${g.name}`} title={t("remove")}>
-                <Icon name="close" size={18} />
-              </button>
-            </li>
-          ))}
+          {user.groups.map((g) =>
+            !own(g.id) || !editable ? (
+              <li key={g.id}>
+                {own(g.id) ? <a href={`#/groups/${g.id}`}>{g.name}</a> : <span>{g.name}</span>}
+                <span className="grow" />
+                {!own(g.id) && <span className="small muted">{t("otherGroup")}</span>}
+                {g.role === "leader" && <span className="badge role-leader">{t("roleLeader")}</span>}
+              </li>
+            ) : (
+              <li key={g.id}>
+                <a href={`#/groups/${g.id}`}>{g.name}</a>
+                <span className="grow" />
+                <select className="select small" value={g.role} onChange={(e) => run(() => api.setMember(g.id, user.id, e.target.value as GroupRole))} aria-label={`${t("groupRole")}: ${g.name}`}>
+                  <option value="member">{t("roleMember")}</option>
+                  <option value="leader">{t("roleLeader")}</option>
+                </select>
+                <button className="icon-btn" onClick={() => run(() => api.removeMember(g.id, user.id))} aria-label={`${t("remove")}: ${g.name}`} title={t("remove")}>
+                  <Icon name="close" size={18} />
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       )}
-      {available.length > 0 && (
+      {editable && available.length > 0 && (
         <div className="add-row">
           <select className="select" value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t("addToGroup")}>
             <option value="">{t("chooseGroup")}</option>

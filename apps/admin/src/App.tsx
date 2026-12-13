@@ -117,13 +117,16 @@ function Shell() {
   const { me, leads } = useSession();
   const { parts } = useRoute();
   const admin = me.role === "admin";
+  // groupadmins manage the people of the groups they lead
+  const groupAdmin = me.role === "groupadmin";
   const section = parts[0] ?? "";
 
   // members only have their account (and the groups they lead)
   useEffect(() => {
-    if (!admin && !["account", "groups"].includes(section)) go(leads.length ? "groups" : "account", true);
+    const allowed = groupAdmin ? ["account", "groups", "people"] : ["account", "groups"];
+    if (!admin && !allowed.includes(section)) go(leads.length || groupAdmin ? "groups" : "account", true);
     if (section === "setup" || section === "login") go("", true);
-  }, [admin, section, leads.length]);
+  }, [admin, groupAdmin, section, leads.length]);
 
   const link = (href: string, icon: Parameters<typeof Icon>[0]["name"], label: string, active: boolean) => (
     <a className="nav-link" href={`#/${href}`} aria-current={active ? "page" : undefined}>
@@ -135,7 +138,7 @@ function Shell() {
   let screen: ReactNode = null;
   if (section === "account") screen = <Account />;
   else if (section === "groups") screen = parts[1] ? <GroupDetailScreen id={parts[1]} /> : <Groups />;
-  else if (admin && section === "people") screen = parts[1] ? <PersonScreen id={parts[1]} /> : <People />;
+  else if ((admin || groupAdmin) && section === "people") screen = parts[1] ? <PersonScreen id={parts[1]} /> : <People />;
   else if (admin && section === "activity") screen = <Activity />;
   else if (admin) screen = <Overview />;
 
@@ -149,8 +152,8 @@ function Shell() {
         </a>
         <nav aria-label={t("mainNav")}>
           {admin && link("", "home", t("navOverview"), section === "")}
-          {admin && link("people", "people", t("navPeople"), section === "people")}
-          {(admin || leads.length > 0) && link("groups", "groups", admin ? t("navGroups") : t("navMyGroups"), section === "groups")}
+          {(admin || groupAdmin) && link("people", "people", t("navPeople"), section === "people")}
+          {(admin || groupAdmin || leads.length > 0) && link("groups", "groups", admin ? t("navGroups") : t("navMyGroups"), section === "groups")}
           {admin && link("activity", "list", t("navActivity"), section === "activity")}
           {link("account", "user", t("navAccount"), section === "account")}
         </nav>

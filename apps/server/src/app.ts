@@ -210,7 +210,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json({ ok: true });
   });
 
-  // groups: admins all, leaders their own (read only)
+  // groups: admins all, leaders their own (groupadmins manage them, other leaders read only)
   app.get("/api/groups", (c) => c.json({ groups: A.listGroups(db, c.get("auth").actor) }));
   app.get("/api/groups/:id", (c) => c.json({ group: A.getGroup(db, c.get("auth").actor, c.req.param("id")) }));
 

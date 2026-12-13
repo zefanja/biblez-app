@@ -181,7 +181,7 @@ p { margin: 0; }
 .note a { color: inherit; font-weight: 700; text-decoration: underline; white-space: nowrap; }
 .empty { padding: 24px 4px; text-align: center; }
 
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 2px; color: var(--text); text-decoration: none !important; }
 a.stat:hover { border-color: var(--accent-mid); }
 .stat-num { font-size: 2rem; font-weight: 700; letter-spacing: -0.5px; color: var(--accent-strong); }
@@ -203,6 +203,7 @@ a.stat:hover { border-color: var(--accent-mid); }
 .table { width: 100%; border-collapse: collapse; }
 .table th { text-align: left; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--ground); }
 .table td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-align: middle; }
+.table th.num, .table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table tbody tr:first-child td { border-top: none; }
 .table tr.clickable { cursor: pointer; }
 .table tr.clickable:hover td { background: var(--ground); }
@@ -220,6 +221,7 @@ a.stat:hover { border-color: var(--accent-mid); }
 .status-disabled { background: var(--line); color: var(--muted); }
 .role-admin { background: var(--accent); color: var(--on-accent); }
 .role-leader { background: var(--accent-soft); color: var(--accent-strong); }
+.role-groupadmin { background: var(--accent-strong); color: var(--on-accent); }
 .badge.minor { background: var(--ground); border: 1px solid var(--line-strong); color: var(--muted); font-weight: 600; }
 .badge.you { background: var(--ground); border: 1px solid var(--line-strong); color: var(--muted); font-size: 0.7rem; margin-left: 6px; }
 .badge.warn-b { background: var(--warn-bg); color: var(--warn-text); }
@@ -227,6 +229,7 @@ a.stat:hover { border-color: var(--accent-mid); }
 .member-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .member-list li:first-child { border-top: none; }
 .member-list a { font-weight: 600; }
+.member-meta { text-align: right; line-height: 1.35; }
 
 /* ---------------------------------------------------------------- groups */
 .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }

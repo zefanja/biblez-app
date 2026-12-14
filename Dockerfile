@@ -33,7 +33,9 @@ RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     pnpm bibles
 
-# 3. the app
+# 3. the app (its vite config uses the start screen from tools/ with the icon from design/)
+COPY tools/vite-splash.mjs tools/vite-splash.d.mts tools/
+COPY design/icon/favicon.svg design/icon/
 COPY packages/core packages/core
 COPY apps/client apps/client
 RUN pnpm --filter @biblez/client build
@@ -51,6 +53,8 @@ COPY apps/admin/package.json apps/admin/
 RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     pnpm install --frozen-lockfile --filter @biblez/server --filter @biblez/admin
+COPY tools/vite-splash.mjs tools/vite-splash.d.mts tools/
+COPY design/icon/favicon.svg design/icon/
 COPY apps/server apps/server
 COPY apps/admin apps/admin
 RUN pnpm --filter @biblez/admin build && pnpm --filter @biblez/server build

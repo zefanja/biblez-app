@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import type { Context } from "hono";
 import { bootstrapAdmin } from "./accounts";
 import { APP_ORIGINS, createApp } from "./app";
 import { config } from "./config";
@@ -19,12 +20,16 @@ if (config.adminDir) {
     "/admin/assets/*",
     serveStatic({ root: config.adminDir, rewriteRequestPath: (p) => p.replace(/^\/admin/, ""), onFound: (_p, c) => c.header("Cache-Control", "public, max-age=31536000, immutable") }),
   );
-  app.use("/admin/*", serveStatic({ root: config.adminDir, rewriteRequestPath: (p) => p.replace(/^\/admin/, "") }));
-  // hash routing: every other path under /admin gets the app shell
-  app.get("/admin/*", (c) => {
+  // the app shell is never cached, so a new deployment shows up at once (hash routing:
+  // every path under /admin that is no file gets it too)
+  const shell = (c: Context) => {
     c.header("Cache-Control", "no-cache");
     return c.html(index);
-  });
+  };
+  app.get("/admin/", shell);
+  app.get("/admin/index.html", shell);
+  app.use("/admin/*", serveStatic({ root: config.adminDir, rewriteRequestPath: (p) => p.replace(/^\/admin/, "") }));
+  app.get("/admin/*", shell);
 }
 
 const boot = bootstrapAdmin(db, config.adminUser);

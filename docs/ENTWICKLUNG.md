@@ -234,7 +234,7 @@ Ergebnis: `apps/client/android/app/build/outputs/apk/debug/app-debug.apk`
 
 ### Release (signiert)
 
-Einmalig auf **deinem eigenen Rechner** den Upload-Schlüssel erzeugen. Das
+Einmalig auf **deinem eigenen Rechner** den Signaturschlüssel erzeugen. Das
 Skript fragt ein Passwort ab, legt `~/.biblez/biblez-upload.jks` an und
 schreibt `apps/client/android/keystore.properties` (git-ignoriert):
 
@@ -252,10 +252,9 @@ Ergebnis in `dist-android/`: `BibleZ-<version>.aab` und `.apk`; das Skript
 zeigt Zertifikat und SHA-256 der Signatur. Ohne Schlüssel entsteht ein
 unsignierter Build mit Warnung.
 
-- **Google Play App Signing** verwenden: Google verwaltet den eigentlichen
-  App-Signaturschlüssel, unser Schlüssel ist nur der *Upload-Schlüssel* und
-  kann bei Verlust über die Play Console zurückgesetzt werden.
 - `.jks` und Passwort sicher aufbewahren (Passwortmanager) – **nie** ins Repo.
+  Schlüsselverwaltung und Veröffentlichung beschreiben die privaten
+  Release-Notizen des Maintainers, nicht dieses Repo.
 - Für eine Build-Pipeline statt der Datei Umgebungsvariablen setzen:
   `BIBLEZ_KEYSTORE_FILE`, `BIBLEZ_KEYSTORE_PASSWORD`, `BIBLEZ_KEY_ALIAS`,
   `BIBLEZ_KEY_PASSWORD`; optional `BIBLEZ_VERSION_CODE`.
@@ -477,11 +476,6 @@ sed -e "s#^Repo: .*#Repo: $OLDPWD#" -e "s#commit: v.*#commit: $(git -C $OLDPWD r
 printf 'sdk_path: /opt/android-sdk\n' > config.yml && chmod 600 config.yml
 /tmp/fd/bin/fdroid scanner -e de.biblez.app
 ```
-
-**Signatur:** Google Play signiert mit Googles App-Signing-Schlüssel, IzzyOnDroid
-liefert unsere Upload-Signatur aus, f-droid.org signiert mit eigenem Schlüssel
-(außer bei reproduzierbaren Builds, siehe `Binaries:` im Rezept). Ein Wechsel zwischen
-diesen Quellen geht daher nur über Deinstallieren – vorher Backup oder Konto-Sync.
 
 ## Bibeltexte
 

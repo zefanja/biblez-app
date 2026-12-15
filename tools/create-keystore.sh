@@ -1,7 +1,7 @@
 #!/bin/sh
-# Creates the Android *upload* key – once, on your own computer, never in the repo.
-# With Google Play App Signing, Google holds the real app signing key; this upload
-# key only proves that an upload comes from you and can be reset via Play Console.
+# Creates the Android release signing key – once, on your own computer, never in the repo.
+# Back up the .jks file and its password: without them no update can be signed.
+# (The file and alias are still called "biblez-upload" for historical reasons.)
 #
 # Usage: sh tools/create-keystore.sh [directory]   (default: ~/.biblez)
 # Then:  pnpm android:release
@@ -33,6 +33,6 @@ keyAlias=biblez-upload
 keyPassword=$BIBLEZ_KS_PW
 PROPS_EOF
 echo
-echo "Upload key: $KS"
+echo "Signing key: $KS"
 echo "Settings:   $PROPS (git-ignored)"
 echo "Back up the .jks file and the password (e.g. in a password manager)."

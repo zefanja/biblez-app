@@ -134,6 +134,15 @@ export function Study({ collectionId }: { collectionId?: string }) {
   const pct = total ? Math.round((answered / total) * 100) : 0;
   const isRef = isReferenceCard(face);
   const stageName = isRef ? t("referenceCard") : t(`stageName${face.stage}` as "stageName1");
+  // down by the answer buttons, where the thumb is
+  const fallbackTip = fallback && (
+    <div className="tip" style={{ alignItems: "center" }}>
+      <span style={{ flex: 1 }}>{t("fallbackOffer", { n: fallback.stage })}</span>
+      <button className="btn soft" style={{ minHeight: 40 }} onClick={() => { void actions.reactivate(fallback); setFallback(null); }}>
+        {t("fallbackAccept")}
+      </button>
+    </div>
+  );
 
   return (
     <>
@@ -159,15 +168,6 @@ export function Study({ collectionId }: { collectionId?: string }) {
           {isRef ? stageName : <>{t("stage", { n: face.stage })} · {stageName}<StageDots stage={face.stage} /></>}
         </span>
       </div>
-
-      {fallback && (
-        <div className="tip" style={{ alignItems: "center" }}>
-          <span style={{ flex: 1 }}>{t("fallbackOffer", { n: fallback.stage })}</span>
-          <button className="btn soft" style={{ minHeight: 40 }} onClick={() => { void actions.reactivate(fallback); setFallback(null); }}>
-            {t("fallbackAccept")}
-          </button>
-        </div>
-      )}
 
       <section className="study-card" aria-live="polite" ref={cardRef}>
         {face.context.length > 0 && <span className="verse small context">{face.context.join(" ")}</span>}
@@ -205,11 +205,13 @@ export function Study({ collectionId }: { collectionId?: string }) {
 
       {!revealed ? (
         <div className="stack study-actions">
+          {fallbackTip}
           <span className="small muted center">{isRef ? t("referenceSay") : t("sayIt")}</span>
           <button className="btn primary lg" onClick={() => setRevealed(true)}>{t("reveal")}<span className="kbd" aria-hidden="true">{t("keySpace")}</span></button>
         </div>
       ) : (
         <div className="stack study-actions">
+          {fallbackTip}
           <span className="small muted center">{t("knewIt")}</span>
           <div className="grid2">
             <button className="btn secondary lg" onClick={() => rate("again")}>{t("again")}<span className="kbd" aria-hidden="true">1</span></button>

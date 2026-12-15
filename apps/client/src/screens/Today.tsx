@@ -3,12 +3,14 @@ import { go } from "../App";
 import { useT } from "../i18n";
 import { useApp } from "../store";
 import { Icon, VerseBars } from "../ui";
+import { useUnlock } from "../unlock";
 
 const SECONDS_PER_CARD = 10;
 
 export function Today() {
   const t = useT();
   const { snapshot, settings, ui } = useApp();
+  const unlock = useUnlock();
   const now = Date.now();
   const queue = buildQueue(snapshot, now, settings);
   const reviews = queue.now.filter((s) => !s.isNew).length;
@@ -27,6 +29,14 @@ export function Today() {
         <span className="muted">{new Date(now).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}</span>
         <h1>{t("today")}</h1>
       </div>
+
+      {(unlock.hint || unlock.locked) && (
+        <a className="trial-hint" href="#/unlock">
+          <Icon name={unlock.locked ? "lock" : "info"} size={18} />
+          <span>{unlock.locked ? t("trialEnded") : unlock.daysLeft === 1 ? t("trialHintOne") : t("trialHint", { n: unlock.daysLeft ?? 0 })}</span>
+          <Icon name="chevron" size={16} />
+        </a>
+      )}
 
       <div className="today-top">
       {queue.now.length > 0 ? (

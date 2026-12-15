@@ -401,6 +401,69 @@ try {
   await page.getByText("Alle Karten aus dieser Datei sind schon in BibleZ.").waitFor();
   step("simple verse notes again: nothing duplicated");
 
+  // iOS trial and full version: the web never shows it …
+  await page.goto(`${base}/#/settings`);
+  await page.getByRole("heading", { name: "Einstellungen" }).waitFor();
+  if (await page.getByText("BibleZ Vollversion").count()) throw new Error("web: full version shown in settings");
+  await page.goto(`${base}/#/unlock`);
+  await page.getByRole("heading", { name: "Heute" }).waitFor();
+  if (await page.locator(".trial-hint").count()) throw new Error("web: trial hint on today");
+  step("web: no trial, no unlock screen");
+  // … the test hook makes the browser behave like the iOS app (hash navigation keeps it)
+  await page.goto(`${base}/#/verses`);
+  const firstId = (await page.locator('a[href^="#/verse/"]').first().getAttribute("href")).split("/").pop();
+  await page.goto(`${base}/#/`);
+  await page.getByRole("heading", { name: "Heute" }).waitFor();
+  const DAY = 86_400_000;
+  const simulate = (status) => page.evaluate((s) => window.biblezSimulateUnlock(s), status);
+  await simulate({ downloadedAt: Date.now() - 12 * DAY - 60_000, purchased: false, environment: "sandbox" });
+  await page.getByText("Noch 2 Tage testen").waitFor();
+  await page.goto(`${base}/#/study`);
+  await page.waitForTimeout(150);
+  if (await page.getByRole("heading", { name: "BibleZ Vollversion" }).count()) throw new Error("iOS trial: study locked within the trial");
+  step("iOS trial: hint in the last days, learning open");
+  await simulate({ downloadedAt: Date.now() - 20 * DAY, purchased: false, environment: "sandbox" });
+  for (const route of ["study", `recite/${firstId}`, `memorize/${firstId}`, `partner/${firstId}`, "add"]) {
+    await page.goto(`${base}/#/${route}`);
+    await page.getByRole("heading", { name: "BibleZ Vollversion" }).waitFor({ timeout: 3000 })
+      .catch(() => { throw new Error(`iOS expired: #/${route} not locked`); });
+  }
+  await page.getByRole("button", { name: "Vollversion kaufen · 6,99 €" }).waitFor();
+  await page.getByRole("button", { name: "Käufe wiederherstellen" }).waitFor();
+  await page.getByText("Deine Testzeit ist vorbei").waitFor();
+  await shot("22-unlock-dark");
+  for (const route of ["verses", `verse/${firstId}`, "progress", "settings"]) {
+    await page.goto(`${base}/#/${route}`);
+    await page.waitForTimeout(150);
+    if (await page.getByRole("heading", { name: "BibleZ Vollversion" }).count()) throw new Error(`iOS expired: #/${route} must stay free`);
+  }
+  await page.getByText("Entwickler (nur TestFlight)").waitFor();
+  await page.goto(`${base}/#/`);
+  await page.getByText("Testzeit vorbei – Lesen und Fortschritt bleiben frei").click();
+  await page.getByRole("button", { name: "Käufe wiederherstellen" }).click();
+  await page.getByText("Für diese Apple-ID wurde kein Kauf gefunden.").waitFor();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(200);
+  await shot("23-unlock-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  step("iOS expired: learning screens and adding verses locked, reading/progress/settings free, restore");
+  // developer switch (TestFlight only): fresh trial opens again, expired locks again
+  await page.goto(`${base}/#/settings`);
+  await page.getByRole("button", { name: "Testzeit neu" }).click();
+  await page.getByText("Noch 14 Tage testen").waitFor();
+  await page.getByRole("button", { name: "Testzeit abgelaufen" }).click();
+  await page.getByText("Testzeit vorbei – Vollversion").waitFor();
+  step("developer switch: fresh / expired");
+  await page.goto(`${base}/#/unlock`);
+  await page.getByRole("button", { name: "Vollversion kaufen · 6,99 €" }).click();
+  await page.getByText("Freigeschaltet", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Weiter" }).waitFor();
+  await page.goto(`${base}/#/add`);
+  await page.waitForTimeout(150);
+  if (await page.getByRole("heading", { name: "BibleZ Vollversion" }).count()) throw new Error("iOS purchased: still locked");
+  step("purchase unlocks for good");
+  await simulate(null);
+
   if (errors.length) throw new Error("console errors:\n" + errors.join("\n"));
   console.log("\nE2E PASS");
 } catch (e) {

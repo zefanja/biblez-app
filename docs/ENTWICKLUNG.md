@@ -414,6 +414,84 @@ cd apps/client && npx cap sync ios && npx cap open ios
 
 App-Icon und Startbildschirm erzeugt `pnpm icons` mit (`Assets.xcassets`).
 
+### iOS: Testzeit und Vollversion
+
+Nur die iOS-App kostet etwas (Steckbrief E27): kostenloser Download, **14 Tage
+Testzeit**, danach einmaliger In-App-Kauf „Vollversion“ (nicht verbrauchbar,
+Produkt-ID `de.biblez.app.full`). Android und Web bleiben kostenlos und rufen
+nichts davon auf. Kein eigener Server, kein RevenueCat – nur StoreKit 2.
+
+| Teil | Datei |
+|------|-------|
+| Entscheidung (gesperrt?, Tage übrig) | `packages/core/src/unlock.ts` → `unlockState()`, Tests in `test/unlock.test.ts` |
+| StoreKit (nativ) | `apps/client/ios/App/App/UnlockPlugin.swift` (lokales Capacitor-Plugin `Unlock`) |
+| Registrierung | `BibleZViewController.swift` (`capacitorDidLoad` → `registerPluginInstance`), `Main.storyboard` nutzt diese Klasse |
+| Web-Brücke | `apps/client/src/unlock.ts` (Web/Android: immer frei, kein Plugin-Aufruf) |
+| Bezahl-Bildschirm | `apps/client/src/screens/Unlock.tsx` (`#/unlock`), Hinweis auf Heute, Zeile in den Einstellungen |
+
+Regeln:
+
+- **Testbeginn** ist das von Apple signierte Datum des ersten Downloads
+  (`AppTransaction.shared` → `.verified` → `originalPurchaseDate`, iOS 16+).
+  Neuinstallation setzt die Testzeit daher nicht zurück. Unter iOS 16 (und außerhalb der
+  Produktion, s. u.) gilt das Datum des ersten App-Starts auf dem Gerät.
+- **Kauf**: `Transaction.currentEntitlements`, nur verifiziert und ohne `revocationDate`
+  (Erstattung → wieder gesperrt, falls die Testzeit vorbei ist). Kaufen über
+  `Product.products(for:)` + `purchase()`, „Käufe wiederherstellen“ über `AppStore.sync()`.
+  `Transaction.updates` meldet Käufe von anderen Geräten, „Kaufen erlauben“ und Erstattungen
+  als Event `unlockChanged`.
+- **Fail open**: Schlägt `AppTransaction` oder StoreKit fehl (z. B. `StoreKitError.unknown`,
+  offline ohne Cache) oder ist etwas `.unverified`, wird **nicht** gesperrt. Die App fragt
+  nach einer Minute, bei jeder Rückkehr in die App und beim nächsten Start erneut.
+- **Gesperrt** nach Ablauf sind nur Lernen, Rezitieren, Einprägen, Abhören und „Vers
+  hinzufügen“ (`LOCKED_ROUTES`); sie zeigen den Bezahl-Bildschirm. Lesen, Verse ansehen,
+  Fortschritt, Einstellungen, Export, Backup, Anki-Import und Sync bleiben frei – keine
+  Daten als Geisel. Nichts davon steht in der Datenbank oder im Backup.
+- Der Bezahl-Bildschirm nennt den Preis aus dem Store (`Product.displayPrice`), die
+  übrigen Testtage und den Grund (jährliche Apple-Gebühr). **Kein Link zur Web-App** und
+  kein Hinweis, wie man dort kostenlos lernt (App-Store-Richtlinie 3.1.1/3.1.3).
+- Mindestziel bleibt iOS 14: dort gibt es kein StoreKit 2, die App bleibt offen.
+
+#### Einrichtung in App Store Connect (einmalig)
+
+1. **Vertrag für kostenpflichtige Apps** (Geschäftliches → Verträge) annehmen,
+   **Bankkonto** und **Steuerformulare** ausfüllen. Ohne aktiven Vertrag liefert
+   `Product.products(for:)` nichts – der Kaufknopf meldet dann einen Fehler.
+2. **EU-Händlerstatus** (Digital Services Act) angeben: als Händler werden Adresse,
+   Telefon und E-Mail im EU-App-Store angezeigt.
+3. **App Store Small Business Program** beantragen (15 % statt 30 % Provision bei unter
+   1 Mio. USD Umsatz im Jahr).
+4. Bei der App unter **Monetarisierung → In-App-Käufe** einen **nicht verbrauchbaren**
+   Kauf anlegen: Produkt-ID `de.biblez.app.full` (genau so, sie steht im Code),
+   Referenzname „Vollversion“, Preis (geplant 6,99 €), Anzeigename und Beschreibung in
+   Deutsch und Englisch, Screenshot des Bezahl-Bildschirms für die Prüfung.
+   Den Kauf mit der nächsten App-Version **zur Prüfung einreichen** (beim ersten Mal
+   zusammen mit dem Build).
+5. Die App selbst bleibt **kostenlos** (Preisstufe 0). In der App-Beschreibung erwähnen:
+   „14 Tage kostenlos testen, danach einmaliger Kauf der Vollversion“.
+6. Die **Capability „In-App Purchase“** ist für App-IDs automatisch aktiv; Signatur
+   per API-Schlüssel wie unter „Builds in GitHub Actions“.
+
+#### Testen (TestFlight, Sandbox)
+
+- Builds aus GitHub Actions per TestFlight installieren (Häkchen „TestFlight“ oder Tag).
+  Käufe in TestFlight laufen über die **Sandbox**: Es wird nichts abgebucht.
+- Eigenes **Sandbox-Konto** unter App Store Connect → Benutzer und Zugriff → Sandbox
+  anlegen und auf dem iPhone unter Einstellungen → App Store → Sandbox-Account anmelden.
+  Dort lässt sich auch der **Kaufverlauf löschen**, um erneut zu kaufen; Erstattungen
+  testet man mit „Kaufen erlauben“/Rückerstattung im Sandbox-Konto.
+- Sandbox und TestFlight melden als Download-Datum immer 2013-08-01. Außerhalb der
+  Produktion (`AppTransaction.environment` ≠ `.production`) zählt deshalb der **erste
+  App-Start**. In den Einstellungen erscheint dann der Abschnitt **„Entwickler (nur
+  TestFlight)“**: „Testzeit abgelaufen“ (Beginn vor 15 Tagen), „Testzeit neu“ (Beginn
+  jetzt), „Zurück zum ersten Start“. Das Plugin verweigert diese Schalter in der
+  Produktion; in der App-Store-Version sind sie unsichtbar.
+- Im Browser (E2E) simuliert `window.biblezSimulateUnlock({ downloadedAt, purchased,
+  environment })` die iOS-App (nur im Speicher, `null` beendet es);
+  `apps/client/e2e/smoke.mjs` prüft damit Sperre, Bezahl-Bildschirm, Entwicklerschalter
+  und Kauf. Den echten Ablauf (Preis, Kaufdialog, Wiederherstellen, `Transaction.updates`)
+  kann nur ein iPhone mit TestFlight prüfen.
+
 ## Builds in GitHub Actions
 
 `.github/workflows/build.yml` baut die Pakete für Android und iOS:

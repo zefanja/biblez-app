@@ -28,7 +28,7 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E15 | Erster Start | Sofort lernen mit **Johannes 3,16**, ohne Einstellungen |
 | E16 | Motivation | **Kein Streak**; Kennzahl „Sicher im Gedächtnis" |
 | E17 | Name | **BibleZ** |
-| E18 | Geld | Vorerst **kostenlos**; Spenden ggf. später |
+| E18 | Geld | Android und Web **kostenlos**; iOS siehe E27 |
 | E19 | Abschnittslänge | **Kurze Abschnitte**, 3–7 Wörter (4.2) |
 | E20 | Stufen | **Eine Stufe nach der anderen**, keine Geschwister am selben Tag (4.3) |
 | E21 | Lizenz | **MIT** bestätigt |
@@ -37,6 +37,7 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E24 | Noch gesperrte Stufen im Export | als **neue** Karten (Anki führt sie nach seinen eigenen Regeln ein) |
 | E25 | Konten | **Nur manuell** durch Admins angelegt, keine Selbstregistrierung; die App bleibt ohne Konto nutzbar (15) |
 | E26 | Verwaltung | **Dashboard wie in Gemeinden:** Personen, Gruppen mit Leitung/Mitglied, Admins; selbst gehostet (15) |
+| E27 | iOS-Geschäftsmodell | **Nur iOS:** kostenloser Download, **14 Tage Testzeit** ab dem von Apple signierten Download-Datum, danach **einmaliger In-App-Kauf „Vollversion“** (`de.biblez.app.full`, geplant 6,99 €; deckt die jährliche Apple-Gebühr). Gesperrt sind dann nur Lernen, Rezitieren, Einprägen, Abhören und neue Verse; Lesen, Fortschritt, Export und Sync bleiben frei. Fehler bei StoreKit sperren nie. Kein eigener Server, kein Abo. Umsetzung: ENTWICKLUNG.md, „iOS: Testzeit und Vollversion“ |
 
 ---
 

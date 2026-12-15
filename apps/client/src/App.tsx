@@ -13,9 +13,11 @@ import { Similar } from "./screens/Similar";
 import { SettingsScreen } from "./screens/Settings";
 import { Study } from "./screens/Study";
 import { Today } from "./screens/Today";
+import { UnlockScreen } from "./screens/Unlock";
 import { hideSplash } from "./splash";
 import { useApp } from "./store";
 import { Icon, Logo } from "./ui";
+import { isLockedRoute, useUnlock } from "./unlock";
 
 // ---------------------------------------------------------------- routing
 
@@ -106,6 +108,7 @@ export function App() {
   const app = useApp();
   const t = useT();
   const route = useRoute();
+  const unlock = useUnlock();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -194,6 +197,9 @@ export function App() {
       content = <SettingsScreen />;
       tabs = "settings";
       break;
+    case "unlock":
+      content = <UnlockScreen />;
+      break;
     default:
       if (firstRun) {
         content = <Welcome />;
@@ -202,6 +208,16 @@ export function App() {
         tabs = "today";
         wide = true;
       }
+  }
+
+  // iOS after the trial: learning and adding verses lead to the full version (reading,
+  // progress, settings, export and sync stay free)
+  if (isLockedRoute(page, unlock)) {
+    content = <UnlockScreen />;
+    tabs = null;
+    section = null;
+    wide = false;
+    fixed = false;
   }
 
   const navFor = tabs ?? section;

@@ -8,6 +8,8 @@ import { shareFile } from "../share";
 import { Icon, Stepper, Switch, Toast, useToast } from "../ui";
 import { AccountCard } from "./Account";
 import { AnkiImportSheet } from "./AnkiImportSheet";
+import { DeveloperSwitch } from "./Unlock";
+import { useUnlock } from "../unlock";
 
 const APP_VERSION = "0.1.0";
 
@@ -36,6 +38,7 @@ export function SettingsScreen() {
   const fileInput = useRef<HTMLInputElement>(null);
   const ankiInput = useRef<HTMLInputElement>(null);
   const [toast, showToast, hideToast] = useToast();
+  const unlock = useUnlock();
   // message from the sign-in screen ("Angemeldet als …")
   useEffect(() => {
     const m = sessionStorage.getItem("biblez-toast");
@@ -212,6 +215,20 @@ export function SettingsScreen() {
         <span className="small muted" style={{ fontWeight: 600 }}>{t("language")}</span>
         <Seg<Lang> label={t("language")} value={ui.lang} onChange={(lang) => actions.updateUi({ lang })} options={[["de", "Deutsch"], ["en", "English"]]} />
       </div>
+
+      {unlock.reason !== "free" && (
+        <>
+          <span className="label">{t("unlockTitle")}</span>
+          <div className="list">
+            <a className="list-row" href="#/unlock">
+              {unlock.reason === "purchased" ? t("unlockRowPurchased") : unlock.reason === "expired" ? t("unlockRowExpired")
+                : unlock.reason === "trial" ? (unlock.daysLeft === 1 ? t("trialHintOne") : t("trialHint", { n: unlock.daysLeft ?? 0 })) : t("unlockRowUnknown")}
+              <Icon name="chevron" size={18} />
+            </a>
+          </div>
+          {unlock.developer && <DeveloperSwitch onDone={showToast} />}
+        </>
+      )}
 
       <span className="label">{t("accTitle")}</span>
       <AccountCard onToast={showToast} />

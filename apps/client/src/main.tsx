@@ -5,9 +5,12 @@ import { refreshAccount } from "./account";
 import { startReminderSync } from "./reminders";
 import { actions, getState, initStore } from "./store";
 import { startSync } from "./sync";
+import { startUnlock } from "./unlock";
 import "./styles.css";
 
 startReminderSync();
+// iOS only: trial and full version (web and Android are free, no plugin call)
+startUnlock();
 // the optional account is checked in the background; offline nothing changes
 void initStore().then(() => {
   if (!getState().error) startSync();

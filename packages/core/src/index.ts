@@ -20,5 +20,6 @@ export { NOTETYPE_ID, NOTETYPE_NAME, REF_NOTETYPE_ID, REF_NOTETYPE_NAME } from "
 export { BOOKS, findBook, BOOK_BY_USFM, type BookInfo } from "./bible/books";
 export { parseReference, formatReference, isReference, type Reference, type ReferenceError } from "./bible/reference";
 export { validateReference, extractPassage, MAX_PASSAGE_VERSES, type BibleIndex, type BibleBook, type TranslationInfo, type PassageError } from "./bible/data";
+export { unlockState, TRIAL_DAYS, TRIAL_HINT_DAYS, FULL_VERSION_PRODUCT_ID, LOCKED_ROUTES, type UnlockInput, type UnlockState, type UnlockReason } from "./unlock";
 export { planReminders, REMINDER_DAYS, type ReminderTime, type PlannedReminder } from "./reminders";
 export { importAnkiPackage, ankiNotetypeLayouts, referenceIn, templateRole, AnkiImportError, cleanField, simpleVerseNote, type SimpleVerseNote, detectReciteLines, fieldLines, type AnkiImportResult, type AnkiImportReport, type AnkiImportOptions } from "./anki/import";

@@ -234,7 +234,8 @@ export function referenceCardOf(snapshot: Snapshot, collectionId: string): Card 
 }
 
 const NO_REVIEWS: readonly Review[] = [];
-const indexedReviews = (snapshot: Snapshot, cardId: string): readonly Review[] =>
+/** A card's reviews in log order, from the snapshot's index (do not modify). */
+export const indexedReviews = (snapshot: Snapshot, cardId: string): readonly Review[] =>
   snapshotIndex(snapshot).reviewsByCard.get(cardId) ?? NO_REVIEWS;
 
 export function reviewsOf(snapshot: Snapshot, cardId: string): Review[] {

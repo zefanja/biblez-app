@@ -1,4 +1,4 @@
-import { collectionProgress, completedDueDays, dayStart, progressHistory, type ProgressDay } from "@biblez/core";
+import { collectionProgress, completedDueDays, dayStart, progressHistory, type ProgressDay, type Settings, type Snapshot } from "@biblez/core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT, type T } from "../i18n";
 import { useApp } from "../store";
@@ -28,6 +28,40 @@ function cellOf(day: ProgressDay | undefined): Cell {
   if (day.outside) return { day, kind: "outside", level: 0 };
   if (day.reviews > 0) return { day, kind: "level", level: level(day.reviews) };
   return { day, kind: day.due ? "missed" : "nothing", level: 0 };
+}
+
+type Week = { cells: Cell[]; month: string | null };
+
+/** Collections by progress (0..1), furthest first. */
+function collectionValues(snapshot: Snapshot, settings: Settings, now: number) {
+  return snapshot.collections
+    .map((c) => {
+      const p = collectionProgress(snapshot, c.id, now, settings);
+      const value = p.verses.length ? p.verses.reduce((s, v) => s + v.progress, 0) / p.verses.length : 0;
+      return { id: c.id, title: c.title, value };
+    })
+    .sort((a, b) => b.value - a.value);
+}
+
+function heatmapWeeks(history: { days: ProgressDay[] }, today: number, dayStartHour: number, locale: string): Week[] {
+  const todayDate = new Date(today);
+  const monday = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - ((todayDate.getDay() + 6) % 7), dayStartHour);
+  const byStart = new Map(history.days.map((d) => [d.start, d]));
+  const weeks: Week[] = [];
+  let lastMonth = -1;
+  for (let w = 0; w < WEEKS; w++) {
+    const cells: Cell[] = [];
+    let firstOfWeek = 0;
+    for (let d = 0; d < 7; d++) {
+      const start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7 * (WEEKS - 1) + w * 7 + d, dayStartHour).getTime();
+      if (d === 0) firstOfWeek = start;
+      cells.push(start > today ? { day: null, kind: "future", level: 0 } : cellOf(byStart.get(start)));
+    }
+    const m = new Date(firstOfWeek).getMonth();
+    weeks.push({ cells, month: m !== lastMonth && w > 0 ? new Date(firstOfWeek).toLocaleDateString(locale, { month: "short" }).replace(".", "") : null });
+    lastMonth = m;
+  }
+  return weeks;
 }
 
 export function Progress() {
@@ -67,6 +101,12 @@ export function Progress() {
   const dayFormat = (ts: number) => new Date(ts).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
   const monthName = (ts: number, style: "short" | "long" = "short") => new Date(ts).toLocaleDateString(locale, { month: style }).replace(".", "");
 
+  // computed only when the data (or the day) changes, not on every render (e.g. sync status)
+  const weeks = useMemo(() => heatmapWeeks(history, today, settings.dayStartHour, locale), [history, today, settings.dayStartHour, locale]);
+  // `now` is left out like above; `today` renews the values once a day
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  const collections = useMemo(() => collectionValues(snapshot, settings, now), [snapshot, settings, today]);
+
   if (history.firstReviewAt === null) {
     return (
       <>
@@ -76,22 +116,6 @@ export function Progress() {
     );
   }
 
-  // weeks as columns, Monday on top
-  const byStart = new Map(history.days.map((d) => [d.start, d]));
-  const weeks: { cells: Cell[]; month: string | null }[] = [];
-  let lastMonth = -1;
-  for (let w = 0; w < WEEKS; w++) {
-    const cells: Cell[] = [];
-    let firstOfWeek = 0;
-    for (let d = 0; d < 7; d++) {
-      const start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7 * (WEEKS - 1) + w * 7 + d, settings.dayStartHour).getTime();
-      if (d === 0) firstOfWeek = start;
-      cells.push(start > today ? { day: null, kind: "future", level: 0 } : cellOf(byStart.get(start)));
-    }
-    const m = new Date(firstOfWeek).getMonth();
-    weeks.push({ cells, month: m !== lastMonth && w > 0 ? monthName(firstOfWeek) : null });
-    lastMonth = m;
-  }
 
   const cellTitle = (c: Cell): string | undefined => {
     if (!c.day || c.kind === "outside") return undefined;
@@ -107,13 +131,6 @@ export function Progress() {
   const safeGain = safeNow - safeMonthStart;
   const dueDays = completedDueDays(history.days, 28);
   const knew = history.reviews ? Math.round((history.good / history.reviews) * 100) : 0;
-  const collections = snapshot.collections
-    .map((c) => {
-      const p = collectionProgress(snapshot, c.id, now, settings);
-      const value = p.verses.length ? p.verses.reduce((s, v) => s + v.progress, 0) / p.verses.length : 0;
-      return { id: c.id, title: c.title, value };
-    })
-    .sort((a, b) => b.value - a.value);
 
   // chart: safe verses at the end of each month since the first review (last point: today),
   // scrolled sideways through the years; the newest months are in view first

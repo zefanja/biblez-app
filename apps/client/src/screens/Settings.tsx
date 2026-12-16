@@ -52,10 +52,20 @@ export function SettingsScreen() {
   useEffect(() => { loadTranslations().then(setTranslations).catch(() => {}); }, []);
 
   const [busy, setBusy] = useState(false);
+  // the switch moves at once; asking Android for the permission and saving take a moment
+  const [reminderShown, setReminderShown] = useState<boolean | null>(null);
+  const reminderOn = reminderShown ?? ui.reminder.enabled;
   const toggleReminder = async () => {
-    if (ui.reminder.enabled) return void actions.updateUi({ reminder: { ...ui.reminder, enabled: false } });
-    if ((await requestReminderPermission()) !== "granted") return showToast(t("reminderDenied"));
-    await actions.updateUi({ reminder: { ...ui.reminder, enabled: true, suggested: true } });
+    if (reminderShown !== null) return; // still busy with the last tap
+    const enable = !ui.reminder.enabled;
+    setReminderShown(enable);
+    try {
+      if (!enable) return await actions.updateUi({ reminder: { ...ui.reminder, enabled: false } });
+      if ((await requestReminderPermission()) !== "granted") return showToast(t("reminderDenied"));
+      await actions.updateUi({ reminder: { ...ui.reminder, enabled: true, suggested: true } });
+    } finally {
+      setReminderShown(null);
+    }
   };
   const share = async (make: () => Blob | Promise<Blob>, filename: string, title: string) => {
     setBusy(true);
@@ -193,11 +203,11 @@ export function SettingsScreen() {
       <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesHint")} {t("newBrakeHint")} {t("countRecitationHint")}</span>
 
       <div className="list">
-        <button className="list-row" onClick={toggleReminder} disabled={!remindersSupported} aria-pressed={ui.reminder.enabled}>
+        <button className="list-row" onClick={() => void toggleReminder()} disabled={!remindersSupported} aria-pressed={reminderOn}>
           {t("reminder")}
-          <Switch on={ui.reminder.enabled} />
+          <Switch on={reminderOn} />
         </button>
-        {ui.reminder.enabled && (
+        {reminderOn && (
           <label className="list-row">
             {t("reminderTime")}
             <input

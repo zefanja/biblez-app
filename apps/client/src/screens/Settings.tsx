@@ -68,7 +68,15 @@ export function SettingsScreen() {
       setBusy(false);
     }
   };
-  const exportAnki = () => share(async () => (await actions.exportAnki()).blob, `BibleZ-${stamp}.apkg`, t("ankiTitle"));
+  const [exporting, setExporting] = useState(false);
+  const exportAnki = async () => {
+    setExporting(true);
+    try {
+      await share(async () => (await actions.exportAnki()).blob, `BibleZ-${stamp}.apkg`, t("ankiTitle"));
+    } finally {
+      setExporting(false);
+    }
+  };
   const [pendingImport, setPendingImport] = useState<AnkiImportResult | null>(null);
   const importAnki = async (file: File) => {
     setBusy(true);
@@ -246,7 +254,10 @@ export function SettingsScreen() {
         </div>
         <span className="small" style={{ lineHeight: 1.5 }}>{t("ankiText")}</span>
         <div className="warn"><Icon name="info" size={18} /><span>{t("ankiWarning")}</span></div>
-        <button className="btn primary" onClick={exportAnki} disabled={busy || snapshot.segments.length === 0}>{t("ankiButton")}</button>
+        <button className="btn primary" onClick={() => void exportAnki()} disabled={busy || snapshot.segments.length === 0} aria-busy={exporting}>
+          {exporting ? <><span className="spinner" aria-hidden="true" />{t("ankiExporting")}</> : t("ankiButton")}
+        </button>
+        {exporting && <span className="tiny muted center" role="status">{t("ankiExportingHint")}</span>}
       </div>
       <div className="card stack" style={{ gap: 10 }}>
         <span style={{ fontWeight: 700 }}>{t("ankiImportTitle")}</span>

@@ -137,6 +137,12 @@ h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .btn.light { background: #fff; color: #1f4f49; }
 .btn.danger { background: transparent; color: #b3261e; min-height: 44px; }
 .btn:disabled { opacity: 0.5; cursor: default; }
+.btn[aria-busy="true"]:disabled { opacity: 0.85; cursor: progress; }
+.spinner { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
+.spinner.small { width: 14px; height: 14px; border-width: 2px; }
+.sync-pill { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 15; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); font-size: 0.8rem; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); pointer-events: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 .btn:focus-visible, .icon-btn:focus-visible, .seg button:focus-visible, .tab:focus-visible { outline: 3px solid var(--accent-faint); outline-offset: 2px; }
 .icon-btn { width: 44px; height: 44px; border: none; background: transparent; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text); }
 .icon-btn.filled { background: var(--accent); color: var(--on-accent); }

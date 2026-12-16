@@ -34,7 +34,7 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, lo
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("console", (m) => (m.type() === "error" || /Anki export worker unavailable/.test(m.text())) && errors.push(m.text()));
 const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const step = (msg) => console.log("✓", msg);
 // Reload only after the web database finished writing to IndexedDB (it saves asynchronously).

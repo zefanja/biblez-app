@@ -374,7 +374,7 @@ export function encodeSyncRequest(req: SyncRequest, minGzip = 2048): { body: str
   return { body: gzipSync(strToU8(json), { level: 6 }), gzip: true };
 }
 
-export async function runSync(db: SqlDriver, send: (req: SyncRequest) => Promise<SyncResponse>, opts: { pageSize?: number; now?: () => number } = {}): Promise<{ sent: number; received: number }> {
+export async function runSync(db: SqlDriver, send: (req: SyncRequest) => Promise<SyncResponse>, opts: { pageSize?: number; now?: () => number; onProgress?: (p: { sent: number; received: number }) => void } = {}): Promise<{ sent: number; received: number }> {
   const pageSize = opts.pageSize ?? 2000;
   let sentTotal = 0;
   let received = 0;
@@ -388,6 +388,7 @@ export async function runSync(db: SqlDriver, send: (req: SyncRequest) => Promise
     await applyRemote(db, res.changes, out.sent, { ...state, cursor: res.cursor, lastSyncAt: (opts.now ?? Date.now)() });
     sentTotal += out.changes.length;
     received += res.changes.length;
+    opts.onProgress?.({ sent: sentTotal, received });
     if (!res.more && out.sent.length < pageSize) break;
   }
   return { sent: sentTotal, received };

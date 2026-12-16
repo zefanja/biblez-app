@@ -5,8 +5,10 @@
 # iOS:     with the App Store Connect API key secrets: signed archive (.ipa), optionally
 #          uploaded to TestFlight; without them: an unsigned simulator build (proves it compiles).
 #
-# Runs on version tags (v1.2.3 → also creates a GitHub release with the APK), manually
-# (Actions → Build → Run workflow) and on pull requests that touch the native projects.
+# Runs on version tags (v1.2.3 → also creates a GitHub release with the APK and publishes
+# the F-Droid repository on GitHub Pages), manually (Actions → Build → Run workflow) and on
+# pull requests that touch the native projects. Outside of tags the F-Droid repository is
+# only built as a test (throwaway key, kept as the artifact "fdroid-repo-test").
 # Secrets and setup: docs/ENTWICKLUNG.md, section "Builds in GitHub Actions".
 name: Build
 
@@ -20,8 +22,14 @@ on:
       - "apps/client/ios/**"
       - "apps/client/package.json"
       - "apps/client/capacitor.config.ts"
+      - "tools/fdroid-repo.sh"
+      - "fastlane/**"
   workflow_dispatch:
     inputs:
+      fdroid:
+        description: "Publish the F-Droid repository from the existing GitHub releases"
+        type: boolean
+        default: false
       testflight:
         description: "Upload the iOS build to TestFlight (needs the App Store Connect secrets)"
         type: boolean
@@ -229,3 +237,108 @@ jobs:
         run: |
           gh release create "${{ github.ref_name }}" dist/*.apk \
             --repo "${{ github.repository }}" --title "BibleZ ${{ github.ref_name }}" --generate-notes
+
+  fdroid-repo:
+    name: F-Droid repository
+    needs: [android, release]
+    # after a release, or as a test run with this run's APK; skipped if a build failed
+    if: ${{ !cancelled() && needs.android.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+    env:
+      HAS_KEY: ${{ secrets.FDROID_KEYSTORE_BASE64 != '' }}
+      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.fdroid == true }}
+      FDROID_REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install fdroidserver
+
+      - name: Mode and repo key
+        id: mode
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASS_SECRET: ${{ secrets.FDROID_KEYSTORE_PASS }}
+          FDROID_KEY_ALIAS_SECRET: ${{ secrets.FDROID_KEY_ALIAS }}
+        run: |
+          KS="$RUNNER_TEMP/fdroid-repo.p12"
+          if [ "$PUBLISH" = "true" ] && [ "$HAS_KEY" = "true" ]; then
+            echo "$FDROID_KEYSTORE_BASE64" | base64 --decode > "$KS"
+            {
+              echo "FDROID_KEYSTORE=$KS"
+              echo "FDROID_KEYSTORE_PASS=$FDROID_KEYSTORE_PASS_SECRET"
+              echo "FDROID_KEY_ALIAS=$FDROID_KEY_ALIAS_SECRET"
+            } >> "$GITHUB_ENV"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            [ "$PUBLISH" = "true" ] && echo "::warning::No F-Droid repo key (secret FDROID_KEYSTORE_BASE64) – test build only, nothing published"
+            PW=$(openssl rand -hex 16)
+            echo "::add-mask::$PW"
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias test -keyalg RSA -keysize 2048 \
+              -validity 2 -dname "CN=BibleZ test repo" -storepass "$PW" -keypass "$PW" >/dev/null
+            {
+              echo "FDROID_KEYSTORE=$KS"
+              echo "FDROID_KEYSTORE_PASS=$PW"
+              echo "FDROID_KEY_ALIAS=test"
+            } >> "$GITHUB_ENV"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # published repo: the last three releases; test run: this run's APK
+      - name: Release APKs
+        if: steps.mode.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apks
+          for tag in $(gh release list --repo "${{ github.repository }}" --exclude-drafts --exclude-pre-releases \
+                         --limit 3 --json tagName --jq '.[].tagName'); do
+            gh release download "$tag" --repo "${{ github.repository }}" --pattern '*.apk' --dir apks
+          done
+          rm -f apks/*-debug.apk
+          ls -la apks
+
+      - name: This run's APK
+        if: steps.mode.outputs.publish != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: apks
+
+      - name: Build the repository
+        run: sh tools/fdroid-repo.sh apks site
+
+      - name: Keep the test build
+        if: steps.mode.outputs.publish != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fdroid-repo-test
+          path: site/
+          include-hidden-files: true
+
+      - name: Hand over to GitHub Pages
+        if: steps.mode.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+
+  fdroid-pages:
+    name: F-Droid repository → GitHub Pages
+    needs: fdroid-repo
+    if: ${{ !cancelled() && needs.fdroid-repo.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

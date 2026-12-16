@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "versionCode": 100,
-  "description": "BibleZ – Bibelverse auswendig lernen (Web, iOS, Android) und Kontoserver",
+  "description": "BibleZ – Bibelverse auswendig lernen",
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",
   "scripts": {

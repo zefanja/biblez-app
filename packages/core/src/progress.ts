@@ -2,10 +2,10 @@
 // memorized verses grew. Everything is derived from the append-only review log
 // (replayed through FSRS), so nothing new has to be stored.
 
-import type { Snapshot } from "./engine";
+import { indexedReviews, type Snapshot } from "./engine";
 import { DEFAULT_SETTINGS, isReferenceCard, type Card, type Review, type Settings } from "./model";
 import { dayStart, nextDayStart } from "./scheduler/day";
-import { replay } from "./scheduler/fsrs";
+import { paramsKey, replay } from "./scheduler/fsrs";
 
 /** One learning day (starts at `settings.dayStartHour`). */
 export interface ProgressDay {
@@ -43,6 +43,8 @@ export interface ProgressHistory {
   /** Time spent on these reviews. */
   durationMs: number;
 }
+
+const QUARTER_HOUR = 15 * 60_000;
 
 /** Longest history shown, in days. */
 const MAX_DAYS = 800;
@@ -94,24 +96,59 @@ export function effectiveRetirement(snapshot: Snapshot): Map<string, number> {
   return out;
 }
 
-function cardHistories(snapshot: Snapshot, settings: Settings): Map<string, CardHistory> {
-  const byCard = new Map<string, Review[]>();
-  for (const r of snapshot.reviews) {
-    const list = byCard.get(r.cardId);
-    if (list) list.push(r);
-    else byCard.set(r.cardId, [r]);
+/** A card's history replayed through FSRS: review times, stability and due date after each. */
+interface Replayed {
+  key: string;
+  times: number[];
+  stability: number[];
+  due: number[];
+}
+
+// Replaying every card is the expensive part of the progress screen. Like the
+// replay cache in engine.ts, the result is kept per card until its reviews, start
+// time, retention or FSRS parameters change (reviews are append-only; an undo
+// changes the last one, and so the key).
+const replayedCache = new Map<string, Replayed>();
+
+function replayedSteps(cardId: string, reviews: readonly Review[], createdAt: number, settings: Settings): Replayed {
+  const last = reviews[reviews.length - 1];
+  const key = `${settings.desiredRetention}|${paramsKey(settings.fsrsParams)}|${createdAt}|${reviews.length}|${reviews[0]?.id ?? ""}|${last?.id ?? ""}|${last?.reviewedAt ?? ""}`;
+  const hit = replayedCache.get(cardId);
+  if (hit?.key === key) return hit;
+  const { steps } = replay(reviews, settings.desiredRetention, createdAt, settings.fsrsParams);
+  const out: Replayed = {
+    key,
+    times: steps.map((s) => s.review.reviewedAt),
+    stability: steps.map((s) => s.after.stability),
+    due: steps.map((s) => s.after.due.getTime()),
+  };
+  replayedCache.set(cardId, out);
+  return out;
+}
+
+/**
+ * Replays cards for the progress screen ahead of time (in idle moments), so opening it
+ * does not stall. Stops as soon as `shouldStop` says so; returns true once every card
+ * is replayed. Call it again later to go on.
+ */
+export function warmProgressHistory(snapshot: Snapshot, settings: Settings, shouldStop: () => boolean): boolean {
+  for (const card of snapshot.cards) {
+    if (shouldStop()) return false;
+    const reviews = indexedReviews(snapshot, card.id);
+    replayedSteps(card.id, reviews, card.unlockedAt ?? reviews[0]?.reviewedAt ?? 0, settings);
   }
+  return true;
+}
+
+function cardHistories(snapshot: Snapshot, settings: Settings): Map<string, CardHistory> {
   const out = new Map<string, CardHistory>();
   const retirement = effectiveRetirement(snapshot);
   for (const card of snapshot.cards) {
-    const reviews = byCard.get(card.id) ?? [];
-    const { steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? reviews[0]?.reviewedAt ?? 0, settings.fsrsParams);
-    const times = steps.map((s) => s.review.reviewedAt);
-    const stability = steps.map((s) => s.after.stability);
+    const reviews = indexedReviews(snapshot, card.id);
+    const { times, stability, due } = replayedSteps(card.id, reviews, card.unlockedAt ?? reviews[0]?.reviewedAt ?? 0, settings);
     const waiting: Waiting[] = [];
     const retired = retirement.get(card.id) ?? card.retiredAt ?? Infinity;
-    steps.forEach((s, i) => {
-      const from = s.after.due.getTime();
+    due.forEach((from, i) => {
       const until = Math.min(times[i + 1] ?? Infinity, retired);
       if (from < until) waiting.push({ from, until });
     });
@@ -140,19 +177,30 @@ function bySegment(histories: Map<string, CardHistory>): Map<string, CardHistory
  * Safely memorized verses at `at`, by the same rule as collectionProgress: every
  * chunk on stage 3 and stable enough (the reference card does not count here).
  */
-function safeVersesAt(snapshot: Snapshot, cardsBySegment: Map<string, CardHistory[]>, at: number, settings: Settings): number {
+function safeVersesAt(segments: readonly SegmentCards[], at: number, settings: Settings): number {
   const verses = new Map<string, boolean>();
-  for (const seg of snapshot.segments) {
-    const key = `${seg.collectionId}|${seg.verseNumber}`;
-    const active = (cardsBySegment.get(seg.id) ?? [])
-      .filter((h) => !isReferenceCard(h.card) && h.card.unlockedAt !== null && h.card.unlockedAt <= at && h.retired > at)
-      .sort((a, b) => a.card.stage - b.card.stage)[0];
+  for (const { verse, cards } of segments) {
+    // cards are sorted by stage: the first active one is the current stage
+    const active = cards.find((h) => h.card.unlockedAt !== null && h.card.unlockedAt <= at && h.retired > at);
     const ok = active?.card.stage === 3 && stabilityAt(active, at) >= settings.safeStabilityDays;
-    verses.set(key, (verses.get(key) ?? true) && ok);
+    verses.set(verse, (verses.get(verse) ?? true) && ok);
   }
   let n = 0;
   for (const ok of verses.values()) if (ok) n++;
   return n;
+}
+
+/** A segment's verse (collection + verse number) and its stage cards, lowest stage first. */
+interface SegmentCards {
+  verse: string;
+  cards: CardHistory[];
+}
+
+function segmentCards(snapshot: Snapshot, cardsBySegment: Map<string, CardHistory[]>): SegmentCards[] {
+  return snapshot.segments.map((seg) => ({
+    verse: `${seg.collectionId}|${seg.verseNumber}`,
+    cards: (cardsBySegment.get(seg.id) ?? []).filter((h) => !isReferenceCard(h.card)).sort((a, b) => a.card.stage - b.card.stage),
+  }));
 }
 
 /**
@@ -181,9 +229,18 @@ export function progressHistory(
   let reviews = 0;
   let good = 0;
   let durationMs = 0;
+  // dayStart builds Date objects; within one quarter of an hour (all UTC offsets and
+  // DST switches fall on those) the learning day is the same, so it is looked up once
+  const dayOf = new Map<number, number>();
+  const learningDay = (ts: number) => {
+    const q = Math.floor(ts / QUARTER_HOUR);
+    let d = dayOf.get(q);
+    if (d === undefined) dayOf.set(q, (d = dayStart(ts, settings.dayStartHour)));
+    return d;
+  };
   for (const r of snapshot.reviews) {
     if (r.reviewedAt > now) continue;
-    const i = index.get(dayStart(r.reviewedAt, settings.dayStartHour));
+    const i = index.get(learningDay(r.reviewedAt));
     if (i !== undefined) days[i]!.reviews++;
     if (r.reviewedAt >= from) {
       reviews++;
@@ -212,13 +269,13 @@ export function progressHistory(
   // safe verses at the end of each month since the first review (the last point: now)
   const safeByMonth: SafePoint[] = [];
   if (firstReviewAt !== null) {
-    const cardsBySegment = bySegment(histories);
+    const segments = segmentCards(snapshot, bySegment(histories));
     const f = new Date(firstReviewAt);
     for (let m = new Date(f.getFullYear(), f.getMonth() + 1, 1); m.getTime() <= now; m.setMonth(m.getMonth() + 1)) {
       const at = m.getTime() - 1;
-      safeByMonth.push({ at, safe: safeVersesAt(snapshot, cardsBySegment, at, settings) });
+      safeByMonth.push({ at, safe: safeVersesAt(segments, at, settings) });
     }
-    safeByMonth.push({ at: now, safe: safeVersesAt(snapshot, cardsBySegment, now, settings) });
+    safeByMonth.push({ at: now, safe: safeVersesAt(segments, now, settings) });
   }
 
   return { firstReviewAt, days, safeByMonth, reviews, good, durationMs };

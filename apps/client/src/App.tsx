@@ -1,5 +1,5 @@
 import { collectionProgress } from "@biblez/core";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useT } from "./i18n";
 import { AccountScreen } from "./screens/Account";
 import { Add } from "./screens/Add";
@@ -100,6 +100,29 @@ function Nav({ active, collectionId }: { active: TabId; collectionId?: string })
           {t("addVerse")}
         </a>
       )}
+    </div>
+  );
+}
+
+/**
+ * App-wide hint while a sync takes long (e.g. the first one): shown only after a second,
+ * so the quick background syncs after each change don't flicker.
+ */
+function SyncIndicator() {
+  const t = useT();
+  const { sync, ui } = useApp();
+  const syncing = sync.status === "syncing";
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!syncing) return setShow(false);
+    const timer = setTimeout(() => setShow(true), 1000);
+    return () => clearTimeout(timer);
+  }, [syncing]);
+  if (!syncing || !show) return null;
+  return (
+    <div className="sync-pill" role="status" data-testid="sync-pill">
+      <span className="spinner small" aria-hidden="true" />
+      {sync.progress ? t("syncProgress", { n: sync.progress.toLocaleString(ui.lang) }) : t("syncSyncing")}
     </div>
   );
 }
@@ -225,6 +248,7 @@ export function App() {
   return (
     <div className={`app${navFor ? " has-nav" : ""}${tabs ? " has-tabs" : ""}`}>
       {navFor && <Nav active={navFor} collectionId={collectionId} />}
+      {page !== "settings" && page !== "account" && <SyncIndicator />}
       <main className={`screen${tabs ? " with-tabs" : ""}${fixed ? " fixed" : ""}${wide ? " wide" : ""}`}>{content}</main>
     </div>
   );

@@ -218,11 +218,19 @@ describe("sync", () => {
     for (const s of SAMPLES.slice(0, 6)) await saveCollection(a, createCollection({ title: s.title, verses: s.verses }));
     await enableSync(a, "u1", true);
     const total = (await collectChanges(a, 100_000)).changes.length;
-    await runSync(a, (req) => server.send(req), { pageSize: 50 });
+    const sentProgress: number[] = [];
+    const up = await runSync(a, (req) => server.send(req), { pageSize: 50, onProgress: (p) => sentProgress.push(p.sent) });
     expect(server.requests.length).toBeGreaterThan(total / 50);
+    // progress after every page, growing up to the final count
+    expect(sentProgress.length).toBeGreaterThan(1);
+    expect(sentProgress).toEqual([...sentProgress].sort((x, y) => x - y));
+    expect(sentProgress.at(-1)).toBe(up.sent);
     const b = await device();
     await enableSync(b, "u1", false);
-    await runSync(b, (req) => server.send(req, 40), { pageSize: 50 });
+    const receivedProgress: number[] = [];
+    const down = await runSync(b, (req) => server.send(req, 40), { pageSize: 50, onProgress: (p) => receivedProgress.push(p.received) });
+    expect(receivedProgress.length).toBeGreaterThan(1);
+    expect(receivedProgress.at(-1)).toBe(down.received);
     expect(await state(b)).toEqual(await state(a));
   });
 

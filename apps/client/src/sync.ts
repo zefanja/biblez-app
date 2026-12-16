@@ -60,29 +60,30 @@ async function runOnce() {
   if (!session()) return;
   const prev = getState().sync;
   if (prev.status === "choice") return;
-  actions.setSync({ status: "syncing" });
+  actions.setSync({ status: "syncing", progress: 0 });
   try {
     if (!(await connect())) return;
     const db = database();
+    const onProgress = (p: { sent: number; received: number }) => actions.setSync({ progress: p.sent + p.received });
     let r;
     try {
-      r = await runSync(db, send);
+      r = await runSync(db, send, { onProgress });
     } catch (e) {
       // the account's data was removed on the server: upload this device's data again
       if (!(e instanceof AccountError && e.code === "syncReset")) throw e;
       await enableSync(db, session()!.user.id, true);
-      r = await runSync(db, send);
+      r = await runSync(db, send, { onProgress });
     }
     if (r.received > 0) await reloadData();
     const st = await loadSyncState(db);
-    actions.setSync({ status: "idle", lastSyncAt: st?.lastSyncAt ?? Date.now(), error: undefined });
+    actions.setSync({ status: "idle", lastSyncAt: st?.lastSyncAt ?? Date.now(), error: undefined, progress: undefined });
   } catch (e) {
     if (!session()) return; // signed out meanwhile
     if (e instanceof AccountError && e.code === "notSignedIn") {
       await endSession();
       return;
     }
-    actions.setSync({ status: "error", error: errorCode(e) });
+    actions.setSync({ status: "error", error: errorCode(e), progress: undefined });
   }
 }
 

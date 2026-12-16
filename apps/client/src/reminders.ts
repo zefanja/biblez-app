@@ -7,7 +7,8 @@ import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { planReminders, REMINDER_DAYS } from "@biblez/core";
 import { translate } from "./i18n";
-import { onDataChange, type AppState } from "./store";
+import { whenIdle } from "./idle";
+import { getState, onDataChange, type AppState } from "./store";
 
 export const remindersSupported = Capacitor.isNativePlatform();
 
@@ -67,8 +68,16 @@ export async function syncReminders(state: AppState): Promise<void> {
 export function startReminderSync(): void {
   if (!remindersSupported) return;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  onDataChange((state) => {
+  let cancelIdle: (() => void) | null = null;
+  onDataChange(() => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => syncReminders(state).catch((e) => console.warn("reminders", e)), 1500);
+    cancelIdle?.();
+    // planning the next days replays the queue several times: only when nothing else is going on
+    timer = setTimeout(() => {
+      cancelIdle = whenIdle(() => {
+        cancelIdle = null;
+        syncReminders(getState()).catch((e) => console.warn("reminders", e));
+      }, 5000);
+    }, 1500);
   });
 }

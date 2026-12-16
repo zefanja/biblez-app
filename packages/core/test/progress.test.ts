@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyReview, buildQueue, cardFace, completedDueDays, createCollection, dayStart, DEFAULT_SETTINGS, emptySnapshot, overview,
-  progressHistory, effectiveRetirement, SAMPLES, type Snapshot,
+  progressHistory, effectiveRetirement, SAMPLES, warmProgressHistory, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -149,5 +149,44 @@ describe("completedDueDays", () => {
   it("skips days without anything due and an unfinished today", () => {
     const days = [day(true, true), day(false, true), day(true, false), day(true, true), day(true, false)];
     expect(completedDueDays(days)).toEqual({ complete: 2, due: 3 });
+  });
+});
+
+describe("progress history cache", () => {
+  // a fresh copy of the core has an empty cache: what a first computation gives
+  async function cold(snap: Snapshot, now: number, settings = DEFAULT_SETTINGS) {
+    vi.resetModules();
+    const fresh = await import("../src");
+    return fresh.progressHistory(structuredClone(snap), now, settings);
+  }
+
+  it("gives the same result as a first computation after new reviews, an undo and other settings", async () => {
+    const snap = setup();
+    for (let d = 0; d < 20; d++) studyDay(snap, T0 + d * DAY, 200, 7);
+    let now = T0 + 20 * DAY;
+    expect(progressHistory(snap, now)).toEqual(await cold(snap, now));
+
+    // more reviews (the log grows in place, like in the app)
+    studyDay(snap, now, 200, 3);
+    now += 3_600_000;
+    expect(progressHistory(snap, now)).toEqual(await cold(snap, now));
+
+    // undo: the last review disappears from the snapshot
+    const undone = { ...snap, reviews: snap.reviews.slice(0, -1) };
+    expect(progressHistory(undone, now)).toEqual(await cold(undone, now));
+
+    // other retention and FSRS parameters
+    const settings = { ...DEFAULT_SETTINGS, desiredRetention: 0.8 };
+    expect(progressHistory(snap, now, settings)).toEqual(await cold(snap, now, settings));
+  });
+
+  it("warming ahead of time stops when asked and finishes later", () => {
+    const snap = setup();
+    for (let d = 0; d < 5; d++) studyDay(snap, T0 + d * DAY);
+    let calls = 0;
+    expect(warmProgressHistory(snap, DEFAULT_SETTINGS, () => ++calls > 2)).toBe(false);
+    expect(warmProgressHistory(snap, DEFAULT_SETTINGS, () => false)).toBe(true);
+    const now = T0 + 5 * DAY;
+    expect(progressHistory(snap, now)).toEqual(progressHistory(structuredClone(snap), now));
   });
 });

@@ -10,6 +10,18 @@ import {
   saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
+import type { AnkiExportRequest, AnkiExportResponse } from "./ankiExport.worker";
+
+/** Runs the Anki export in a module worker; rejects if the worker can't start or crashes. */
+function exportInWorker(req: AnkiExportRequest): Promise<AnkiExportResponse> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./ankiExport.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (e: MessageEvent<AnkiExportResponse>) => { worker.terminate(); resolve(e.data); };
+    worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || "worker error")); };
+    worker.onmessageerror = () => { worker.terminate(); reject(new Error("worker message error")); };
+    worker.postMessage(req);
+  });
+}
 
 export type Theme = "auto" | "light" | "dark";
 export type FontSize = "s" | "m" | "l";
@@ -64,6 +76,8 @@ export interface SyncUi {
   lastSyncAt: number | null;
   /** error code (accErr.*) of the last attempt */
   error?: string;
+  /** rows sent + received so far by the running sync (shown on long syncs, e.g. the first one) */
+  progress?: number;
 }
 
 export const SYNC_OFF: SyncUi = { status: "off", lastSyncAt: null };
@@ -306,9 +320,21 @@ export const actions = {
     emit({ sync: { ...state.sync, ...patch } }, false);
   },
 
+  /** Builds the .apkg in a Web Worker so the UI stays responsive; falls back to the main thread. */
   async exportAnki(): Promise<{ blob: Blob; notes: number; reviews: number }> {
+    const toBlob = (bytes: Uint8Array) => new Blob([bytes as BlobPart], { type: "application/octet-stream" });
+    let worked: AnkiExportResponse | null = null;
+    try {
+      worked = await exportInWorker({ snapshot: state.snapshot, settings: state.settings });
+    } catch (e) {
+      console.warn("Anki export worker unavailable, exporting on the main thread", e);
+    }
+    if (worked?.ok) return { blob: toBlob(worked.bytes), notes: worked.notes, reviews: worked.reviews };
+    if (worked && !worked.ok) throw new Error(worked.error);
+    // let the spinner paint before the main thread is blocked
+    await new Promise((r) => setTimeout(r, 50));
     const res = exportApkg(await getSqlJs(), state.snapshot, { settings: state.settings });
-    return { blob: new Blob([res.bytes as BlobPart], { type: "application/octet-stream" }), notes: res.noteCount, reviews: res.reviewCount };
+    return { blob: toBlob(res.bytes), notes: res.noteCount, reviews: res.reviewCount };
   },
 
   backup(): Blob {

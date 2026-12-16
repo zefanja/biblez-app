@@ -6,6 +6,7 @@ import { startReminderSync } from "./reminders";
 import { actions, getState, initStore } from "./store";
 import { startSync } from "./sync";
 import { startUnlock } from "./unlock";
+import { startWarmup } from "./warmup";
 import "./styles.css";
 
 startReminderSync();
@@ -13,7 +14,9 @@ startReminderSync();
 startUnlock();
 // the optional account is checked in the background; offline nothing changes
 void initStore().then(() => {
-  if (!getState().error) startSync();
+  if (getState().error) return;
+  startSync();
+  startWarmup();
   void refreshAccount();
 });
 document.addEventListener("visibilitychange", () => {

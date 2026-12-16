@@ -93,44 +93,53 @@ function syncTime(at: number, lang: string): string {
 function SyncPanel() {
   const t = useT();
   const { sync, ui } = useApp();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"merge" | "account" | null>(null);
 
   if (sync.status === "choice") {
     const choose = async (mode: "merge" | "account") => {
       if (mode === "account" && !window.confirm(t("syncTakeConfirm"))) return;
-      setBusy(true);
+      setBusy(mode);
       try {
         await chooseSync(mode);
       } finally {
-        setBusy(false);
+        setBusy(null);
       }
     };
+    const label = (mode: "merge" | "account", text: string) =>
+      busy === mode ? <><span className="spinner" aria-hidden="true" />{t("syncSyncing")}</> : text;
     return (
       <div className="stack sync-choice" style={{ gap: 10 }} data-testid="sync-choice">
         <span style={{ fontWeight: 700 }}>{t("syncChoiceTitle")}</span>
         <span className="small" style={{ lineHeight: 1.5 }}>{t("syncChoiceText")}</span>
-        <button className="btn primary" disabled={busy} onClick={() => void choose("merge")} aria-describedby="sync-merge-hint">{t("syncMerge")}</button>
+        <button className="btn primary" disabled={busy !== null} aria-busy={busy === "merge"} onClick={() => void choose("merge")} aria-describedby="sync-merge-hint">{label("merge", t("syncMerge"))}</button>
         <span id="sync-merge-hint" className="tiny muted" style={{ marginTop: -4 }}>{t("syncMergeHint")}</span>
-        <button className="btn secondary" disabled={busy} onClick={() => void choose("account")} aria-describedby="sync-take-hint">{t("syncTakeAccount")}</button>
+        <button className="btn secondary" disabled={busy !== null} aria-busy={busy === "account"} onClick={() => void choose("account")} aria-describedby="sync-take-hint">{label("account", t("syncTakeAccount"))}</button>
         <span id="sync-take-hint" className="tiny muted" style={{ marginTop: -4 }}>{t("syncTakeAccountHint")}</span>
       </div>
     );
   }
 
+  const syncing = sync.status === "syncing";
   const line =
-    sync.status === "syncing"
-      ? t("syncSyncing")
+    syncing
+      ? sync.progress ? t("syncProgress", { n: sync.progress.toLocaleString(ui.lang) }) : t("syncSyncing")
       : sync.status === "error"
         ? t("syncFailed", { reason: errorText(t, new AccountError(sync.error ?? "internal")) })
         : sync.lastSyncAt
           ? t("syncLast", { time: syncTime(sync.lastSyncAt, ui.lang) })
           : t("syncNever");
   return (
-    <div className="row between" style={{ gap: 8 }}>
-      <span className="small muted" role="status" data-testid="sync-status" style={{ lineHeight: 1.5 }}>{line}</span>
-      <button className="btn ghost" style={{ minHeight: 36, padding: "0 4px", flexShrink: 0 }} disabled={sync.status === "syncing"} onClick={() => void syncNow()}>
-        {t("syncNow")}
-      </button>
+    <div className="stack" style={{ gap: 4 }}>
+      <div className="row between" style={{ gap: 8 }}>
+        <span className="small muted row" role="status" data-testid="sync-status" style={{ lineHeight: 1.5, gap: 8 }}>
+          {syncing && <span className="spinner small" aria-hidden="true" />}
+          {line}
+        </span>
+        <button className="btn ghost" style={{ minHeight: 36, padding: "0 4px", flexShrink: 0 }} disabled={syncing} onClick={() => void syncNow()}>
+          {t("syncNow")}
+        </button>
+      </div>
+      {syncing && !sync.lastSyncAt && <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("syncFirstHint")}</span>}
     </div>
   );
 }

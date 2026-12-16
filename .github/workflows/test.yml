@@ -21,11 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -33,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # Bible sources (~55 MB, pinned commits, SHA-256 checked) – cached between runs
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/bibles
           key: bibles-${{ hashFiles('packages/core/scripts/build-bibles.ts') }}
@@ -55,7 +55,7 @@ jobs:
           pnpm --filter @biblez/client e2e "$RUNNER_TEMP/e2e-shots" || true
           pnpm --filter @biblez/admin e2e "$RUNNER_TEMP/e2e-shots/admin" || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: e2e-screenshots
@@ -67,16 +67,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip

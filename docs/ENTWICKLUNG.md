@@ -498,13 +498,14 @@ Regeln:
 
 | Auslöser | Android | iOS |
 |----------|---------|-----|
-| Pull Request, der `android/`, `ios/` o. Ä. ändert | Debug- oder Release-APK | Simulator-Build oder signiertes `.ipa` |
-| Actions → Build → *Run workflow* | wie oben | wie oben; Häkchen „TestFlight“ lädt hoch |
-| Tag `v1.2.3` pushen | wie oben + GitHub-Release mit APK | Upload zu TestFlight |
+| Pull Request, der `android/`, `ios/` o. Ä. ändert | Debug- oder Release-APK | nur mit App-Store-Connect-Secrets: signiertes `.ipa` |
+| Actions → Build → *Run workflow* | wie oben | immer; ohne Secrets Simulator-Build, Häkchen „TestFlight“ lädt hoch |
+| Tag `v1.2.3` pushen | wie oben + GitHub-Release mit APK | nur mit Secrets: Upload zu TestFlight |
 
 Die Pakete hängen als Artefakte `android` und `ios` am Lauf. Ohne Secrets
-entstehen ein Debug-APK und ein unsignierter Simulator-Build (prüft nur, dass
-alles kompiliert). Secrets unter *Settings → Secrets and variables → Actions*:
+entsteht ein Debug-APK; iOS läuft dann nur, wenn der Workflow von Hand
+gestartet wird (unsignierter Simulator-Build, prüft nur, dass alles
+kompiliert) – macOS-Runner sind knapp und langsam. Secrets unter *Settings → Secrets and variables → Actions*:
 
 | Secret | Inhalt |
 |--------|--------|

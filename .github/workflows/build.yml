@@ -2,8 +2,9 @@
 #
 # Android: signed release (.aab for Google Play + .apk) when the keystore secrets are set,
 #          otherwise a debug APK.
-# iOS:     with the App Store Connect API key secrets: signed archive (.ipa), optionally
-#          uploaded to TestFlight; without them: an unsigned simulator build (proves it compiles).
+# iOS:     only with the App Store Connect API key secrets (signed archive, optionally
+#          uploaded to TestFlight) or when started by hand (then without the secrets an
+#          unsigned simulator build that proves it compiles). macOS runners are slow to get.
 #
 # Runs on version tags (v1.2.3 → also creates a GitHub release with the APK and publishes
 # the F-Droid repository on GitHub Pages), manually (Actions → Build → Run workflow) and on
@@ -55,16 +56,16 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -73,7 +74,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # Bible sources (~55 MB, pinned commits, SHA-256 checked) – cached between runs
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/bibles
           key: bibles-${{ hashFiles('packages/core/scripts/build-bibles.ts') }}
@@ -117,25 +118,45 @@ jobs:
           fi
           ls -la dist-android
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android
           path: dist-android/
           if-no-files-found: error
 
+  # decides whether the slow macOS job runs at all (job conditions cannot read secrets)
+  ios-gate:
+    name: iOS needed?
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          HAS_APPLE_KEY: ${{ secrets.APPSTORE_KEY_ID != '' && secrets.APPSTORE_ISSUER_ID != '' && secrets.APPSTORE_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          if [ "$HAS_APPLE_KEY" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::iOS skipped: no App Store Connect secrets (start the workflow by hand for a simulator build)"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   ios:
     name: iOS
+    needs: ios-gate
+    if: needs.ios-gate.outputs.run == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     env:
       HAS_APPLE_KEY: ${{ secrets.APPSTORE_KEY_ID != '' && secrets.APPSTORE_ISSUER_ID != '' && secrets.APPSTORE_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
       UPLOAD: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.testflight == true }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -144,7 +165,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/bibles
           key: bibles-${{ hashFiles('packages/core/scripts/build-bibles.ts') }}
@@ -212,7 +233,7 @@ jobs:
           [ "$DEST" = "upload" ] && echo "::notice::Uploaded build ${{ github.run_number }} to App Store Connect (TestFlight)"
           rm -f "$KEY_PATH"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ios
           path: dist-ios/
@@ -220,13 +241,14 @@ jobs:
 
   release:
     name: GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # also when iOS was skipped (no App Store Connect secrets)
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped') }}
     needs: [android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: android
           path: dist
@@ -252,9 +274,9 @@ jobs:
       PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.fdroid == true }}
       FDROID_REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -306,7 +328,7 @@ jobs:
 
       - name: This run's APK
         if: steps.mode.outputs.publish != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: android
           path: apks
@@ -316,7 +338,7 @@ jobs:
 
       - name: Keep the test build
         if: steps.mode.outputs.publish != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fdroid-repo-test
           path: site/
@@ -324,7 +346,7 @@ jobs:
 
       - name: Hand over to GitHub Pages
         if: steps.mode.outputs.publish == 'true'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site/
 
@@ -341,4 +363,4 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

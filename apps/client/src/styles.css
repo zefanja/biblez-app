@@ -80,8 +80,10 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* :root and html body outrank the start screen's inline html/body colours (tools/vite-splash.mjs),
+   which follow only the system setting, not the chosen theme */
+:root, html body { background: var(--ground); }
 body {
-  background: var(--ground);
   color: var(--text);
   font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;

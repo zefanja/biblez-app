@@ -15,6 +15,7 @@ export { chunkVerse, mergeChunks, splitChunk, DEFAULT_CHUNK_OPTIONS, type ChunkO
 export { firstLetters, maskLastLetters, wordCount } from "./text/words";
 export { dayStart, nextDayStart, daysBetween } from "./scheduler/day";
 export { replay, State, parseFsrsParams, normalizeFsrsParams, type FsrsParams } from "./scheduler/fsrs";
+export { optimizeFsrs, optimizableReviews, MIN_OPTIMIZE_REVIEWS, AUTO_OPTIMIZE_EVERY, type OptimizeResult } from "./scheduler/optimize";
 export { exportApkg, buildAnkiCollection, noteFields, refNoteFields, ROOT_DECK_NAME, type ExportOptions, type ExportResult } from "./anki/apkg";
 export { NOTETYPE_ID, NOTETYPE_NAME, REF_NOTETYPE_ID, REF_NOTETYPE_NAME } from "./anki/notetype";
 export { BOOKS, findBook, BOOK_BY_USFM, type BookInfo } from "./bible/books";

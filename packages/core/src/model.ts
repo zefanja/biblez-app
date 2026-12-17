@@ -147,6 +147,10 @@ export interface Settings {
    * taken over on import. null = the FSRS default parameters.
    */
   fsrsParams: number[] | null;
+  /** Optimise the FSRS parameters on their own every AUTO_OPTIMIZE_EVERY reviews. */
+  fsrsAutoOptimize: boolean;
+  /** Number of reviews at the last optimisation (also when it kept the parameters). */
+  fsrsOptimizedReviews: number;
   /**
    * Brake for new chunks: when more than this many reviews are due over the
    * next 7 days, no new chunks are introduced today. 0 = off.
@@ -166,6 +170,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dayStartHour: 4,
   allStagesAtOnce: false,
   fsrsParams: null,
+  fsrsAutoOptimize: true,
+  fsrsOptimizedReviews: 0,
   newBrake: 0,
   countRecitation: true,
   reciteLines: DEFAULT_RECITE_LINES,

@@ -19,11 +19,17 @@ export function Welcome() {
     await actions.updateUi({ onboarded: true });
     go(`read/${id}`);
   };
+  // straight to the (empty) start page, without a first verse
+  const skip = async () => {
+    await actions.updateUi({ onboarded: true });
+    go("", true);
+  };
 
   return (
     <>
-      <div style={{ paddingTop: 20 }}>
+      <div className="row" style={{ paddingTop: 20, justifyContent: "space-between" }}>
         <Logo />
+        <button className="btn ghost small-btn" onClick={skip} disabled={starting}>{t("skip")}</button>
       </div>
       <div className="stack" style={{ marginTop: 20, gap: 12 }}>
         <h1 className="display" style={{ fontSize: "2.1rem", lineHeight: 1.2 }}>{t("appTagline")}</h1>

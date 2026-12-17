@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "chart" | "sliders" | "bulb" | "download" | "info" | "lock" | "chevron";
+type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "chart" | "sliders" | "bulb" | "download" | "info" | "about" | "lock" | "chevron";
 
 const PATHS: Record<IconName, ReactNode> = {
   back: <path d="M15 18l-6-6 6-6" />,
@@ -15,6 +15,7 @@ const PATHS: Record<IconName, ReactNode> = {
   bulb: (<><path d="M9 18h6M10 22h4" /><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" /></>),
   download: (<><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></>),
   info: (<><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.5" /></>),
+  about: (<><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5v.5" /></>),
   lock: (<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>),
   chevron: <path d="M9 6l6 6-6 6" />,
 };

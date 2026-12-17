@@ -11,7 +11,7 @@ import { AnkiImportSheet } from "./AnkiImportSheet";
 import { DeveloperSwitch } from "./Unlock";
 import { useUnlock } from "../unlock";
 
-const APP_VERSION = "0.1.0";
+const APP_VERSION = __APP_VERSION__;
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return (

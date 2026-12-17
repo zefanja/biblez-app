@@ -56,6 +56,9 @@ export async function syncReminders(state: AppState): Promise<void> {
         title: t("reminderTitle"),
         body,
         schedule: { at: new Date(p.at) },
+        // A daily reminder needs no exact alarm. Exact (the plugin default since 8.3) would open
+        // the system "Alarms & reminders" screen on every reschedule until the user allows it.
+        isExactNotification: false,
         channelId: CHANNEL,
         smallIcon: "ic_stat_biblez",
         iconColor: "#2C6A63",

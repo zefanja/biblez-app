@@ -1,0 +1,1 @@
+Neu: FSRS-Parameter lassen sich aus deinen eigenen Wiederholungen optimieren – per Knopfdruck oder automatisch alle 500 Wiederholungen. Jede Einstellung erklärt sich hinter einem „i“. Anki-Import und -Export sind in einem eigenen Bereich zusammengefasst. Das Onboarding lässt sich überspringen. Android: Ziel-SDK 36.

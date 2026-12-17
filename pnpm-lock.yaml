@@ -55,26 +55,26 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
       '@capacitor-community/sqlite':
-        specifier: ^7.0.3
-        version: 7.0.3(@capacitor/core@7.6.10)
+        specifier: ^8.1.1
+        version: 8.1.1(@capacitor/core@8.7.1)
       '@capacitor/android':
-        specifier: ~7.6.10
-        version: 7.6.10(@capacitor/core@7.6.10)
+        specifier: ^8.7.1
+        version: 8.7.1(@capacitor/core@8.7.1)
       '@capacitor/core':
-        specifier: ^7.4.0
-        version: 7.6.10
+        specifier: ^8.7.1
+        version: 8.7.1
       '@capacitor/filesystem':
-        specifier: ^7.1.9
-        version: 7.1.9(@capacitor/core@7.6.10)
+        specifier: ^8.1.6
+        version: 8.1.6(@capacitor/core@8.7.1)
       '@capacitor/ios':
-        specifier: ~7.6.11
-        version: 7.6.11(@capacitor/core@7.6.10)
+        specifier: ^8.7.1
+        version: 8.7.1(@capacitor/core@8.7.1)
       '@capacitor/local-notifications':
-        specifier: ^7.0.7
-        version: 7.0.7(@capacitor/core@7.6.10)
+        specifier: ^8.3.1
+        version: 8.3.1(@capacitor/core@8.7.1)
       '@capacitor/share':
-        specifier: ^7.0.4
-        version: 7.0.4(@capacitor/core@7.6.10)
+        specifier: ^8.0.3
+        version: 8.0.3(@capacitor/core@8.7.1)
       '@fontsource-variable/literata':
         specifier: ^5.3.1
         version: 5.3.1
@@ -92,8 +92,8 @@ importers:
         version: 1.17.0
     devDependencies:
       '@capacitor/cli':
-        specifier: ^7.4.0
-        version: 7.6.10
+        specifier: ^8.7.1
+        version: 8.7.1
       '@types/react':
         specifier: ^19.1.0
         version: 19.3.0
@@ -257,44 +257,44 @@ packages:
     resolution: {integrity: sha512-UjI/dKmwJwT9pOszJitq2G6EObZPnsZUfdCr92z2TlF3EZK9J3EdfOKUrCzHl6wFthbzwhzl1Soc/UIwxRiq6w==}
     engines: {node: '>=6.9.0'}
 
-  '@capacitor-community/sqlite@7.0.3':
-    resolution: {integrity: sha512-aKOCM3RglhF9Q2XA7NMyT923tc+dY9ANLzB+FgKy6Q6jxJIHuJ6YRZbFHJKicBjheCOP1k7HpPIdnZ05GpsGVg==}
+  '@capacitor-community/sqlite@8.1.1':
+    resolution: {integrity: sha512-wsqscMOMveDeIvB9WHLm38jkUV2317LmuWvvbhvmOB1REdr8GH6weFZpAiKmLimbpP2CQ2eVs8nmRcrTqbd9ng==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
-      '@capacitor/core': '>=7.0.0'
+      '@capacitor/core': '>=8.0.0'
 
-  '@capacitor/android@7.6.10':
-    resolution: {integrity: sha512-94DBImYZyDA9RnO5ks3MI/j6rRFs1uK5DR2ft/rBIsvsltDT4w1CSuM8U7vKmKEGRmAfP6vH/woJkBF69fZa4A==}
+  '@capacitor/android@8.7.1':
+    resolution: {integrity: sha512-SAEjhi2IbjTKpGKi/D2NPJViJnqtPsdo23kTotOHH4kLbxlrt5tyDyaItmsvodhLbbWScrx6dvIRHsIl7rpvwA==}
     peerDependencies:
-      '@capacitor/core': ^7.6.0
+      '@capacitor/core': ^8.7.0
 
-  '@capacitor/cli@7.6.10':
-    resolution: {integrity: sha512-8S0h44+339hCJyDw0EWqKz4ivR08tzSY35WzSs49pQ4gNOrGiyKpBUaZc08zlJgvN8yfzMY1pi8QfKDsSn1eHg==}
-    engines: {node: '>=20.0.0'}
+  '@capacitor/cli@8.7.1':
+    resolution: {integrity: sha512-IhwtNxlLSV4b0fvIxjyslDzTBVuhJ6ocZ65x1ROURNW7l7emQeZlEkcrr/6d+xG4iwej4ddget7m9PJOdFIISA==}
+    engines: {node: '>=22.0.0'}
     hasBin: true
 
-  '@capacitor/core@7.6.10':
-    resolution: {integrity: sha512-foYHd//t6E3RTELVG8wdkp5jVnmLcHKUurAa9BA8EUSNd2eY0SijCHpfO0bFwYBP5DrCeXwgSFYi3NJw413gtQ==}
+  '@capacitor/core@8.7.1':
+    resolution: {integrity: sha512-ysrJo4CG4ympkKotvSWLR1y/mDdJArUcIApVQcULGHWAc06fWwXK66kSFght9q/6Nmcdfr8yTzVn/tu2U9iMZQ==}
 
-  '@capacitor/filesystem@7.1.9':
-    resolution: {integrity: sha512-HBr3NwENo/Fm7Cmm6Cvps255OIdgQ2VXtSNZK+2Nkw0Y7EMid9y5AS9XfEzGmsC7MXbC6Hx2yXV/hvnuifsSXA==}
+  '@capacitor/filesystem@8.1.6':
+    resolution: {integrity: sha512-gDSaxJB85Q4Iy0Ot4Qd/i8bCFK+qkT6RDQdr1Mv51UgWvHJQHXw+kzGP8wniBklakOor4Gh/6r4rEEFd0U+6Ww==}
     peerDependencies:
-      '@capacitor/core': '>=7.0.0'
+      '@capacitor/core': '>=8.0.0'
 
-  '@capacitor/ios@7.6.11':
-    resolution: {integrity: sha512-VAXzFv5PtvRHLblVaLr2uQnPKEd/YPxsmy/jgDpCld6N0OLY9NhBGT9V1IxQxqUjT54DvyhKuKzz/1shtEoRXQ==}
+  '@capacitor/ios@8.7.1':
+    resolution: {integrity: sha512-FQD0pshjQnU9KsysiGEdn9hkllna41SPTMCiX3Dj/9fN7mqOzPz+eJiQuukej/7mfJQAGVgMa9QDTfWlnhZ85w==}
     peerDependencies:
-      '@capacitor/core': ^7.6.0
+      '@capacitor/core': ^8.7.0
 
-  '@capacitor/local-notifications@7.0.7':
-    resolution: {integrity: sha512-3qSpa8PpVMONHqBOaJ4RbA/lB5vOdEngtep0myGmP3S56gShPScDCotbw7dwmQy3NCdY4Up9nH3ySrGvUh2jZg==}
+  '@capacitor/local-notifications@8.3.1':
+    resolution: {integrity: sha512-F7zu/+p/mIR958YP4axOkeI5hBKRaXDyYjbNPrAil2wWfd7OxScPSTvP9t85NpQ0eULVRu0/sntoxOg6ck477A==}
     peerDependencies:
-      '@capacitor/core': '>=7.0.0'
+      '@capacitor/core': '>=8.0.0'
 
-  '@capacitor/share@7.0.4':
-    resolution: {integrity: sha512-wNXxmXUcChrtbZ5jQv8scFIbIGKo3rk6B7qpWySxfUhYJP5NANgAqQ9Z69m0k/zYsucdh66SBU7XW1ykd9aUug==}
+  '@capacitor/share@8.0.3':
+    resolution: {integrity: sha512-gnvZBV1NPu2B8vd1UKncR56G15ueHd0aZLqgDov++t3SmTBG9Q0VrAZ1VnHn5stxlmglVaTb4RwopMgbpLzroA==}
     peerDependencies:
-      '@capacitor/core': '>=7.0.0'
+      '@capacitor/core': '>=8.0.0'
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
@@ -713,10 +713,6 @@ packages:
     resolution: {integrity: sha512-3cKScz9Jx2/Pr9ijj1OzGlBDfcmx7OMVBt4+P1uRR0SSW4cm1/y3Mo4OY3lfkuaYifMNBW8Wz6lQHbs1bihr7A==}
     engines: {node: '>=16.0.0'}
 
-  '@isaacs/fs-minipass@4.0.1':
-    resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
-    engines: {node: '>=18.0.0'}
-
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
@@ -1118,6 +1114,13 @@ packages:
     resolution: {integrity: sha512-QxD8cf2eVqJOOz63z6JIN9BzvVs/dlySa5HGSBH5xtR8dPteIRQnBxxKqkNTiT6jbDTF6jAfrd4oMcND9RGbQg==}
     engines: {node: '>=0.6'}
 
+  bplist-creator@0.1.0:
+    resolution: {integrity: sha512-sXaHZicyEEmY86WyueLTQesbeoH/mquvarJaQNbjuOQO+7gbFcDEWqKmcWA4cOTLzFlfgvkiVxolk1k5bBIpmg==}
+
+  bplist-parser@0.3.1:
+    resolution: {integrity: sha512-PyJxiNtA5T2PlLIeBot4lbp7rj4OadzjnMZD/G5zuBNt8ei/yCU7+wW0h2bag9vr8c+/WuRWmSxbqAl9hL1rBA==}
+    engines: {node: '>= 5.10.0'}
+
   bplist-parser@0.3.2:
     resolution: {integrity: sha512-apC2+fspHGI3mMKj+dGevkGo/tCqVB8jMb6i+OX+E29p0Iposz07fABkRIfVUPNd5A5VbuOz1bZbnmkKLYF+wQ==}
     engines: {node: '>= 5.10.0'}
@@ -1162,10 +1165,6 @@ packages:
   check-error@2.1.3:
     resolution: {integrity: sha512-PAJdDJusoxnwm1VwW07VWwUN1sl7smmC3OKggvndJFadxxDRyFJBX/ggnu/KE4kQAB7a3Dp8f/YXC1FlUprWmA==}
     engines: {node: '>= 16'}
-
-  chownr@3.0.0:
-    resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
-    engines: {node: '>=18'}
 
   color-convert@2.0.1:
     resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
@@ -1537,10 +1536,6 @@ packages:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
 
-  minizlib@3.1.0:
-    resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
-    engines: {node: '>= 18'}
-
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
@@ -1715,6 +1710,9 @@ packages:
   signal-exit@3.0.7:
     resolution: {integrity: sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ==}
 
+  simple-plist@1.3.1:
+    resolution: {integrity: sha512-iMSw5i0XseMnrhtIzRb7XpQEXepa9xhWxGUojHBL43SIpQuDQkh3Wpy67ZbDzZVr6EKxvwVChnVpdl8hEVLDiw==}
+
   sisteransi@1.0.5:
     resolution: {integrity: sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg==}
 
@@ -1738,6 +1736,10 @@ packages:
 
   std-env@3.10.0:
     resolution: {integrity: sha512-5GS12FdOZNliM5mAOxFRg7Ir0pWz8MdpYm6AY6VPkGpbA7ZzmbzNcBJQ0GPvvyWgcY7QAhCgf9Uy89I03faLkg==}
+
+  stream-buffers@2.2.0:
+    resolution: {integrity: sha512-uyQK/mx5QjHun80FLJTfaWE7JtwfRMKBLkMne6udYOmvH0CawotVa7TfgYHzAnpphn4+TweIx1QKMnRIbipmUg==}
+    engines: {node: '>= 0.10.0'}
 
   string-width@4.2.3:
     resolution: {integrity: sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==}
@@ -1764,9 +1766,9 @@ packages:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
     engines: {node: '>=8'}
 
-  tar@7.5.23:
-    resolution: {integrity: sha512-lkukzdoGngZHJZXxW4S/E4Fp9ghTDlyZXrQGRNoJ/LXvDKcXUTq2sg5yQe74po7Voea6n/IN09+wE/QvJMiifA==}
-    engines: {node: '>=18'}
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
+    engines: {node: '>=22'}
 
   through2@4.0.2:
     resolution: {integrity: sha512-iOqSav00cVxEEICeD7TjLB1sueEL+81Wpzp2bY17uZjZN0pWZPuo4suZ/61VujxmqSGFfgOcNuTZ85QJwNZQpw==}
@@ -1945,6 +1947,10 @@ packages:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
     engines: {node: '>=10'}
 
+  xcode@4.0.0:
+    resolution: {integrity: sha512-dDaoWzc9EP2fp9FS9PVZUkyvFxY4y1TOV9pcKaKLk++Ei/qb97XDFEVP7GnW7Osii/TzVABJ0jq2F+9/lq0TVA==}
+    engines: {node: '>=14.17.0'}
+
   xml2js@0.6.2:
     resolution: {integrity: sha512-T4rieHaC1EXcES0Kxxj4JWgaUQHDk+qwHcYOCFHfiwKz7tOVPLq7Hjq9dM1WCMhylqMEfP7hMcOIChvotiZegA==}
     engines: {node: '>=4.0.0'}
@@ -1959,10 +1965,6 @@ packages:
 
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
-
-  yallist@5.0.0:
-    resolution: {integrity: sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==}
-    engines: {node: '>=18'}
 
   yauzl@2.10.0:
     resolution: {integrity: sha512-p4a9I6X6nu6IhoGmBqAcbJy1mlC4j27vEPZX9F4L4/vZT3Lyq1VkFHw/V/PUcB9Buo+DG3iHkT0x3Qya58zc3g==}
@@ -2085,16 +2087,16 @@ snapshots:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@capacitor-community/sqlite@7.0.3(@capacitor/core@7.6.10)':
+  '@capacitor-community/sqlite@8.1.1(@capacitor/core@8.7.1)':
     dependencies:
-      '@capacitor/core': 7.6.10
+      '@capacitor/core': 8.7.1
       jeep-sqlite: 2.8.0
 
-  '@capacitor/android@7.6.10(@capacitor/core@7.6.10)':
+  '@capacitor/android@8.7.1(@capacitor/core@8.7.1)':
     dependencies:
-      '@capacitor/core': 7.6.10
+      '@capacitor/core': 8.7.1
 
-  '@capacitor/cli@7.6.10':
+  '@capacitor/cli@8.7.1':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8
       '@ionic/utils-subprocess': 3.0.1
@@ -2110,32 +2112,33 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.4
       semver: 7.8.6
-      tar: 7.5.23
+      tar: 8.1.9
       tslib: 2.9.1
+      xcode: 4.0.0
       xml2js: 0.6.2
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@7.6.10':
+  '@capacitor/core@8.7.1':
     dependencies:
       tslib: 2.9.1
 
-  '@capacitor/filesystem@7.1.9(@capacitor/core@7.6.10)':
+  '@capacitor/filesystem@8.1.6(@capacitor/core@8.7.1)':
     dependencies:
-      '@capacitor/core': 7.6.10
+      '@capacitor/core': 8.7.1
       '@capacitor/synapse': 1.0.4
 
-  '@capacitor/ios@7.6.11(@capacitor/core@7.6.10)':
+  '@capacitor/ios@8.7.1(@capacitor/core@8.7.1)':
     dependencies:
-      '@capacitor/core': 7.6.10
+      '@capacitor/core': 8.7.1
 
-  '@capacitor/local-notifications@7.0.7(@capacitor/core@7.6.10)':
+  '@capacitor/local-notifications@8.3.1(@capacitor/core@8.7.1)':
     dependencies:
-      '@capacitor/core': 7.6.10
+      '@capacitor/core': 8.7.1
 
-  '@capacitor/share@7.0.4(@capacitor/core@7.6.10)':
+  '@capacitor/share@8.0.3(@capacitor/core@8.7.1)':
     dependencies:
-      '@capacitor/core': 7.6.10
+      '@capacitor/core': 8.7.1
 
   '@capacitor/synapse@1.0.4': {}
 
@@ -2440,10 +2443,6 @@ snapshots:
       wrap-ansi: 7.0.0
     transitivePeerDependencies:
       - supports-color
-
-  '@isaacs/fs-minipass@4.0.1':
-    dependencies:
-      minipass: 7.1.3
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -2826,6 +2825,14 @@ snapshots:
 
   big-integer@1.6.52: {}
 
+  bplist-creator@0.1.0:
+    dependencies:
+      stream-buffers: 2.2.0
+
+  bplist-parser@0.3.1:
+    dependencies:
+      big-integer: 1.6.52
+
   bplist-parser@0.3.2:
     dependencies:
       big-integer: 1.6.52
@@ -2871,8 +2878,6 @@ snapshots:
       supports-color: 7.2.0
 
   check-error@2.1.3: {}
-
-  chownr@3.0.0: {}
 
   color-convert@2.0.1:
     dependencies:
@@ -3256,10 +3261,6 @@ snapshots:
 
   minipass@7.1.3: {}
 
-  minizlib@3.1.0:
-    dependencies:
-      minipass: 7.1.3
-
   ms@2.1.3: {}
 
   nanoid@3.3.20: {}
@@ -3447,6 +3448,12 @@ snapshots:
 
   signal-exit@3.0.7: {}
 
+  simple-plist@1.3.1:
+    dependencies:
+      bplist-creator: 0.1.0
+      bplist-parser: 0.3.1
+      plist: 3.1.1
+
   sisteransi@1.0.5: {}
 
   slice-ansi@4.0.0:
@@ -3464,6 +3471,8 @@ snapshots:
   stackback@0.0.2: {}
 
   std-env@3.10.0: {}
+
+  stream-buffers@2.2.0: {}
 
   string-width@4.2.3:
     dependencies:
@@ -3493,13 +3502,7 @@ snapshots:
     dependencies:
       has-flag: 4.0.0
 
-  tar@7.5.23:
-    dependencies:
-      '@isaacs/fs-minipass': 4.0.1
-      chownr: 3.0.0
-      minipass: 7.1.3
-      minizlib: 3.1.0
-      yallist: 5.0.0
+  tar@8.1.9: {}
 
   through2@4.0.2:
     dependencies:
@@ -3664,6 +3667,10 @@ snapshots:
       string-width: 4.2.3
       strip-ansi: 6.0.1
 
+  xcode@4.0.0:
+    dependencies:
+      simple-plist: 1.3.1
+
   xml2js@0.6.2:
     dependencies:
       sax: 1.6.1
@@ -3674,8 +3681,6 @@ snapshots:
   xmlbuilder@15.1.1: {}
 
   yallist@3.1.1: {}
-
-  yallist@5.0.0: {}
 
   yauzl@2.10.0:
     dependencies:

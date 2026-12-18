@@ -1,0 +1,1 @@
+Neue FSRS-Parameter oder ein neues Behalten-Ziel verschieben keine Termine mehr: Wie in Anki gelten sie ab der nächsten Wiederholung jeder Karte (Schalter „Karten neu planen“ für das sofortige Neuplanen). FSRS-Details sind unter „Erweiterte Einstellungen“ zusammengefasst.

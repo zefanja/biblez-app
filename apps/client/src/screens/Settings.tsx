@@ -175,6 +175,7 @@ export function SettingsScreen() {
     }
   };
   const [ankiOpen, setAnkiOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [fsrsOpen, setFsrsOpen] = useState(false);
   const [fsrsText, setFsrsText] = useState("");
   const openFsrs = () => {
@@ -213,14 +214,6 @@ export function SettingsScreen() {
             {retentions.map((r) => <option key={r} value={r}>{Math.round(r * 1000) / 10} %</option>)}
           </select>
         </Setting>
-        <Setting label={t("fsrsParams")} info={t("infoFsrs")}>
-          <span className="value small">{settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}</span>
-        </Setting>
-        <Setting label={t("fsrsOptimizeLabel")} info={t("infoFsrsOptimize", { min: MIN_OPTIMIZE_REVIEWS })}>
-          <button type="button" className="btn soft small-btn" onClick={() => void optimize()} disabled={optimizing !== null} aria-busy={optimizing !== null}>
-            {optimizing !== null ? <><span className="spinner" aria-hidden="true" />{t("fsrsOptimizing", { n: Math.round(optimizing * 100) })}</> : t("fsrsOptimize")}
-          </button>
-        </Setting>
         <Setting label={t("fsrsAuto")} info={t("infoFsrsAuto", { n: AUTO_OPTIMIZE_EVERY })}>
           <Toggle on={settings.fsrsAutoOptimize} label={t("fsrsAuto")} onClick={() => void actions.updateSettings({ fsrsAutoOptimize: !settings.fsrsAutoOptimize })} />
         </Setting>
@@ -244,6 +237,29 @@ export function SettingsScreen() {
             showToast(on ? t("allStagesOn") : t("allStagesOff"));
           }} />
         </Setting>
+      </div>
+
+      {/* advanced: FSRS details, folded away so new users are not confused */}
+      <div className="list">
+        <button className="list-row" onClick={() => setAdvancedOpen(!advancedOpen)} aria-expanded={advancedOpen}>
+          {t("sAdvanced")}
+          <span className={`group-chevron${advancedOpen ? " open" : ""}`}><Icon name="chevron" size={18} /></span>
+        </button>
+        {advancedOpen && (
+          <>
+            <Setting label={t("fsrsParams")} info={t("infoFsrs")}>
+              <span className="value small">{settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}</span>
+            </Setting>
+            <Setting label={t("fsrsOptimizeLabel")} info={t("infoFsrsOptimize", { min: MIN_OPTIMIZE_REVIEWS })}>
+              <button type="button" className="btn soft small-btn" onClick={() => void optimize()} disabled={optimizing !== null} aria-busy={optimizing !== null}>
+                {optimizing !== null ? <><span className="spinner" aria-hidden="true" />{t("fsrsOptimizing", { n: Math.round(optimizing * 100) })}</> : t("fsrsOptimize")}
+              </button>
+            </Setting>
+            <Setting label={t("reschedule")} info={t("infoReschedule")}>
+              <Toggle on={settings.rescheduleOnChange} label={t("reschedule")} onClick={() => void actions.updateSettings({ rescheduleOnChange: !settings.rescheduleOnChange })} />
+            </Setting>
+          </>
+        )}
       </div>
 
       <div className="list">

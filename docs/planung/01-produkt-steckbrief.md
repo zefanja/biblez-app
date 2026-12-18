@@ -274,7 +274,7 @@ wird gespeichert und gilt auch innerhalb der Gruppe.
 | Sprache | Übersetzung | Status |
 |---------|-------------|--------|
 | DE | Luther 1912 | ✅ eingebunden |
-| DE | Schlachter 1951 | ✅ eingebunden (nicht die Schlachter 2000!) |
+| DE | Schlachter 1951 | ❌ entfernt: nicht gemeinfrei (© 1951 Genfer Bibelgesellschaft, bei eBible.org unter CC BY 4.0, andere Quellen nennen nur nicht-kommerzielle Weitergabe) |
 | DE | Elberfelder 1905 (unrevidiert) | ✅ eingebunden |
 | DE | NeÜ (Neue evangelistische Übersetzung) | ❌ **nicht frei**: urheberrechtlich geschützt (K.-H. Vanheiden). Kostenlos lesbar, aber Einbau nur mit Erlaubnis. Pipeline ist vorbereitet. |
 | EN | King James Version | ✅ eingebunden (UK: Crown Copyright) |
@@ -286,7 +286,7 @@ alle geschützt, nur mit Lizenz.
 
 Technik: `pnpm bibles` lädt die Quellen (fester Commit, SHA-256), wandelt
 sie um und erzeugt pro Übersetzung eine Datei je Buch (~70 KB gz). Die App
-lädt nur das benötigte Buch. Offen: Für die nativen Apps sind alle sechs
+lädt nur das benötigte Buch. Offen: Für die nativen Apps sind alle fünf
 Übersetzungen zusammen ~25 MB unkomprimiert – dort besser komprimiert
 ausliefern oder bei Bedarf herunterladen.
 

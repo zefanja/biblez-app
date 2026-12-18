@@ -9,7 +9,7 @@ Web-App (PWA) mit iOS- und Android-Version über Capacitor.
 - **FSRS** als Wiederholungsplaner, zwei Knöpfe: *Nochmal* / *Gut*
 - **Anki-Export jederzeit**, mit vollständigem Lernverlauf und FSRS-Zustand,
   kompatibel zum Anki-Add-on [Bible Memorizer](https://github.com/zefanja/bible-memorizer)
-- **Freie Bibelübersetzungen**: Luther 1912, Schlachter 1951, Elberfelder 1905,
+- **Freie Bibelübersetzungen**: Luther 1912, Elberfelder 1905,
   King James Version, Berean Standard Bible, World English Bible – oder eigener Text
 - **Kein Konto nötig, kein Tracking** – alle Lerndaten bleiben auf dem Gerät
 - **Verwaltung für Gemeinden** (optional, selbst gehostet): Personen, Gruppen und

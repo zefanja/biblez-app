@@ -22,7 +22,7 @@ import {
   type Stage,
 } from "./model";
 import { dayStart, nextDayStart } from "./scheduler/day";
-import { paramsKey, replay, State, type FsrsCard, type FsrsParams } from "./scheduler/fsrs";
+import { replayScheduled, schedulingKey, State, type FsrsCard, type Scheduling } from "./scheduler/fsrs";
 import { chunkVerse } from "./text/chunk";
 import type { Verse } from "./text/parse";
 
@@ -248,22 +248,22 @@ export function cardsOfSegment(snapshot: Snapshot, segmentId: string): readonly 
 
 // Replaying a card's history through FSRS is the expensive part of every
 // screen. The result depends only on the reviews, the start time and the
-// retention and FSRS parameters, so it is kept per card until one of them changes.
+// retention and FSRS parameters (and their history), so it is kept per card until one of them changes.
 const replayCache = new Map<string, { key: string; fsrs: FsrsCard }>();
 
-function replayCached(cardId: string, reviews: readonly Review[], retention: number, params: FsrsParams, createdAt: number): FsrsCard {
+function replayCached(cardId: string, reviews: readonly Review[], scheduling: Scheduling, createdAt: number): FsrsCard {
   const last = reviews[reviews.length - 1];
-  const key = `${retention}|${paramsKey(params)}|${createdAt}|${reviews.length}|${reviews[0]?.id ?? ""}|${last?.id ?? ""}|${last?.reviewedAt ?? ""}`;
+  const key = `${schedulingKey(scheduling)}|${createdAt}|${reviews.length}|${reviews[0]?.id ?? ""}|${last?.id ?? ""}|${last?.reviewedAt ?? ""}`;
   const hit = replayCache.get(cardId);
   if (hit?.key === key) return hit.fsrs;
-  const { card: fsrs } = replay(reviews, retention, createdAt, params);
+  const { card: fsrs } = replayScheduled(reviews, createdAt, scheduling, false);
   replayCache.set(cardId, { key, fsrs });
   return fsrs;
 }
 
 export function cardStatus(snapshot: Snapshot, card: Card, now: number, settings: Settings = DEFAULT_SETTINGS): CardStatus {
   const reviews = indexedReviews(snapshot, card.id);
-  const fsrs = replayCached(card.id, reviews, settings.desiredRetention, settings.fsrsParams, card.unlockedAt ?? now);
+  const fsrs = replayCached(card.id, reviews, settings, card.unlockedAt ?? now);
   const active = card.unlockedAt !== null && card.unlockedAt <= now && card.retiredAt === null;
   // a stage brought back as help is due right away, until it has been answered
   const helpPending = active && helpIsPending(card, reviews);

@@ -218,9 +218,10 @@ Anleitung für Portainer mit automatischen Updates aus dem Repository:
 
 ## Android
 
-Das native Projekt liegt in `apps/client/android/` (Capacitor 7, minSdk 23,
-targetSdk 35, App-ID `de.biblez.app`). Voraussetzungen: JDK 21 und das
-Android SDK (Plattform 35, Build-Tools 34/35) – in der Cloud-Umgebung
+Das native Projekt liegt in `apps/client/android/` (Capacitor 8, minSdk 24,
+targetSdk 36 = Android 16, App-ID `de.biblez.app`). Google Play verlangt seit
+31.08.2026 targetSdk 36; die nächste Stufe (37) kommt mit Capacitor 9.
+Voraussetzungen: JDK 21 und das Android SDK (Plattform 36, Build-Tools 36) – in der Cloud-Umgebung
 „BibleZ" installiert das Setup-Skript beides nach `/opt/android-sdk`.
 
 Debug-APK bauen (Web-Build → `cap sync` → Gradle):
@@ -403,7 +404,7 @@ nicht springt. Farben bei Änderungen an allen drei Stellen nachziehen.
 
 ## iOS
 
-Das native Projekt liegt in `apps/client/ios/` (Capacitor 7, CocoaPods, iOS 14+,
+Das native Projekt liegt in `apps/client/ios/` (Capacitor 8, CocoaPods, iOS 15+,
 App-ID `de.biblez.app`). Bauen braucht macOS mit Xcode – ohne eigenen Mac
 übernimmt das GitHub Actions (siehe unten). Mit Mac:
 

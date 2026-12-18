@@ -7,16 +7,47 @@ import {
   type CollectionOrder,
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
-  saveReview, saveSettings, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
+  saveReview, saveSettings, changeSettings, optimizeFsrs, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
 import type { AnkiExportRequest, AnkiExportResponse } from "./ankiExport.worker";
+import type { OptimizeRequest, OptimizeResponse } from "./fsrsOptimize.worker";
 
 /** Runs the Anki export in a module worker; rejects if the worker can't start or crashes. */
 function exportInWorker(req: AnkiExportRequest): Promise<AnkiExportResponse> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./ankiExport.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (e: MessageEvent<AnkiExportResponse>) => { worker.terminate(); resolve(e.data); };
+    worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || "worker error")); };
+    worker.onmessageerror = () => { worker.terminate(); reject(new Error("worker message error")); };
+    worker.postMessage(req);
+  });
+}
+
+/** Fits FSRS parameters in a module worker; falls back to the main thread if workers are unavailable. */
+function optimizeInWorker(req: OptimizeRequest, onProgress?: (fraction: number) => void): Promise<OptimizeResult> {
+  return new Promise((resolve, reject) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./fsrsOptimize.worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      // let a spinner paint before the main thread is busy
+      setTimeout(() => {
+        try {
+          resolve(optimizeFsrs(req.reviews, { current: req.current }));
+        } catch (e) {
+          reject(e instanceof Error ? e : new Error(String(e)));
+        }
+      }, 50);
+      return;
+    }
+    worker.onmessage = (e: MessageEvent<OptimizeResponse>) => {
+      const msg = e.data;
+      if (msg.kind === "progress") return onProgress?.(msg.fraction);
+      worker.terminate();
+      if (msg.kind === "done") resolve(msg.result);
+      else reject(new Error(msg.error));
+    };
     worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || "worker error")); };
     worker.onmessageerror = () => { worker.terminate(); reject(new Error("worker message error")); };
     worker.postMessage(req);
@@ -171,9 +202,25 @@ export async function initStore(): Promise<void> {
     const ui: UiPrefs = { ...DEFAULT_UI, ...stored, reminder: { ...DEFAULT_UI.reminder, ...(stored.reminder ?? {}) } };
     const account = { ...NO_ACCOUNT, ...(await loadMeta<Partial<AccountState>>(driver, "account", {})) };
     emit({ ready: true, dbKind: opened.kind, snapshot: await loadSnapshot(driver), settings: await loadSettings(driver), ui, account });
+    // after the first screen is up
+    setTimeout(autoOptimize, 3000);
   } catch (e) {
     emit({ ready: true, error: String(e) });
   }
+}
+
+let optimizing = false;
+
+/**
+ * Automatic optimisation: once AUTO_OPTIMIZE_EVERY reviews came in since the last one.
+ * Runs at start (not in the middle of a study session, where new parameters would
+ * move the due cards around).
+ */
+function autoOptimize() {
+  const { settings, snapshot } = state;
+  if (!settings.fsrsAutoOptimize || optimizing) return;
+  if (snapshot.reviews.length - settings.fsrsOptimizedReviews < AUTO_OPTIMIZE_EVERY) return;
+  void actions.optimizeFsrs().catch((e: unknown) => console.warn("FSRS optimisation failed", e));
 }
 
 export const actions = {
@@ -289,7 +336,8 @@ export const actions = {
 
   /** Changing the stage mode also (re)activates or rests existing stages, stored atomically. */
   async updateSettings(patch: Partial<Settings>) {
-    const settings = { ...state.settings, ...patch };
+    // new retention / FSRS parameters keep the due dates unless "reschedule cards" is on (like Anki)
+    const settings = changeSettings(state.settings, patch, Date.now());
     if (settings.allStagesAtOnce === state.settings.allStagesAtOnce) {
       await saveSettings(db(), settings);
       return emit({ settings });
@@ -314,6 +362,25 @@ export const actions = {
   async setAccount(account: AccountState) {
     await saveMeta(db(), "account", account);
     emit({ account }, false);
+  },
+
+  /**
+   * Fits personal FSRS parameters to the review history (like Anki's "Optimize").
+   * They are only taken when they predict the history better than the current ones.
+   */
+  async optimizeFsrs(onProgress?: (fraction: number) => void): Promise<OptimizeResult> {
+    if (optimizing) throw new Error("already optimizing");
+    optimizing = true;
+    try {
+      const reviews = state.snapshot.reviews;
+      const result = await optimizeInWorker({ reviews, current: state.settings.fsrsParams }, onProgress);
+      const patch: Partial<Settings> = { fsrsOptimizedReviews: reviews.length };
+      if (result.improved && result.params) patch.fsrsParams = result.params;
+      await actions.updateSettings(patch);
+      return result;
+    } finally {
+      optimizing = false;
+    }
   },
 
   setSync(patch: Partial<SyncUi>) {
@@ -364,11 +431,14 @@ export const actions = {
     return importAnkiPackage(SQL, bytes, { existingGuids, settings: state.settings });
   },
 
-  /** Stores the import; Anki's personal FSRS parameters (if any) become the scheduling settings. */
+  /**
+   * Stores the import; Anki's personal FSRS parameters (if any) become the scheduling
+   * settings for all cards (history cleared): the imported cards' due dates came from them.
+   */
   async commitAnkiImport(result: AnkiImportResult) {
     await saveImport(db(), result.created, result.reviews, result.notetypes);
     const fsrs = result.report.fsrs;
-    if (fsrs) await saveSettings(db(), { ...state.settings, fsrsParams: fsrs.params, desiredRetention: fsrs.desiredRetention });
+    if (fsrs) await saveSettings(db(), { ...state.settings, fsrsParams: fsrs.params, desiredRetention: fsrs.desiredRetention, schedulingHistory: [] });
     await reload();
   },
 

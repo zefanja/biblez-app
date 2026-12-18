@@ -1,5 +1,5 @@
-import { AnkiImportError, type AnkiImportResult, MAX_RECITE_LINES, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AnkiImportError, type AnkiImportResult, AUTO_OPTIMIZE_EVERY, MAX_RECITE_LINES, MIN_OPTIMIZE_REVIEWS, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { loadTranslations } from "../bible";
 import { useT } from "../i18n";
 import { actions, useApp, type FontSize, type Lang, type Theme } from "../store";
@@ -11,7 +11,7 @@ import { AnkiImportSheet } from "./AnkiImportSheet";
 import { DeveloperSwitch } from "./Unlock";
 import { useUnlock } from "../unlock";
 
-const APP_VERSION = "0.1.0";
+const APP_VERSION = __APP_VERSION__;
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return (
@@ -23,12 +23,59 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+/** Small "i" button that shows or hides an explanation (see Setting). */
+function InfoButton({ open, onToggle, controls }: { open: boolean; onToggle: () => void; controls: string }) {
+  const t = useT();
   return (
-    <div className="list-row">
-      <span>{label}</span>
-      {children}
+    <button type="button" className="info-btn" onClick={onToggle} aria-expanded={open} aria-controls={controls} aria-label={t("infoShow")}>
+      <Icon name="about" size={18} />
+    </button>
+  );
+}
+
+/** Explanation text below a setting, opened with its "i" button. */
+function useInfo(): { open: boolean; toggle: () => void; id: string } {
+  const [open, setOpen] = useState(false);
+  return { open, toggle: () => setOpen((o) => !o), id: useId() };
+}
+
+/** One settings row: label with an "i" for its explanation, the control on the right. */
+function Setting({ label, info, children }: { label: ReactNode; info: string; children?: ReactNode }) {
+  const i = useInfo();
+  return (
+    <div className="setting">
+      <div className="list-row">
+        <span className="setting-label">
+          {label}
+          <InfoButton open={i.open} onToggle={i.toggle} controls={i.id} />
+        </span>
+        {children}
+      </div>
+      {i.open && <p id={i.id} className="setting-info tiny muted">{info}</p>}
     </div>
+  );
+}
+
+/** On/off switch of a Setting (a button, so the whole switch is the touch target). */
+function Toggle({ on, label, onClick, disabled }: { on: boolean; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" className="switch-btn" onClick={onClick} disabled={disabled} aria-pressed={on} aria-label={label}>
+      <Switch on={on} />
+    </button>
+  );
+}
+
+/** Heading of a segmented control (appearance) with an "i" for its explanation. */
+function SegHead({ label, info }: { label: string; info: string }) {
+  const i = useInfo();
+  return (
+    <>
+      <span className="setting-label small muted" style={{ fontWeight: 600 }}>
+        {label}
+        <InfoButton open={i.open} onToggle={i.toggle} controls={i.id} />
+      </span>
+      {i.open && <p id={i.id} className="tiny muted" style={{ margin: "-6px 0 0", lineHeight: 1.5 }}>{info}</p>}
+    </>
   );
 }
 
@@ -113,6 +160,22 @@ export function SettingsScreen() {
       setBusy(false);
     }
   };
+  const [optimizing, setOptimizing] = useState<number | null>(null);
+  const optimize = async () => {
+    if (optimizing !== null) return;
+    setOptimizing(0);
+    try {
+      const res = await actions.optimizeFsrs((f) => setOptimizing(f));
+      showToast(!res.params ? t("fsrsOptimizeTooFew", { n: res.reviews, min: MIN_OPTIMIZE_REVIEWS })
+        : res.improved ? t("fsrsOptimizeDone", { n: res.reviews }) : t("fsrsOptimizeKept"));
+    } catch {
+      showToast(t("fsrsOptimizeFailed"));
+    } finally {
+      setOptimizing(null);
+    }
+  };
+  const [ankiOpen, setAnkiOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [fsrsOpen, setFsrsOpen] = useState(false);
   const [fsrsText, setFsrsText] = useState("");
   const openFsrs = () => {
@@ -143,70 +206,87 @@ export function SettingsScreen() {
 
       <span className="label">{t("sLearning")}</span>
       <div className="list">
-        <Row label={t("newPerDay")}>
-          <span className="stepper">
-            <button aria-label="−" onClick={() => actions.updateSettings({ newSegmentsPerDay: Math.max(1, settings.newSegmentsPerDay - 1) })}>−</button>
-            <span>{settings.newSegmentsPerDay}</span>
-            <button aria-label="+" onClick={() => actions.updateSettings({ newSegmentsPerDay: Math.min(30, settings.newSegmentsPerDay + 1) })}>+</button>
-          </span>
-        </Row>
-        <Row label={t("retention")}>
-          <select value={settings.desiredRetention} onChange={(e) => actions.updateSettings({ desiredRetention: Number(e.target.value) })} style={{ border: "none", background: "transparent", fontWeight: 600 }}>
+        <Setting label={t("newPerDay")} info={t("infoNewPerDay")}>
+          <Stepper label={t("newPerDay")} value={settings.newSegmentsPerDay} min={1} max={30} onChange={(newSegmentsPerDay) => actions.updateSettings({ newSegmentsPerDay })} />
+        </Setting>
+        <Setting label={t("retention")} info={t("infoRetention")}>
+          <select value={settings.desiredRetention} onChange={(e) => actions.updateSettings({ desiredRetention: Number(e.target.value) })} aria-label={t("retention")} style={{ border: "none", background: "transparent", fontWeight: 600 }}>
             {retentions.map((r) => <option key={r} value={r}>{Math.round(r * 1000) / 10} %</option>)}
           </select>
-        </Row>
-        <button className="list-row" onClick={openFsrs} aria-expanded={fsrsOpen}>
-          {t("fsrsParams")}
-          <span className="value small">{settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}</span>
-        </button>
-        {fsrsOpen && (
-          <div className="list-row stack" style={{ alignItems: "stretch", gap: 10, padding: "12px 16px" }}>
-            <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("fsrsHint")}</span>
-            <textarea
-              value={fsrsText}
-              onChange={(e) => setFsrsText(e.target.value)}
-              rows={5}
-              aria-label={t("fsrsParams")}
-              placeholder="0.2172, 1.1771, 3.2602, 16.1507, …"
-              style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: "0.85rem", borderRadius: 10, border: "1px solid var(--line)", padding: 8, background: "transparent", color: "var(--text)" }}
-            />
-            {fsrsText.trim() !== "" && !parsedFsrs && <span className="tiny" style={{ color: "var(--warn-text)" }}>{t("fsrsInvalid")}</span>}
-            <div className="grid2">
-              <button className="btn soft" onClick={() => saveFsrs(null)} disabled={!settings.fsrsParams}>{t("fsrsReset")}</button>
-              <button className="btn primary" onClick={() => parsedFsrs && saveFsrs(parsedFsrs)} disabled={!parsedFsrs}>{t("fsrsSave")}</button>
-            </div>
-          </div>
-        )}
-        <Row label={t("reciteLinesDefault")}>
+        </Setting>
+        <Setting label={t("fsrsAuto")} info={t("infoFsrsAuto", { n: AUTO_OPTIMIZE_EVERY })}>
+          <Toggle on={settings.fsrsAutoOptimize} label={t("fsrsAuto")} onClick={() => void actions.updateSettings({ fsrsAutoOptimize: !settings.fsrsAutoOptimize })} />
+        </Setting>
+        <Setting label={t("reciteLinesDefault")} info={t("infoReciteLines")}>
           <Stepper label={t("reciteLinesDefault")} value={settings.reciteLines} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={(reciteLines) => actions.updateSettings({ reciteLines })} />
-        </Row>
-        <Row label={t("newBrake")}>
+        </Setting>
+        <Setting label={t("newBrake")} info={t("newBrakeHint")}>
           <select value={settings.newBrake} onChange={(e) => actions.updateSettings({ newBrake: Number(e.target.value) })} aria-label={t("newBrake")} style={{ border: "none", background: "transparent", fontWeight: 600 }}>
             {[...new Set([0, 50, 100, 150, 200, 300, settings.newBrake])].sort((a, b) => a - b).map((n) => (
               <option key={n} value={n}>{n === 0 ? t("newBrakeOff") : t("newBrakeValue", { n })}</option>
             ))}
           </select>
-        </Row>
-        <button className="list-row" onClick={() => actions.updateSettings({ countRecitation: !settings.countRecitation })} aria-pressed={settings.countRecitation}>
-          {t("countRecitation")}
-          <Switch on={settings.countRecitation} />
-        </button>
-        <button className="list-row" onClick={async () => {
-          const on = !settings.allStagesAtOnce;
-          await actions.updateSettings({ allStagesAtOnce: on });
-          showToast(on ? t("allStagesOn") : t("allStagesOff"));
-        }} aria-pressed={settings.allStagesAtOnce}>
-          {t("allStages")}
-          <Switch on={settings.allStagesAtOnce} />
-        </button>
+        </Setting>
+        <Setting label={t("countRecitation")} info={t("countRecitationHint")}>
+          <Toggle on={settings.countRecitation} label={t("countRecitation")} onClick={() => void actions.updateSettings({ countRecitation: !settings.countRecitation })} />
+        </Setting>
+        <Setting label={t("allStages")} info={t("infoAllStages")}>
+          <Toggle on={settings.allStagesAtOnce} label={t("allStages")} onClick={async () => {
+            const on = !settings.allStagesAtOnce;
+            await actions.updateSettings({ allStagesAtOnce: on });
+            showToast(on ? t("allStagesOn") : t("allStagesOff"));
+          }} />
+        </Setting>
       </div>
-      <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesHint")} {t("newBrakeHint")} {t("countRecitationHint")}</span>
+
+      {/* advanced: FSRS details, folded away so new users are not confused */}
+      <div className="list">
+        <button className="list-row" onClick={() => setAdvancedOpen(!advancedOpen)} aria-expanded={advancedOpen}>
+          {t("sAdvanced")}
+          <span className={`group-chevron${advancedOpen ? " open" : ""}`}><Icon name="chevron" size={18} /></span>
+        </button>
+        {advancedOpen && (
+          <>
+            <Setting label={t("fsrsParams")} info={t("infoFsrs")}>
+              <button type="button" className="value-btn" onClick={openFsrs} aria-expanded={fsrsOpen} aria-label={`${t("fsrsParams")}: ${settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}`}>
+                {settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}
+                <span className={`group-chevron${fsrsOpen ? " open" : ""}`}><Icon name="chevron" size={16} /></span>
+              </button>
+            </Setting>
+            {fsrsOpen && (
+              <div className="list-row stack" style={{ alignItems: "stretch", gap: 10, padding: "12px 16px" }}>
+                <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("fsrsHint")}</span>
+                <textarea
+                  value={fsrsText}
+                  onChange={(e) => setFsrsText(e.target.value)}
+                  rows={5}
+                  aria-label={t("fsrsParams")}
+                  placeholder="0.2172, 1.1771, 3.2602, 16.1507, …"
+                  style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: "0.85rem", borderRadius: 10, border: "1px solid var(--line)", padding: 8, background: "transparent", color: "var(--text)" }}
+                />
+                {fsrsText.trim() !== "" && !parsedFsrs && <span className="tiny" style={{ color: "var(--warn-text)" }}>{t("fsrsInvalid")}</span>}
+                <div className="grid2">
+                  <button className="btn soft" onClick={() => saveFsrs(null)} disabled={!settings.fsrsParams}>{t("fsrsReset")}</button>
+                  <button className="btn primary" onClick={() => parsedFsrs && saveFsrs(parsedFsrs)} disabled={!parsedFsrs}>{t("fsrsSave")}</button>
+                </div>
+              </div>
+            )}
+            <Setting label={t("fsrsOptimizeLabel")} info={t("infoFsrsOptimize", { min: MIN_OPTIMIZE_REVIEWS })}>
+              <button type="button" className="btn soft small-btn" onClick={() => void optimize()} disabled={optimizing !== null} aria-busy={optimizing !== null}>
+                {optimizing !== null ? <><span className="spinner" aria-hidden="true" />{t("fsrsOptimizing", { n: Math.round(optimizing * 100) })}</> : t("fsrsOptimize")}
+              </button>
+            </Setting>
+            <Setting label={t("reschedule")} info={t("infoReschedule")}>
+              <Toggle on={settings.rescheduleOnChange} label={t("reschedule")} onClick={() => void actions.updateSettings({ rescheduleOnChange: !settings.rescheduleOnChange })} />
+            </Setting>
+          </>
+        )}
+      </div>
 
       <div className="list">
-        <button className="list-row" onClick={() => void toggleReminder()} disabled={!remindersSupported} aria-pressed={reminderOn}>
-          {t("reminder")}
-          <Switch on={reminderOn} />
-        </button>
+        <Setting label={t("reminder")} info={t("infoReminder")}>
+          <Toggle on={reminderOn} label={t("reminder")} onClick={() => void toggleReminder()} disabled={!remindersSupported} />
+        </Setting>
         {reminderOn && (
           <label className="list-row">
             {t("reminderTime")}
@@ -222,15 +302,15 @@ export function SettingsScreen() {
           </label>
         )}
       </div>
-      <span className="tiny muted" style={{ marginTop: -8 }}>{remindersSupported ? t("reminderHint") : t("reminderWebOnly")}</span>
+      {!remindersSupported && <span className="tiny muted" style={{ marginTop: -8 }}>{t("reminderWebOnly")}</span>}
 
       <span className="label">{t("sAppearance")}</span>
       <div className="stack">
-        <span className="small muted" style={{ fontWeight: 600 }}>{t("theme")}</span>
+        <SegHead label={t("theme")} info={t("infoTheme")} />
         <Seg<Theme> label={t("theme")} value={ui.theme} onChange={(theme) => actions.updateUi({ theme })} options={[["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")]]} />
-        <span className="small muted" style={{ fontWeight: 600 }}>{t("fontSize")}</span>
+        <SegHead label={t("fontSize")} info={t("infoFontSize")} />
         <Seg<FontSize> label={t("fontSize")} value={ui.fontSize} onChange={(fontSize) => actions.updateUi({ fontSize })} options={[["s", "A"], ["m", "A+"], ["l", "A++"]]} />
-        <span className="small muted" style={{ fontWeight: 600 }}>{t("language")}</span>
+        <SegHead label={t("language")} info={t("infoLanguage")} />
         <Seg<Lang> label={t("language")} value={ui.lang} onChange={(lang) => actions.updateUi({ lang })} options={[["de", "Deutsch"], ["en", "English"]]} />
       </div>
 
@@ -252,42 +332,57 @@ export function SettingsScreen() {
       <AccountCard onToast={showToast} />
 
       <span className="label">{t("sData")}</span>
-      <div className="card stack" style={{ gap: 12 }}>
-        <div className="row" style={{ gap: 12 }}>
-          <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--accent-soft)", color: "var(--accent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <Icon name="download" size={20} />
-          </span>
-          <span className="stack" style={{ gap: 2 }}>
-            <span style={{ fontWeight: 700 }}>{t("ankiTitle")}</span>
-            <span className="small muted">{t("ankiStats", { v: snapshot.segments.length, r: snapshot.reviews.length })}</span>
-          </span>
-        </div>
-        <span className="small" style={{ lineHeight: 1.5 }}>{t("ankiText")}</span>
-        <div className="warn"><Icon name="info" size={18} /><span>{t("ankiWarning")}</span></div>
-        <button className="btn primary" onClick={() => void exportAnki()} disabled={busy || snapshot.segments.length === 0} aria-busy={exporting}>
-          {exporting ? <><span className="spinner" aria-hidden="true" />{t("ankiExporting")}</> : t("ankiButton")}
-        </button>
-        {exporting && <span className="tiny muted center" role="status">{t("ankiExportingHint")}</span>}
-      </div>
-      <div className="card stack" style={{ gap: 10 }}>
-        <span style={{ fontWeight: 700 }}>{t("ankiImportTitle")}</span>
-        <span className="small" style={{ lineHeight: 1.5 }}>{t("ankiImportText")}</span>
-        <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("ankiImportHowTo")}</span>
-        <button className="btn secondary" disabled={busy} onClick={() => ankiInput.current?.click()}>{t("ankiImportButton")}</button>
-      </div>
-      <input ref={ankiInput} type="file" accept=".apkg,.colpkg,application/octet-stream,application/zip" className="visually-hidden" aria-label={t("ankiImportButton")}
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAnki(f); e.target.value = ""; }} />
       <div className="list">
-        <button className="list-row" disabled={busy} onClick={() => share(() => actions.backup(), `BibleZ-Backup-${stamp}.json`, t("backupSave"))}>
-          {t("backupSave")}
-          <Icon name="chevron" size={18} />
-        </button>
+        <Setting label={t("backupSave")} info={t("infoBackup")}>
+          <button type="button" className="icon-btn small" disabled={busy} onClick={() => share(() => actions.backup(), `BibleZ-Backup-${stamp}.json`, t("backupSave"))} aria-label={t("backupSave")}>
+            <Icon name="download" size={20} />
+          </button>
+        </Setting>
         <button className="list-row" onClick={() => fileInput.current?.click()}>
           {t("backupRestore")}
           <Icon name="chevron" size={18} />
         </button>
       </div>
       <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ""; }} />
+
+      {/* Anki: only for those who use it, folded away */}
+      <div className="list">
+        <button className="list-row" onClick={() => setAnkiOpen(!ankiOpen)} aria-expanded={ankiOpen}>
+          {t("ankiSection")}
+          <span className={`group-chevron${ankiOpen ? " open" : ""}`}><Icon name="chevron" size={18} /></span>
+        </button>
+      </div>
+      {ankiOpen && (
+        <>
+          <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("ankiSectionHint")}</span>
+          <div className="card stack" style={{ gap: 12 }}>
+            <div className="row" style={{ gap: 12 }}>
+              <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--accent-soft)", color: "var(--accent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Icon name="download" size={20} />
+              </span>
+              <span className="stack" style={{ gap: 2 }}>
+                <span style={{ fontWeight: 700 }}>{t("ankiTitle")}</span>
+                <span className="small muted">{t("ankiStats", { v: snapshot.segments.length, r: snapshot.reviews.length })}</span>
+              </span>
+            </div>
+            <span className="small" style={{ lineHeight: 1.5 }}>{t("ankiText")}</span>
+            <div className="warn"><Icon name="info" size={18} /><span>{t("ankiWarning")}</span></div>
+            <button className="btn primary" onClick={() => void exportAnki()} disabled={busy || snapshot.segments.length === 0} aria-busy={exporting}>
+              {exporting ? <><span className="spinner" aria-hidden="true" />{t("ankiExporting")}</> : t("ankiButton")}
+            </button>
+            {exporting && <span className="tiny muted center" role="status">{t("ankiExportingHint")}</span>}
+          </div>
+          <div className="card stack" style={{ gap: 10 }}>
+            <span style={{ fontWeight: 700 }}>{t("ankiImportTitle")}</span>
+            <span className="small" style={{ lineHeight: 1.5 }}>{t("ankiImportText")}</span>
+            <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("ankiImportHowTo")}</span>
+            <button className="btn secondary" disabled={busy} onClick={() => ankiInput.current?.click()}>{t("ankiImportButton")}</button>
+          </div>
+        </>
+      )}
+      {/* outside the folded part: the import can also be started from elsewhere (and by the E2E) */}
+      <input ref={ankiInput} type="file" accept=".apkg,.colpkg,application/octet-stream,application/zip" className="visually-hidden" aria-label={t("ankiImportButton")}
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAnki(f); e.target.value = ""; }} />
 
       {translations.length > 0 && (
         <>

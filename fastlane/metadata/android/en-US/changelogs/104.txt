@@ -1,0 +1,1 @@
+New: optimize the FSRS parameters from your own reviews – with one tap or automatically every 500 reviews. Every setting explains itself behind an “i”. Anki import and export are grouped in their own section. The onboarding can be skipped. Android: target SDK 36.

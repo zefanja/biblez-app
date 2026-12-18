@@ -1,0 +1,1 @@
+New FSRS parameters or a new target retention no longer move due dates: as in Anki, they apply from each card's next review (switch “Reschedule cards” to reschedule at once). FSRS details are grouped under “Advanced settings”.

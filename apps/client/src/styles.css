@@ -416,3 +416,16 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
 @media (min-width: 1100px) {
   .trial-hint { align-self: flex-start; }
 }
+
+/* settings: label with an "i" that opens its explanation (screens/Settings.tsx) */
+.setting-label { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.info-btn { width: 32px; height: 32px; margin: -6px 0; border: none; background: transparent; border-radius: 16px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.info-btn[aria-expanded="true"] { color: var(--accent); }
+.info-btn:focus-visible, .switch-btn:focus-visible { outline: 3px solid var(--accent-faint); outline-offset: 2px; }
+.setting-info { margin: 0; padding: 0 16px 12px; line-height: 1.5; font-weight: 400; }
+.list > .setting > .list-row { border-top: none; }
+.switch-btn { border: none; background: none; padding: 8px; margin: -8px; border-radius: 22px; cursor: pointer; display: inline-flex; }
+.switch-btn:disabled { cursor: default; opacity: 0.5; }
+.btn.small-btn { min-height: 38px; font-size: 0.9rem; padding: 0 14px; border-radius: 12px; flex-shrink: 0; }
+.value-btn { display: inline-flex; align-items: center; gap: 4px; border: none; background: none; padding: 8px 0 8px 8px; margin: -8px 0; color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+.value-btn:focus-visible { outline: 3px solid var(--accent-faint); outline-offset: 2px; border-radius: 8px; }

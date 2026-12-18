@@ -46,7 +46,8 @@ const reload = async () => {
 try {
   await page.goto(`${base}/`);
   await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).waitFor();
-  await shot("01-welcome"); step("welcome screen");
+  await page.getByRole("button", { name: "Überspringen" }).waitFor();
+  await shot("01-welcome"); step("welcome screen (with skip)");
 
   await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).click();
   await page.getByText("Lies den Vers in Ruhe").waitFor();
@@ -157,6 +158,31 @@ try {
   await page.getByText("Erinnerungen gibt es in der App für Android und iOS.").waitFor();
   if (!(await page.getByRole("button", { name: /Tägliche Erinnerung/ }).isDisabled())) throw new Error("reminder toggle should be disabled on the web");
   step("web: reminder toggle disabled with hint");
+  // every setting explains itself behind its "i"
+  const retentionRow = page.locator(".setting", { hasText: "Ziel: behalten" });
+  await retentionRow.getByRole("button", { name: "Erklärung anzeigen" }).click();
+  await retentionRow.getByText(/90 % ist ein guter Wert/).waitFor();
+  if (await page.getByText("(wie Anki)").count()) throw new Error("stage setting still says (wie Anki)");
+  step("settings: info texts open with the i");
+  // FSRS details are folded away; only "optimize automatically" is visible
+  if (await page.getByRole("button", { name: "Optimieren", exact: true }).count()) throw new Error("optimize button visible without opening advanced settings");
+  await page.getByRole("button", { name: "Automatisch optimieren" }).waitFor();
+  await page.getByRole("button", { name: "Erweiterte Einstellungen" }).click();
+  // like Anki: new retention / parameters keep the due dates unless "reschedule cards" is on
+  const reschedule = page.getByRole("button", { name: "Karten neu planen" });
+  if ((await reschedule.getAttribute("aria-pressed")) !== "false") throw new Error("reschedule cards should be off by default");
+  step("settings: \"reschedule cards\" off by default");
+  // all of FSRS in one place: the parameters can be pasted in the advanced settings
+  await page.getByRole("button", { name: "FSRS-Parameter: Standard" }).click();
+  await page.getByRole("textbox", { name: "FSRS-Parameter" }).waitFor();
+  step("advanced settings: FSRS parameters editable there");
+  // too few reviews to optimise yet: the parameters stay
+  await page.getByRole("button", { name: "Optimieren", exact: true }).click();
+  await page.getByText(/Noch zu wenig Daten: \d+ von 100 Wiederholungen\./).waitFor();
+  step("FSRS optimise: too little data, defaults kept");
+  // Anki import and export are folded away
+  if (await page.getByRole("button", { name: "Exportieren und teilen" }).count()) throw new Error("Anki export visible without opening the section");
+  await page.getByRole("button", { name: "Anki-Import und -Export" }).click();
   const stats = await page.getByText(/Abschnitte · \d+ Wiederholungen/).textContent();
   if (!/· 11 Wiederholungen/.test(stats ?? "")) throw new Error(`reviews not persisted: ${stats}`);
   step(`learning history survived reload (${stats})`);

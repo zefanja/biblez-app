@@ -5,7 +5,7 @@
 import { indexedReviews, type Snapshot } from "./engine";
 import { DEFAULT_SETTINGS, isReferenceCard, type Card, type Review, type Settings } from "./model";
 import { dayStart, nextDayStart } from "./scheduler/day";
-import { paramsKey, replay } from "./scheduler/fsrs";
+import { replayScheduled, schedulingKey } from "./scheduler/fsrs";
 
 /** One learning day (starts at `settings.dayStartHour`). */
 export interface ProgressDay {
@@ -112,10 +112,10 @@ const replayedCache = new Map<string, Replayed>();
 
 function replayedSteps(cardId: string, reviews: readonly Review[], createdAt: number, settings: Settings): Replayed {
   const last = reviews[reviews.length - 1];
-  const key = `${settings.desiredRetention}|${paramsKey(settings.fsrsParams)}|${createdAt}|${reviews.length}|${reviews[0]?.id ?? ""}|${last?.id ?? ""}|${last?.reviewedAt ?? ""}`;
+  const key = `${schedulingKey(settings)}|${createdAt}|${reviews.length}|${reviews[0]?.id ?? ""}|${last?.id ?? ""}|${last?.reviewedAt ?? ""}`;
   const hit = replayedCache.get(cardId);
   if (hit?.key === key) return hit;
-  const { steps } = replay(reviews, settings.desiredRetention, createdAt, settings.fsrsParams);
+  const { steps } = replayScheduled(reviews, createdAt, settings);
   const out: Replayed = {
     key,
     times: steps.map((s) => s.review.reviewedAt),

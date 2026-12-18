@@ -1,0 +1,1 @@
+Android: Die Zurück-Geste führt erst zur Startseite „Heute“, statt die App zu schließen. Alles zu FSRS – auch das Einfügen eigener Parameter – ist unter „Erweiterte Einstellungen“ zusammengefasst.

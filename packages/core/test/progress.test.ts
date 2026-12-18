@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyReview, buildQueue, cardFace, completedDueDays, createCollection, dayStart, DEFAULT_SETTINGS, emptySnapshot, overview,
-  progressHistory, effectiveRetirement, SAMPLES, warmProgressHistory, type Snapshot,
+  progressHistory, effectiveRetirement, SAMPLES, warmProgressHistory, weekRecap, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -188,5 +188,43 @@ describe("progress history cache", () => {
     expect(warmProgressHistory(snap, DEFAULT_SETTINGS, () => false)).toBe(true);
     const now = T0 + 5 * DAY;
     expect(progressHistory(snap, now)).toEqual(progressHistory(structuredClone(snap), now));
+  });
+});
+
+describe("weekRecap", () => {
+  it("counts the last seven learning days, today last", () => {
+    const snap = setup();
+    const answers = studyDay(snap, T0);
+    const w = weekRecap(snap, T0 + 3_600_000);
+    expect(w.days).toHaveLength(7);
+    expect(w.days.at(-1)!.start).toBe(dayStart(T0, DEFAULT_SETTINGS.dayStartHour));
+    expect(w.days.at(-1)!.reviews).toBe(answers);
+    expect(w.days.slice(0, 6).every((d) => d.reviews === 0)).toBe(true);
+    expect(w.reviews).toBe(answers);
+    expect(w.durationMs).toBe(answers * 4_000);
+    expect(w.newChunks).toBe(new Set(snap.cards.filter((c) => c.stage === 1 && snap.reviews.some((r) => r.cardId === c.id)).map((c) => c.id)).size);
+    expect(w.newChunks).toBeGreaterThan(0);
+    expect(w.stepUps).toBe(0);
+  });
+
+  it("forgets what is older than a week, and counts stage step-ups", () => {
+    const snap = setup();
+    for (let d = 0; d < 30; d++) studyDay(snap, T0 + d * DAY);
+    const now = T0 + 29 * DAY + 3_600_000;
+    const w = weekRecap(snap, now);
+    const from = w.days[0]!.start;
+    expect(w.reviews).toBe(snap.reviews.filter((r) => r.reviewedAt >= from && r.reviewedAt <= now).length);
+    expect(w.days.reduce((s, d) => s + d.reviews, 0)).toBe(w.reviews);
+    // every stage studied over the month shows up in exactly one week
+    let stepUps = 0;
+    for (let d = 29; d >= 0; d -= 7) stepUps += weekRecap(snap, T0 + d * DAY + 3_600_000).stepUps;
+    const studied = new Set(snap.reviews.map((r) => r.cardId));
+    expect(stepUps).toBe(snap.cards.filter((c) => c.stage > 1 && studied.has(c.id)).length);
+    expect(stepUps).toBeGreaterThan(0);
+  });
+
+  it("is empty without reviews", () => {
+    const w = weekRecap(setup(), T0);
+    expect(w).toMatchObject({ reviews: 0, durationMs: 0, newChunks: 0, stepUps: 0 });
   });
 });

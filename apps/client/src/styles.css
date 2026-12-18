@@ -159,7 +159,18 @@ h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .bars span { height: 6px; border-radius: 3px; background: var(--line); }
 
 .study-card { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; display: flex; flex-direction: column; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 24px; }
-.context { color: var(--context); }
+.context { color: var(--context); border-left: 3px solid var(--line); padding-left: 14px; }
+.cue { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.cue::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.week-days div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.week-days .hm-cell { --cell: 100%; height: auto; aspect-ratio: 1; max-width: 32px; border-radius: 8px; }
+.week-facts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; }
+.week-facts li { display: flex; align-items: center; gap: 8px; }
+.week-facts li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.impulse { display: flex; flex-direction: column; gap: 8px; }
+.impulse-label { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.impulse .verse { font-size: calc(var(--verse-size) * 0.85); }
 .answer { color: var(--accent); }
 /* answer line by line, verse number and part in front ("14c") */
 .answer-line { display: flex; gap: 12px; align-items: baseline; }
@@ -292,7 +303,7 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
 .app:not(.has-tabs) > .tabs { display: none; }
 .kbd { display: none; }
 /* phone and tablet: the parts of a wide layout simply stack */
-.today-top, .today-side, .progress-bottom { display: flex; flex-direction: column; gap: 18px; }
+.today-top, .today-main, .today-side, .progress-bottom { display: flex; flex-direction: column; gap: 18px; }
 .cards-grid { display: flex; flex-direction: column; gap: 10px; }
 
 @media (min-width: 720px) {
@@ -339,6 +350,7 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
   .cards-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .today-top { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   .today-top .hero { padding: 30px; }
+  .today-main { gap: 24px; }
   .stats.grid2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .progress-bottom { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
   .heatmap-wrap, .hm-legend { --cell: 14px; }

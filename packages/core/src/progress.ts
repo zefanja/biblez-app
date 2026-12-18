@@ -288,3 +288,50 @@ export function completedDueDays(days: readonly ProgressDay[], n = 28): { comple
   const counted = window.filter((d) => d.due && !(d === last && !d.complete));
   return { complete: counted.filter((d) => d.complete).length, due: counted.length };
 }
+
+/** What happened on the last seven learning days (today included). Cheap: no FSRS replay. */
+export interface WeekRecap {
+  /** The seven learning days, oldest first; the last one is today. */
+  days: { start: number; reviews: number }[];
+  /** Reviews in these days. */
+  reviews: number;
+  /** Time spent on them. */
+  durationMs: number;
+  /** Chunks studied for the first time (first review of their stage-1 card). */
+  newChunks: number;
+  /** Stages 2 and 3 studied for the first time: a chunk moved up a stage. */
+  stepUps: number;
+}
+
+export function weekRecap(snapshot: Snapshot, now: number = Date.now(), settings: Settings = DEFAULT_SETTINGS): WeekRecap {
+  const h = settings.dayStartHour;
+  const starts = [dayStart(now, h)];
+  while (starts.length < 7) starts.unshift(dayStart(starts[0]! - 1, h));
+  const from = starts[0]!;
+  const days = starts.map((start) => ({ start, reviews: 0 }));
+
+  let reviews = 0;
+  let durationMs = 0;
+  const firstReview = new Map<string, number>();
+  for (const r of snapshot.reviews) {
+    if (r.reviewedAt > now) continue;
+    const f = firstReview.get(r.cardId);
+    if (f === undefined || r.reviewedAt < f) firstReview.set(r.cardId, r.reviewedAt);
+    if (r.reviewedAt < from) continue;
+    reviews++;
+    durationMs += r.durationMs;
+    let i = days.length - 1;
+    while (i > 0 && r.reviewedAt < days[i]!.start) i--;
+    days[i]!.reviews++;
+  }
+
+  let newChunks = 0;
+  let stepUps = 0;
+  for (const card of snapshot.cards) {
+    const f = firstReview.get(card.id);
+    if (f === undefined || f < from || isReferenceCard(card)) continue;
+    if (card.stage === 1) newChunks++;
+    else stepUps++;
+  }
+  return { days, reviews, durationMs, newChunks, stepUps };
+}

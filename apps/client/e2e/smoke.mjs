@@ -161,6 +161,10 @@ try {
   await retentionRow.getByText(/90 % ist ein guter Wert/).waitFor();
   if (await page.getByText("(wie Anki)").count()) throw new Error("stage setting still says (wie Anki)");
   step("settings: info texts open with the i");
+  // FSRS details are folded away; only "optimize automatically" is visible
+  if (await page.getByRole("button", { name: "Optimieren", exact: true }).count()) throw new Error("optimize button visible without opening advanced settings");
+  await page.getByRole("button", { name: "Automatisch optimieren" }).waitFor();
+  await page.getByRole("button", { name: "Erweiterte Einstellungen" }).click();
   // like Anki: new retention / parameters keep the due dates unless "reschedule cards" is on
   const reschedule = page.getByRole("button", { name: "Karten neu planen" });
   if ((await reschedule.getAttribute("aria-pressed")) !== "false") throw new Error("reschedule cards should be off by default");

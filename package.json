@@ -1,8 +1,8 @@
 {
   "name": "biblez",
   "private": true,
-  "version": "0.1.4",
-  "versionCode": 104,
+  "version": "0.1.5",
+  "versionCode": 105,
   "description": "BibleZ – Bibelverse auswendig lernen",
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",

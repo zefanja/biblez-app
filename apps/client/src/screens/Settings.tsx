@@ -224,6 +224,9 @@ export function SettingsScreen() {
         <Setting label={t("fsrsAuto")} info={t("infoFsrsAuto", { n: AUTO_OPTIMIZE_EVERY })}>
           <Toggle on={settings.fsrsAutoOptimize} label={t("fsrsAuto")} onClick={() => void actions.updateSettings({ fsrsAutoOptimize: !settings.fsrsAutoOptimize })} />
         </Setting>
+        <Setting label={t("reschedule")} info={t("infoReschedule")}>
+          <Toggle on={settings.rescheduleOnChange} label={t("reschedule")} onClick={() => void actions.updateSettings({ rescheduleOnChange: !settings.rescheduleOnChange })} />
+        </Setting>
         <Setting label={t("reciteLinesDefault")} info={t("infoReciteLines")}>
           <Stepper label={t("reciteLinesDefault")} value={settings.reciteLines} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={(reciteLines) => actions.updateSettings({ reciteLines })} />
         </Setting>

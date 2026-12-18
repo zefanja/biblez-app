@@ -11,7 +11,7 @@ import {
   type FSRS,
   type ReviewLog as FsrsLog,
 } from "ts-fsrs";
-import type { Rating, Review } from "../model";
+import type { Rating, Review, SchedulingPeriod, Settings } from "../model";
 
 export { State };
 export type { FsrsCard };
@@ -107,4 +107,66 @@ export function replay(reviews: readonly Review[], desiredRetention: number, cre
     card = after;
   }
   return { card, steps };
+}
+
+// ------------------------------------------------------- settings over time
+
+/** What replayScheduled needs from the settings. */
+export type Scheduling = Pick<Settings, "desiredRetention" | "fsrsParams"> & { schedulingHistory?: readonly SchedulingPeriod[] };
+
+const sameParams = (a: FsrsParams, b: FsrsParams) => paramsKey(a) === paramsKey(b);
+const historyKeys = new WeakMap<readonly SchedulingPeriod[], string>();
+
+/** Short stable key of the retention, parameters and their history (for caches). */
+export function schedulingKey(s: Scheduling): string {
+  const h = s.schedulingHistory ?? [];
+  let hk = historyKeys.get(h);
+  if (hk === undefined) {
+    hk = h.map((p) => `${p.until}:${p.desiredRetention}:${paramsKey(p.fsrsParams)}`).join(";");
+    historyKeys.set(h, hk);
+  }
+  return `${s.desiredRetention}|${paramsKey(s.fsrsParams)}|${hk}`;
+}
+
+/**
+ * Like replay(), with the settings each review was made under (Anki without
+ * "reschedule cards on change"): the memory state (stability, difficulty) comes
+ * from the current retention and parameters, as Anki recomputes it; the due date
+ * after each review comes from the ones that applied at that review, so a change
+ * does not move cards that were already scheduled. `allSteps: false` fixes only
+ * the last step (enough for the card's due date, at most one extra replay).
+ */
+export function replayScheduled(reviews: readonly Review[], createdAt: number, s: Scheduling, allSteps = true): ReplayResult {
+  const current = replay(reviews, s.desiredRetention, createdAt, s.fsrsParams);
+  const history = s.schedulingHistory ?? [];
+  const n = current.steps.length;
+  if (!history.length || !n) return current;
+  const periodAt = (t: number) => history.find((p) => t < p.until);
+  const others = new Map<SchedulingPeriod, ReplayResult>();
+  const steps = current.steps.map((step, i) => {
+    if (!allSteps && i < n - 1) return step;
+    const p = periodAt(step.review.reviewedAt);
+    if (!p || (p.desiredRetention === s.desiredRetention && sameParams(p.fsrsParams, s.fsrsParams))) return step;
+    let then = others.get(p);
+    if (!then) others.set(p, (then = replay(reviews, p.desiredRetention, createdAt, p.fsrsParams)));
+    const old = then.steps[i]!.after;
+    return { ...step, after: { ...step.after, due: old.due, scheduled_days: old.scheduled_days } };
+  });
+  const last = steps[n - 1]!.after;
+  return { card: { ...current.card, due: last.due, scheduled_days: last.scheduled_days }, steps };
+}
+
+/**
+ * Applies a settings change. A new retention or new FSRS parameters keep the
+ * cards' due dates (the old ones go into the history), unless rescheduleOnChange
+ * is set: then every card is planned with the new ones (history cleared).
+ */
+export function changeSettings(settings: Settings, patch: Partial<Settings>, now: number): Settings {
+  const next: Settings = { ...settings, ...patch };
+  const changed = next.desiredRetention !== settings.desiredRetention || !sameParams(next.fsrsParams, settings.fsrsParams);
+  if (!changed || "schedulingHistory" in patch) return next;
+  next.schedulingHistory = next.rescheduleOnChange
+    ? []
+    : [...(settings.schedulingHistory ?? []), { until: now, desiredRetention: settings.desiredRetention, fsrsParams: settings.fsrsParams }];
+  return next;
 }

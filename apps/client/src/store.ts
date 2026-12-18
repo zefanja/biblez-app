@@ -7,7 +7,7 @@ import {
   type CollectionOrder,
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
-  saveReview, saveSettings, optimizeFsrs, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
+  saveReview, saveSettings, changeSettings, optimizeFsrs, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
 import type { AnkiExportRequest, AnkiExportResponse } from "./ankiExport.worker";
@@ -336,7 +336,8 @@ export const actions = {
 
   /** Changing the stage mode also (re)activates or rests existing stages, stored atomically. */
   async updateSettings(patch: Partial<Settings>) {
-    const settings = { ...state.settings, ...patch };
+    // new retention / FSRS parameters keep the due dates unless "reschedule cards" is on (like Anki)
+    const settings = changeSettings(state.settings, patch, Date.now());
     if (settings.allStagesAtOnce === state.settings.allStagesAtOnce) {
       await saveSettings(db(), settings);
       return emit({ settings });
@@ -430,11 +431,14 @@ export const actions = {
     return importAnkiPackage(SQL, bytes, { existingGuids, settings: state.settings });
   },
 
-  /** Stores the import; Anki's personal FSRS parameters (if any) become the scheduling settings. */
+  /**
+   * Stores the import; Anki's personal FSRS parameters (if any) become the scheduling
+   * settings for all cards (history cleared): the imported cards' due dates came from them.
+   */
   async commitAnkiImport(result: AnkiImportResult) {
     await saveImport(db(), result.created, result.reviews, result.notetypes);
     const fsrs = result.report.fsrs;
-    if (fsrs) await saveSettings(db(), { ...state.settings, fsrsParams: fsrs.params, desiredRetention: fsrs.desiredRetention });
+    if (fsrs) await saveSettings(db(), { ...state.settings, fsrsParams: fsrs.params, desiredRetention: fsrs.desiredRetention, schedulingHistory: [] });
     await reload();
   },
 

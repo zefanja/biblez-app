@@ -161,6 +161,10 @@ try {
   await retentionRow.getByText(/90 % ist ein guter Wert/).waitFor();
   if (await page.getByText("(wie Anki)").count()) throw new Error("stage setting still says (wie Anki)");
   step("settings: info texts open with the i");
+  // like Anki: new retention / parameters keep the due dates unless "reschedule cards" is on
+  const reschedule = page.getByRole("button", { name: "Karten neu planen" });
+  if ((await reschedule.getAttribute("aria-pressed")) !== "false") throw new Error("reschedule cards should be off by default");
+  step("settings: \"reschedule cards\" off by default");
   // too few reviews to optimise yet: the parameters stay
   await page.getByRole("button", { name: "Optimieren", exact: true }).click();
   await page.getByText(/Noch zu wenig Daten: \d+ von 100 Wiederholungen\./).waitFor();

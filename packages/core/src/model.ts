@@ -131,6 +131,13 @@ export interface Review {
   answerMode: AnswerMode;
 }
 
+/** Retention and FSRS parameters that applied to reviews before `until` (see Settings.schedulingHistory). */
+export interface SchedulingPeriod {
+  until: number;
+  desiredRetention: number;
+  fsrsParams: number[] | null;
+}
+
 export interface Settings {
   newSegmentsPerDay: number;
   desiredRetention: number;
@@ -147,6 +154,14 @@ export interface Settings {
    * taken over on import. null = the FSRS default parameters.
    */
   fsrsParams: number[] | null;
+  /**
+   * Earlier retention/FSRS parameters and until when they applied, oldest first.
+   * Like Anki without "reschedule cards on change": a review keeps the due date
+   * the settings of its time gave it; new settings apply from the next review on.
+   */
+  schedulingHistory: SchedulingPeriod[];
+  /** Changing retention or FSRS parameters reschedules every card at once (Anki: "Reschedule cards on change"). */
+  rescheduleOnChange: boolean;
   /** Optimise the FSRS parameters on their own every AUTO_OPTIMIZE_EVERY reviews. */
   fsrsAutoOptimize: boolean;
   /** Number of reviews at the last optimisation (also when it kept the parameters). */
@@ -170,6 +185,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dayStartHour: 4,
   allStagesAtOnce: false,
   fsrsParams: null,
+  schedulingHistory: [],
+  rescheduleOnChange: false,
   fsrsAutoOptimize: true,
   fsrsOptimizedReviews: 0,
   newBrake: 0,

@@ -13,7 +13,7 @@ import { helpIsPending, type Snapshot } from "../engine";
 import { DEFAULT_SETTINGS, isReferenceCard, reciteLinesOf, type AnkiNotetypeLayout, type Card, type Collection, type Segment, type Settings } from "../model";
 import { collectionText, reciteWindow, segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
-import { fsrsDecay, replay, State, type ReplayStep } from "../scheduler/fsrs";
+import { fsrsDecay, replayScheduled, State, type ReplayStep } from "../scheduler/fsrs";
 import { firstLetters, maskLastLetters } from "../text/words";
 import { ordRoles } from "./import";
 import { CARD_CSS, FIELD_NAMES, NOTETYPE_ID, NOTETYPE_NAME, notetypeJson, TEMPLATES, REF_FIELD_NAMES, REF_NOTETYPE_ID, refNotetypeJson, SORT_FIELD_INDEX, type FieldName, type RefFieldName } from "./notetype";
@@ -218,7 +218,7 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
 
   const writeCard = (card: Card, noteId: number, collection: Collection, ord: number) => {
     const reviews = reviewsByCard.get(card.id) ?? [];
-    const { card: st, steps } = replay(reviews, settings.desiredRetention, card.unlockedAt ?? collection.createdAt, settings.fsrsParams);
+    const { card: st, steps } = replayScheduled(reviews, card.unlockedAt ?? collection.createdAt, settings);
     const suspended = card.retiredAt !== null;
     let type = 0, queue = 0, due = 0, ivl = 0, factor = 0, left = 0, data = "";
     if (steps.length === 0) {

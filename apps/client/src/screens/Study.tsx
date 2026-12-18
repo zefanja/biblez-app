@@ -170,11 +170,13 @@ export function Study({ collectionId }: { collectionId?: string }) {
       </div>
 
       <section className="study-card" aria-live="polite" ref={cardRef}>
-        {face.context.length > 0 && <span className="verse small context">{face.context.join(" ")}</span>}
+        {face.context.length > 0 && <span className="verse context">{face.context.join(" ")}</span>}
         {face.prompt !== null ? (
           <span className="verse" style={{ letterSpacing: face.stage === 2 ? "1.5px" : undefined }}>{face.prompt}</span>
+        ) : face.context.length ? (
+          <span className="cue">{t("sayWhole")}</span>
         ) : (
-          <span className="verse muted">{face.context.length ? t("sayWhole") : face.reference}</span>
+          <span className="verse muted">{face.reference}</span>
         )}
         {revealed && (
           <>

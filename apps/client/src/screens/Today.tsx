@@ -1,8 +1,9 @@
-import { buildQueue, collectionProgress, overview, queueBreakdown } from "@biblez/core";
+import { buildQueue, overview, queueBreakdown } from "@biblez/core";
 import { go } from "../App";
 import { useT } from "../i18n";
+import type { Key } from "../i18n-strings";
 import { useApp } from "../store";
-import { Icon, VerseBars } from "../ui";
+import { Icon } from "../ui";
 import { useUnlock } from "../unlock";
 
 const SECONDS_PER_CARD = 10;
@@ -21,7 +22,6 @@ export function Today() {
   const maxForecast = Math.max(1, ...ov.forecast);
   const locale = ui.lang === "de" ? "de-DE" : "en-US";
   const dayNames = Array.from({ length: 7 }, (_, i) => new Date(now + i * 86_400_000).toLocaleDateString(locale, { weekday: "short" }).replace(".", ""));
-  const progress = snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings)).reverse();
 
   return (
     <>
@@ -96,27 +96,47 @@ export function Today() {
         </div>
       </div>
 
+      <Impulse now={now} />
       </div>
       </div>
 
-      <div className="stack">
-        <h2>{t("yourVerses")}</h2>
-        <div className="cards-grid three">
-        {progress.slice(0, 3).map((p) => (
-          <a key={p.collection.id} className="card tight stack" href={`#/verse/${p.collection.id}`} style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
-            <div className="row between">
-              <span style={{ fontWeight: 600 }}>{p.collection.title}</span>
-              {p.dueToday > 0 && <span className="badge warn-b">{t("due", { n: p.dueToday })}</span>}
-            </div>
-            <VerseBars values={p.verses.map((v) => v.progress)} />
-          </a>
-        ))}
-        </div>
+      {snapshot.collections.length === 0 && (
         <a className="btn secondary add-inline" href="#/add" style={{ borderStyle: "dashed" }}>
           <Icon name="plus" size={18} />
           {t("addVerse")}
         </a>
-      </div>
+      )}
     </>
+  );
+}
+
+/** Tips and Bible words about God's word, alternating; one per calendar day. */
+const IMPULSES: ({ tip: Key } | { word: Key; ref: Key })[] = [
+  { word: "word1", ref: "word1Ref" }, { tip: "tip1" }, { word: "word2", ref: "word2Ref" }, { tip: "tip2" },
+  { word: "word3", ref: "word3Ref" }, { tip: "tip3" }, { word: "word4", ref: "word4Ref" }, { tip: "tip4" },
+  { word: "word5", ref: "word5Ref" }, { tip: "tip5" }, { word: "word6", ref: "word6Ref" }, { tip: "tip6" },
+  { tip: "tip7" }, { tip: "tip8" },
+];
+
+function Impulse({ now }: { now: number }) {
+  const t = useT();
+  const d = new Date(now);
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+  const item = IMPULSES[day % IMPULSES.length]!;
+  return (
+    <figure className="card impulse" style={{ margin: 0 }}>
+      {"tip" in item ? (
+        <>
+          <span className="impulse-label"><Icon name="bulb" size={16} />{t("impulseTip")}</span>
+          <span>{t(item.tip)}</span>
+        </>
+      ) : (
+        <>
+          <span className="impulse-label"><Icon name="book" size={16} />{t("impulse")}</span>
+          <blockquote className="verse" style={{ margin: 0 }}>{t(item.word)}</blockquote>
+          <figcaption className="small muted">{t(item.ref)}</figcaption>
+        </>
+      )}
+    </figure>
   );
 }

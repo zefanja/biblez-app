@@ -92,6 +92,8 @@ try {
 
   await reload();
   await page.getByRole("heading", { name: "Heute" }).waitFor();
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("heading", { name: "Meine Verse" }).waitFor();
   const persisted = await page.getByText("Johannes 3,16").first().isVisible();
   if (!persisted) throw new Error("collection not persisted after reload");
   step("data persists across reload (IndexedDB)");

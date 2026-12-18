@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { refreshAccount } from "./account";
+import { startBackButton } from "./backButton";
 import { startReminderSync } from "./reminders";
 import { actions, getState, initStore } from "./store";
 import { startSync } from "./sync";
@@ -10,6 +11,8 @@ import { startWarmup } from "./warmup";
 import "./styles.css";
 
 startReminderSync();
+// Android: back goes to Today first, leaves the app only from there
+startBackButton();
 // iOS only: trial and full version (web and Android are free, no plugin call)
 startUnlock();
 // the optional account is checked in the background; offline nothing changes

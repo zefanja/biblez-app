@@ -248,8 +248,29 @@ export function SettingsScreen() {
         {advancedOpen && (
           <>
             <Setting label={t("fsrsParams")} info={t("infoFsrs")}>
-              <span className="value small">{settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}</span>
+              <button type="button" className="value-btn" onClick={openFsrs} aria-expanded={fsrsOpen} aria-label={`${t("fsrsParams")}: ${settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}`}>
+                {settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}
+                <span className={`group-chevron${fsrsOpen ? " open" : ""}`}><Icon name="chevron" size={16} /></span>
+              </button>
             </Setting>
+            {fsrsOpen && (
+              <div className="list-row stack" style={{ alignItems: "stretch", gap: 10, padding: "12px 16px" }}>
+                <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("fsrsHint")}</span>
+                <textarea
+                  value={fsrsText}
+                  onChange={(e) => setFsrsText(e.target.value)}
+                  rows={5}
+                  aria-label={t("fsrsParams")}
+                  placeholder="0.2172, 1.1771, 3.2602, 16.1507, …"
+                  style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: "0.85rem", borderRadius: 10, border: "1px solid var(--line)", padding: 8, background: "transparent", color: "var(--text)" }}
+                />
+                {fsrsText.trim() !== "" && !parsedFsrs && <span className="tiny" style={{ color: "var(--warn-text)" }}>{t("fsrsInvalid")}</span>}
+                <div className="grid2">
+                  <button className="btn soft" onClick={() => saveFsrs(null)} disabled={!settings.fsrsParams}>{t("fsrsReset")}</button>
+                  <button className="btn primary" onClick={() => parsedFsrs && saveFsrs(parsedFsrs)} disabled={!parsedFsrs}>{t("fsrsSave")}</button>
+                </div>
+              </div>
+            )}
             <Setting label={t("fsrsOptimizeLabel")} info={t("infoFsrsOptimize", { min: MIN_OPTIMIZE_REVIEWS })}>
               <button type="button" className="btn soft small-btn" onClick={() => void optimize()} disabled={optimizing !== null} aria-busy={optimizing !== null}>
                 {optimizing !== null ? <><span className="spinner" aria-hidden="true" />{t("fsrsOptimizing", { n: Math.round(optimizing * 100) })}</> : t("fsrsOptimize")}
@@ -356,30 +377,6 @@ export function SettingsScreen() {
             <span className="small" style={{ lineHeight: 1.5 }}>{t("ankiImportText")}</span>
             <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("ankiImportHowTo")}</span>
             <button className="btn secondary" disabled={busy} onClick={() => ankiInput.current?.click()}>{t("ankiImportButton")}</button>
-          </div>
-          <div className="list">
-            <button className="list-row" onClick={openFsrs} aria-expanded={fsrsOpen}>
-              {t("fsrsPaste")}
-              <span className="value small">{settings.fsrsParams ? t("fsrsOwn") : t("fsrsDefault")}</span>
-            </button>
-            {fsrsOpen && (
-              <div className="list-row stack" style={{ alignItems: "stretch", gap: 10, padding: "12px 16px" }}>
-                <span className="tiny muted" style={{ lineHeight: 1.5 }}>{t("fsrsHint")}</span>
-                <textarea
-                  value={fsrsText}
-                  onChange={(e) => setFsrsText(e.target.value)}
-                  rows={5}
-                  aria-label={t("fsrsPaste")}
-                  placeholder="0.2172, 1.1771, 3.2602, 16.1507, …"
-                  style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: "0.85rem", borderRadius: 10, border: "1px solid var(--line)", padding: 8, background: "transparent", color: "var(--text)" }}
-                />
-                {fsrsText.trim() !== "" && !parsedFsrs && <span className="tiny" style={{ color: "var(--warn-text)" }}>{t("fsrsInvalid")}</span>}
-                <div className="grid2">
-                  <button className="btn soft" onClick={() => saveFsrs(null)} disabled={!settings.fsrsParams}>{t("fsrsReset")}</button>
-                  <button className="btn primary" onClick={() => parsedFsrs && saveFsrs(parsedFsrs)} disabled={!parsedFsrs}>{t("fsrsSave")}</button>
-                </div>
-              </div>
-            )}
           </div>
         </>
       )}

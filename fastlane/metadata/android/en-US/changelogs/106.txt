@@ -1,0 +1,1 @@
+Android: the back gesture goes to “Today” first instead of closing the app. Everything about FSRS – including pasting personal parameters – is grouped under “Advanced settings”.

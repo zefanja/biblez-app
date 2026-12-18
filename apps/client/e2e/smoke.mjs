@@ -169,6 +169,10 @@ try {
   const reschedule = page.getByRole("button", { name: "Karten neu planen" });
   if ((await reschedule.getAttribute("aria-pressed")) !== "false") throw new Error("reschedule cards should be off by default");
   step("settings: \"reschedule cards\" off by default");
+  // all of FSRS in one place: the parameters can be pasted in the advanced settings
+  await page.getByRole("button", { name: "FSRS-Parameter: Standard" }).click();
+  await page.getByRole("textbox", { name: "FSRS-Parameter" }).waitFor();
+  step("advanced settings: FSRS parameters editable there");
   // too few reviews to optimise yet: the parameters stay
   await page.getByRole("button", { name: "Optimieren", exact: true }).click();
   await page.getByText(/Noch zu wenig Daten: \d+ von 100 Wiederholungen\./).waitFor();

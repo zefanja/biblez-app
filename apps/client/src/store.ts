@@ -76,6 +76,8 @@ export interface UiPrefs {
   reminder: ReminderPrefs;
   /** Order of the verse list. */
   verseOrder?: CollectionOrder;
+  /** Favourite Bibleserver translation per language (code, e.g. "NeÜ"); default DEFAULT_BIBLESERVER. */
+  bibleserver?: Partial<Record<Lang, string>>;
 }
 
 export interface AccountUser {

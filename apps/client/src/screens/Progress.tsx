@@ -1,25 +1,11 @@
 import { collectionProgress, completedDueDays, dayStart, progressHistory, type ProgressDay, type Settings, type Snapshot } from "@biblez/core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useT, type T } from "../i18n";
+import { useT } from "../i18n";
 import { useApp } from "../store";
-import { Icon } from "../ui";
+import { duration, Icon, level } from "../ui";
 
 const WEEKS = 53;
 
-/** Reviews per day → colour level 1–4 (0 = no reviews). */
-function level(reviews: number): number {
-  if (reviews === 0) return 0;
-  if (reviews < 10) return 1;
-  if (reviews < 25) return 2;
-  if (reviews < 50) return 3;
-  return 4;
-}
-
-function duration(ms: number, t: T): string {
-  const minutes = Math.round(ms / 60_000);
-  const h = Math.floor(minutes / 60);
-  return h > 0 ? t("hoursMinutes", { h, m: minutes % 60 }) : t("minutesOnly", { m: minutes });
-}
 
 type Cell = { day: ProgressDay | null; kind: "level" | "nothing" | "missed" | "outside" | "future"; level: number };
 

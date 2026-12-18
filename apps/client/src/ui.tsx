@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import type { T } from "./i18n";
 
 type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "chart" | "sliders" | "bulb" | "download" | "info" | "lock" | "chevron";
 
@@ -99,4 +100,19 @@ export function Toast({ message, onDone }: { message: string | null; onDone: () 
 export function useToast(): [string | null, (m: string) => void, () => void] {
   const [msg, setMsg] = useState<string | null>(null);
   return [msg, setMsg, () => setMsg(null)];
+}
+
+/** Reviews per day → colour level 1–4 (0 = no reviews). */
+export function level(reviews: number): number {
+  if (reviews === 0) return 0;
+  if (reviews < 10) return 1;
+  if (reviews < 25) return 2;
+  if (reviews < 50) return 3;
+  return 4;
+}
+
+export function duration(ms: number, t: T): string {
+  const minutes = Math.round(ms / 60_000);
+  const h = Math.floor(minutes / 60);
+  return h > 0 ? t("hoursMinutes", { h, m: minutes % 60 }) : t("minutesOnly", { m: minutes });
 }

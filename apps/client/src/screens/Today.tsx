@@ -1,9 +1,9 @@
-import { buildQueue, overview, queueBreakdown } from "@biblez/core";
+import { buildQueue, overview, queueBreakdown, weekRecap } from "@biblez/core";
 import { go } from "../App";
 import { useT } from "../i18n";
 import type { Key } from "../i18n-strings";
 import { useApp } from "../store";
-import { Icon } from "../ui";
+import { duration, Icon, level } from "../ui";
 import { useUnlock } from "../unlock";
 
 const SECONDS_PER_CARD = 10;
@@ -39,6 +39,7 @@ export function Today() {
       )}
 
       <div className="today-top">
+      <div className="today-main">
       {queue.now.length > 0 ? (
         <div className="hero">
           <div className="stack" style={{ gap: 4 }}>
@@ -64,6 +65,8 @@ export function Today() {
           <span className="sub">{ov.forecast[1] === 1 ? t("tomorrowOne") : ov.forecast[1] ? t("tomorrowCount", { n: ov.forecast[1] }) : t("nothingTomorrow")}</span>
         </div>
       )}
+      <WeekRecapCard now={now} />
+      </div>
 
       <div className="today-side">
       {snapshot.reviews.length > 0 && (
@@ -138,5 +141,46 @@ function Impulse({ now }: { now: number }) {
         </>
       )}
     </figure>
+  );
+}
+
+/** Looking back on the last seven days: only what was done, no streak, nothing marked as missed (brief E16). */
+function WeekRecapCard({ now }: { now: number }) {
+  const t = useT();
+  const { snapshot, settings, ui } = useApp();
+  const w = weekRecap(snapshot, now, settings);
+  if (w.reviews === 0) return null;
+  const locale = ui.lang === "de" ? "de-DE" : "en-US";
+  const practiced = w.days.filter((d) => d.reviews > 0).length;
+  const facts = [
+    practiced === 1 ? t("weekPracticedOne") : t("weekPracticed", { n: practiced }),
+    w.reviews === 1 ? t("dueOne") : t("dueReviews", { n: w.reviews }),
+    w.newChunks > 0 && (w.newChunks === 1 ? t("weekNewOne") : t("weekNew", { n: w.newChunks })),
+    w.stepUps > 0 && (w.stepUps === 1 ? t("weekStepUpOne") : t("weekStepUp", { n: w.stepUps })),
+  ].filter((f): f is string => !!f);
+  return (
+    <section className="card stack" style={{ gap: 12 }} aria-labelledby="week-title">
+      <div className="row between">
+        <span id="week-title" style={{ fontWeight: 600 }}>{t("weekTitle")}</span>
+        <span className="small muted">{duration(Math.max(60_000, w.durationMs), t)}</span>
+      </div>
+      <div className="week-days">
+        {w.days.map((d, i) => {
+          const today = i === w.days.length - 1;
+          const date = new Date(d.start);
+          return (
+            <div key={d.start} title={t("weekDayTitle", { date: date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" }), n: d.reviews })}>
+              <span className={`hm-cell l${level(d.reviews)}`} />
+              <span className="tiny" style={{ fontWeight: today ? 700 : 400, color: today ? "var(--text)" : "var(--muted)" }}>
+                {date.toLocaleDateString(locale, { weekday: "short" }).replace(".", "")}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <ul className="week-facts">
+        {facts.map((f) => <li key={f}>{f}</li>)}
+      </ul>
+    </section>
   );
 }

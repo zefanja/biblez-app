@@ -88,7 +88,8 @@ try {
   // "again" sends the card to a 1-minute step; the session may wait for it.
   await page.goto(`${base}/#/`);
   await page.getByRole("heading", { name: "Heute" }).waitFor();
-  await shot("06-today"); step("today screen");
+  await page.getByRole("region", { name: "Deine Woche" }).getByText(/^\d+ Wiederholungen$/).waitFor();
+  await shot("06-today"); step("today screen with week recap");
 
   await reload();
   await page.getByRole("heading", { name: "Heute" }).waitFor();

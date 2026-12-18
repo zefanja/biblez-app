@@ -231,7 +231,7 @@ pnpm android:apk
 ```
 
 Ergebnis: `apps/client/android/app/build/outputs/apk/debug/app-debug.apk`
-(≈14 MB, mit Debug-Schlüssel signiert, alle sechs Bibelübersetzungen enthalten).
+(≈14 MB, mit Debug-Schlüssel signiert, alle fünf Bibelübersetzungen enthalten).
 
 ### Release (signiert)
 
@@ -562,7 +562,6 @@ printf 'sdk_path: /opt/android-sdk\n' > config.yml && chmod 600 config.yml
 | ID | Übersetzung | Quelle | Lizenz |
 |----|-------------|--------|--------|
 | `lut1912` | Luther 1912 | seven1m/open-bibles (OSIS) | gemeinfrei |
-| `sch1951` | Schlachter 1951 | scrollmapper/bible_databases (JSON) | gemeinfrei |
 | `elb1905` | Elberfelder 1905 (unrevidiert) | scrollmapper/bible_databases (JSON) | gemeinfrei |
 | `kjv` | King James Version | seven1m/open-bibles (OSIS) | gemeinfrei, außer UK (Crown Copyright) |
 | `bsb` | Berean Standard Bible | seven1m/open-bibles (USFX) | gemeinfrei (CC0, seit 2023) |

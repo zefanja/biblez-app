@@ -1,4 +1,4 @@
-import { AnkiImportError, type AnkiImportResult, AUTO_OPTIMIZE_EVERY, MAX_RECITE_LINES, MIN_OPTIMIZE_REVIEWS, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
+import { AnkiImportError, type AnkiImportResult, AUTO_OPTIMIZE_EVERY, BIBLESERVER_TRANSLATIONS, DEFAULT_BIBLESERVER, MAX_RECITE_LINES, MIN_OPTIMIZE_REVIEWS, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { loadTranslations } from "../bible";
 import { useT } from "../i18n";
@@ -383,6 +383,22 @@ export function SettingsScreen() {
       {/* outside the folded part: the import can also be started from elsewhere (and by the E2E) */}
       <input ref={ankiInput} type="file" accept=".apkg,.colpkg,application/octet-stream,application/zip" className="visually-hidden" aria-label={t("ankiImportButton")}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAnki(f); e.target.value = ""; }} />
+
+      <span className="label">{t("sBibleserver")}</span>
+      <div className="list">
+        {(["de", "en"] as const).map((lang) => {
+          const label = t(lang === "de" ? "bibleserverDe" : "bibleserverEn");
+          return (
+            <Setting key={lang} label={label} info={t("infoBibleserver")}>
+              <select value={ui.bibleserver?.[lang] ?? DEFAULT_BIBLESERVER[lang]} aria-label={label}
+                onChange={(e) => void actions.updateUi({ bibleserver: { ...ui.bibleserver, [lang]: e.target.value } })}
+                style={{ border: "none", background: "transparent", fontWeight: 600, maxWidth: "55%" }}>
+                {BIBLESERVER_TRANSLATIONS.filter((x) => x.language === lang).map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}
+              </select>
+            </Setting>
+          );
+        })}
+      </div>
 
       {translations.length > 0 && (
         <>

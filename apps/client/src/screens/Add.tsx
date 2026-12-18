@@ -1,5 +1,5 @@
 import {
-  chunkVerse, extractPassage, formatReference, isReference, parseReference, parseVerses, POPULAR_REFERENCES, validateReference,
+  bibleserverUrl, DEFAULT_BIBLESERVER, chunkVerse, extractPassage, formatReference, isReference, parseReference, parseVerses, POPULAR_REFERENCES, validateReference,
   MAX_RECITE_LINES, MIN_RECITE_LINES, type TranslationInfo, type Verse,
 } from "@biblez/core";
 import { useEffect, useMemo, useState } from "react";
@@ -56,6 +56,23 @@ function useReferenceLookup(input: string, translation: TranslationInfo | undefi
     };
   }, [input, translation, t]);
   return result;
+}
+
+/** Link to the passage on bibleserver.com in the favourite translation (Settings). */
+function BibleserverLink({ input, lang, hint }: { input: string; lang: "de" | "en"; hint?: boolean }) {
+  const t = useT();
+  const { ui } = useApp();
+  const parsed = useMemo(() => parseReference(input), [input]);
+  if (!isReference(parsed)) return null;
+  const code = ui.bibleserver?.[lang] ?? DEFAULT_BIBLESERVER[lang];
+  return (
+    <span className="small muted" style={{ lineHeight: 1.45 }}>
+      <a href={bibleserverUrl(parsed, code)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)", fontWeight: 600 }}>
+        {t("bibleserverOpen", { code })} ↗
+      </a>
+      {hint && <> · {t("bibleserverCopyHint")}</>}
+    </span>
+  );
 }
 
 export function Add() {
@@ -155,6 +172,7 @@ export function Add() {
               {duplicate ? ` · ${t("alreadyAdded")}` : ""}
             </span>
           )}
+          {lookup.state !== "idle" && <BibleserverLink input={reference} lang={translation?.language ?? ui.lang} />}
         </>
       ) : (
         <>
@@ -162,6 +180,7 @@ export function Add() {
             {t("title")}
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("titlePlaceholder")} />
           </label>
+          <BibleserverLink input={title} lang={ui.lang} hint />
           <label className="field">
             {t("pasteText")}
             <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t("pastePlaceholder")} rows={6} />

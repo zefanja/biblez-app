@@ -35,11 +35,6 @@ const SOURCES: Source[] = [
     sha256: "5df33f4bf3e086b6490b467cf8ddbf4cf95126b2826efaddf17b223ddd07f92b", parse: parseOsis,
   },
   {
-    id: "sch1951", name: "Schlachter 1951", abbreviation: "SCH1951", language: "de", year: 1951, license: "Public Domain",
-    source: "scrollmapper/bible_databases (GerSch)", url: `${SCROLLMAPPER}/GerSch.json`,
-    sha256: "f784c4a5c5842df02aa1ee25d8d6eb2a11c93398b607351f4b5b3c1d7263cc85", parse: parseScrollmapper,
-  },
-  {
     id: "elb1905", name: "Elberfelder 1905", abbreviation: "ELB1905", language: "de", year: 1905, license: "Public Domain",
     licenseNote: "Unrevidierte Elberfelder Bibel (Darby)",
     source: "scrollmapper/bible_databases (GerElb1905)", url: `${SCROLLMAPPER}/GerElb1905.json`,

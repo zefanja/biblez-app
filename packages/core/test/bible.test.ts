@@ -102,8 +102,8 @@ import { POPULAR_REFERENCES } from "../src";
 const dataDir = new URL("../../../apps/client/public/bibles/", import.meta.url);
 describe.skipIf(!existsSync(dataDir))("generated Bible data", () => {
   const list = JSON.parse(readFileSync(new URL("translations.json", dataDir), "utf8")) as { id: string; language: "de" | "en" }[];
-  it("contains the six free translations", () => {
-    expect(list.map((t) => t.id).sort()).toEqual(["bsb", "elb1905", "kjv", "lut1912", "sch1951", "web"]);
+  it("contains the five free translations", () => {
+    expect(list.map((t) => t.id).sort()).toEqual(["bsb", "elb1905", "kjv", "lut1912", "web"]);
   });
   it.each(list.map((t) => [t.id, t.language] as const))("%s resolves every suggested reference", (id, lang) => {
     const index = JSON.parse(readFileSync(new URL(`${id}/index.json`, dataDir), "utf8")) as BibleIndex;

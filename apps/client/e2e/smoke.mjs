@@ -124,16 +124,16 @@ try {
 
   // Bible reference from a bundled free translation
   await page.goto(`${base}/#/add`);
-  await page.getByLabel("Übersetzung").selectOption("sch1951");
+  await page.getByLabel("Übersetzung").selectOption("elb1905");
   await page.getByLabel("Stelle").fill("Joh 30,1");
   await page.getByText("Dieses Kapitel gibt es in dem Buch nicht.").waitFor();
   await page.getByLabel("Stelle").fill("Röm 8,28-30");
   await page.getByText("Römer 8,28–30", { exact: true }).waitFor();
   await page.getByText(/3 Verse, \d+ Abschnitte erkannt/).waitFor();
   const firstChunk = await page.locator(".chunk-main .verse").first().textContent();
-  if (!firstChunk?.startsWith("Wir wissen aber")) throw new Error(`unexpected Schlachter text: ${firstChunk}`);
+  if (!firstChunk?.startsWith("Wir wissen aber")) throw new Error(`unexpected Elberfelder text: ${firstChunk}`);
   await shot("08a-add-reference");
-  step("reference: errors shown, Röm 8,28-30 loaded from Schlachter 1951");
+  step("reference: errors shown, Röm 8,28-30 loaded from Elberfelder 1905");
   await page.getByLabel("Übersetzung").selectOption("kjv");
   await page.getByLabel("Stelle").fill("");
   await page.getByRole("button", { name: "Psalm 23" }).click();

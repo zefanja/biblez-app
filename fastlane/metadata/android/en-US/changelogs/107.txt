@@ -1,0 +1,1 @@
+When you add a verse, BibleZ links the passage on bibleserver.com, also in “Own text” mode: read and copy a translation for yourself that BibleZ does not include. Pick the translation in Settings (default: Luther or KJV). Schlachter 1951 is no longer included because it is not in the public domain; verses you already added stay.

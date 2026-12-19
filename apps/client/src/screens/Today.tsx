@@ -113,12 +113,19 @@ export function Today() {
   );
 }
 
-/** Tips and Bible words about God's word, alternating; one per calendar day. */
-const IMPULSES: ({ tip: Key } | { word: Key; ref: Key })[] = [
-  { word: "word1", ref: "word1Ref" }, { tip: "tip1" }, { word: "word2", ref: "word2Ref" }, { tip: "tip2" },
-  { word: "word3", ref: "word3Ref" }, { tip: "tip3" }, { word: "word4", ref: "word4Ref" }, { tip: "tip4" },
-  { word: "word5", ref: "word5Ref" }, { tip: "tip5" }, { word: "word6", ref: "word6Ref" }, { tip: "tip6" },
-  { tip: "tip7" }, { tip: "tip8" },
+/** Bible words, learning tips and encouragement, spread evenly; one per calendar day. */
+const IMPULSES: ({ word: Key; ref: Key } | { tip: Key } | { enc: Key })[] = [
+  { word: "word1", ref: "word1Ref" }, { tip: "tip1" }, { enc: "enc1" }, { word: "word2", ref: "word2Ref" },
+  { tip: "tip2" }, { word: "word3", ref: "word3Ref" }, { enc: "enc2" }, { tip: "tip3" }, { word: "word4", ref: "word4Ref" },
+  { tip: "tip4" }, { word: "word5", ref: "word5Ref" }, { enc: "enc3" }, { word: "word6", ref: "word6Ref" },
+  { tip: "tip5" }, { word: "word7", ref: "word7Ref" }, { enc: "enc4" }, { tip: "tip6" }, { word: "word8", ref: "word8Ref" },
+  { tip: "tip7" }, { word: "word9", ref: "word9Ref" }, { enc: "enc5" }, { tip: "tip8" }, { word: "word10", ref: "word10Ref" },
+  { word: "word11", ref: "word11Ref" }, { tip: "tip9" }, { enc: "enc6" }, { word: "word12", ref: "word12Ref" },
+  { tip: "tip10" }, { enc: "enc7" }, { word: "word13", ref: "word13Ref" }, { tip: "tip11" }, { word: "word14", ref: "word14Ref" },
+  { tip: "tip12" }, { enc: "enc8" }, { word: "word15", ref: "word15Ref" }, { tip: "tip13" }, { word: "word16", ref: "word16Ref" },
+  { enc: "enc9" }, { word: "word17", ref: "word17Ref" }, { tip: "tip14" }, { word: "word18", ref: "word18Ref" },
+  { tip: "tip15" }, { enc: "enc10" }, { word: "word19", ref: "word19Ref" }, { tip: "tip16" }, { word: "word20", ref: "word20Ref" },
+  { enc: "enc11" }, { tip: "tip17" }, { word: "word21", ref: "word21Ref" },
 ];
 
 function Impulse({ now }: { now: number }) {
@@ -132,6 +139,11 @@ function Impulse({ now }: { now: number }) {
         <>
           <span className="impulse-label"><Icon name="bulb" size={16} />{t("impulseTip")}</span>
           <span>{t(item.tip)}</span>
+        </>
+      ) : "enc" in item ? (
+        <>
+          <span className="impulse-label"><Icon name="sun" size={16} />{t("impulseEncouragement")}</span>
+          <span>{t(item.enc)}</span>
         </>
       ) : (
         <>

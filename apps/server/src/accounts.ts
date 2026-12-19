@@ -965,3 +965,58 @@ export async function resetPassword(db: Db, token: unknown, password: unknown, u
     return startSession(db, getRow(db, u.id), userAgent, now);
   });
 }
+
+// ------------------------------------------------------------------ settings
+
+/** What the admins of this server (or church, see tenants.ts) set in the dashboard. */
+export interface Settings {
+  /** name of the church or group, shown in the dashboard and on the sign-in pages */
+  name: string;
+  /** self sign-up; null: the server's default (BIBLEZ_SIGNUP) */
+  signup: boolean | null;
+  /** link to the privacy policy on the sign-up form; "" = the server's default */
+  privacyUrl: string;
+}
+
+export function getSettings(db: Db): Settings {
+  const rows = db.prepare("SELECT key, value FROM setting").all() as { key: string; value: string }[];
+  const v = new Map(rows.map((r) => [r.key, r.value]));
+  const signup = v.get("signup");
+  return { name: v.get("name") ?? "", signup: signup === undefined ? null : signup === "on", privacyUrl: v.get("privacy_url") ?? "" };
+}
+
+function cleanUrl(v: unknown): string {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s) return "";
+  if (s.length > 300 || !/^https?:\/\/[^\s]+$/i.test(s)) throw new AccountError("invalidUrl");
+  return s;
+}
+
+/** Writes the given settings (admins only); the others stay. */
+export function setSettings(db: Db, actor: Actor | null, input: { name?: unknown; signup?: unknown; privacyUrl?: unknown }): Settings {
+  if (actor) requireAdmin(actor);
+  const put = (key: string, value: string) => {
+    // UPDATE + INSERT OR IGNORE, like everywhere (setting is referenced by nothing, but one way of writing)
+    db.prepare("UPDATE setting SET value = ? WHERE key = ?").run(value, key);
+    db.prepare("INSERT OR IGNORE INTO setting (key, value) VALUES (?, ?)").run(key, value);
+  };
+  return tx(db, () => {
+    const changed: string[] = [];
+    if (input.name !== undefined) {
+      put("name", cleanText(input.name, 80, "invalidName"));
+      changed.push("name");
+    }
+    if (input.signup !== undefined) {
+      if (input.signup === null) db.prepare("DELETE FROM setting WHERE key = 'signup'").run();
+      else if (typeof input.signup === "boolean") put("signup", input.signup ? "on" : "off");
+      else throw new AccountError("badRequest");
+      changed.push("signup");
+    }
+    if (input.privacyUrl !== undefined) {
+      put("privacy_url", cleanUrl(input.privacyUrl));
+      changed.push("privacyUrl");
+    }
+    if (changed.length) audit(db, actor, "settings.update", undefined, changed.join(","));
+    return getSettings(db);
+  });
+}

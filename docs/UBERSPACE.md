@@ -213,6 +213,58 @@ BIBLEZ_DB=~/biblez/data/biblez.db node cli.js reset admin            # neuer Cod
 BIBLEZ_DB=~/biblez/data/biblez.db node cli.js create-admin anna "Anna Beispiel"
 ```
 
+## Mehrere Gemeinden
+
+Ein Server kann mehrere Gemeinden (oder Gruppen) bedienen, ohne für jede eine eigene Instanz
+aufzusetzen. Jede Gemeinde bekommt eine eigene Adresse, z. B. `https://gemeinde-a.biblez.de`, mit
+eigenem Dashboard, eigenen Admins, Personen, Gruppen, Einstellungen und einer **eigenen
+Datenbank-Datei** (`data/tenants/gemeinde-a.db`). `app.biblez.de` bleibt, wie es ist.
+
+**Einmalig** in `~/biblez/biblez.env` (danach `systemctl --user restart biblez`):
+
+```bash
+BIBLEZ_TENANTS_DIR=$HOME/biblez/data/tenants
+BIBLEZ_TENANT_URL='https://{tenant}.biblez.de'
+```
+
+Im DNS am besten einmal `*.biblez.de` als A/AAAA-Eintrag auf den Asteroiden zeigen lassen
+(dieselben Werte wie für `app.biblez.de`), dann braucht eine neue Gemeinde keinen DNS-Eintrag.
+
+**Pro neuer Gemeinde** (Kurzname: a–z, 0–9, `-`):
+
+```bash
+cd ~/biblez/current
+node cli.js create-tenant gemeinde-a "Ev. Gemeinde Musterstadt" --email pfarramt@example.org
+uberspace web domain add gemeinde-a.biblez.de
+uberspace web backend add gemeinde-a.biblez.de/ port 3000
+```
+
+`create-tenant` legt die Datenbank und den ersten Admin an und zeigt Einrichtungscode und Link.
+Mit `--email` (und eingerichteter E-Mail, Schritt 7) bekommt die Gemeinde die Einladung direkt;
+sonst den Link selbst weitergeben. Danach verwaltet die Gemeinde alles selbst im Dashboard,
+auch ob sich Leute selbst registrieren dürfen (*Einstellungen*).
+
+In der App gibt man als Server die Adresse der Gemeinde ein (`gemeinde-a.biblez.de`).
+
+Weitere Befehle:
+
+```bash
+node cli.js tenants                               # alle Gemeinden mit Personenzahl
+node cli.js --tenant gemeinde-a list              # Personen einer Gemeinde
+node cli.js --tenant gemeinde-a reset admin       # neuer Code, wenn sich dort niemand mehr anmelden kann
+```
+
+- Eine Adresse, zu der es keine Datei gibt, bekommt „Unter dieser Adresse gibt es keine Gemeinde“;
+  es entsteht nie automatisch eine Datenbank.
+- Reserviert (keine Gemeinde): `app`, `www`, `admin`, `api`, `mail` und ähnliche.
+- Sicherung: `backup.sh` kopiert jede Gemeinde nach `data/backups/tenants/<kurzname>-daily-N.db`.
+- Gemeinde entfernen: Dienst stoppen, `data/tenants/<kurzname>.db` (samt `-wal`/`-shm`) wegräumen,
+  Dienst starten, dann Web-Backend und Domain der Gemeinde wieder entfernen (siehe
+  `uberspace web backend --help` und `uberspace web domain --help`).
+- Datenschutz: Für die Gemeinden bist du dann **Auftragsverarbeiter** (Art. 28 DSGVO). Mit jeder
+  Gemeinde einen AV-Vertrag schließen; ihre Daten liegen getrennt und lassen sich einzeln
+  herausgeben oder löschen (eine Datei).
+
 ## Sicherung
 
 - Uberspace macht tägliche und wöchentliche Snapshots von `~` (sieben Wochen, unter `/backup`).
@@ -220,3 +272,4 @@ BIBLEZ_DB=~/biblez/data/biblez.db node cli.js create-admin anna "Anna Beispiel"
   `biblez-backup.timer` jede Nacht zusätzlich eine konsistente Kopie an
   (`data/backups/daily-1.db` … `daily-7.db`), die dann in den Snapshots steckt.
 - Wiederherstellen: Dienst stoppen, Kopie als `data/biblez.db` ablegen, Dienst starten.
+  Eine Gemeinde genauso mit `data/backups/tenants/<kurzname>-daily-N.db` → `data/tenants/<kurzname>.db`.

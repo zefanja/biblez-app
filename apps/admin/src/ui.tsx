@@ -2,9 +2,10 @@ import { cloneElement, useCallback, useEffect, useId, useRef, useState, type Rea
 import { api, type Access, type GroupRole, type Role, type ServerInfo, type Status } from "./api";
 import { errorText, formatDate, useLang, useT } from "./i18n";
 
-type IconName = "home" | "people" | "groups" | "list" | "user" | "plus" | "back" | "close" | "search" | "copy" | "print" | "logout" | "key" | "chevron" | "check";
+type IconName = "home" | "people" | "groups" | "list" | "user" | "plus" | "back" | "close" | "search" | "copy" | "print" | "logout" | "key" | "chevron" | "check" | "settings";
 
 const PATHS: Record<IconName, ReactNode> = {
+  settings: (<><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></>),
   home: (<><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /></>),
   people: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.8 3 2.5 3.5 5.2" /></>),
   groups: (<><rect x="3" y="4" width="7" height="7" rx="2" /><rect x="14" y="4" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></>),
@@ -294,13 +295,24 @@ export function useServerInfo(): ServerInfo | null {
   const [info, setInfo] = useState<ServerInfo | null>(null);
   useEffect(() => {
     let live = true;
-    api.health().then(
-      (r) => live && setInfo(r),
-      () => {},
-    );
+    const load = () =>
+      api.health().then(
+        (r) => live && setInfo(r),
+        () => {},
+      );
+    void load();
+    // the settings page saved: name or sign-up may have changed
+    window.addEventListener(INFO_EVENT, load);
     return () => {
       live = false;
+      window.removeEventListener(INFO_EVENT, load);
     };
   }, []);
   return info;
+}
+
+const INFO_EVENT = "biblez-server-info";
+/** Tells every useServerInfo to load again. */
+export function serverInfoChanged() {
+  window.dispatchEvent(new Event(INFO_EVENT));
 }

@@ -122,9 +122,25 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 /** What the server offers without an account (GET /api/health). */
 export interface ServerInfo {
+  /** name of the church (settings), null if not set */
+  name: string | null;
+  /** short name of the church on a multi-church server, null otherwise */
+  tenant: string | null;
   signup: boolean;
   passwordReset: boolean;
   privacyUrl: string | null;
+}
+
+/** Settings of this server / church (admins). */
+export interface Settings {
+  name: string;
+  /** null: the server's default (signupDefault) */
+  signup: boolean | null;
+  privacyUrl: string;
+  /** the server can send e-mails (needed for sign-up) */
+  mail: boolean;
+  signupDefault: boolean;
+  privacyUrlDefault: string;
 }
 
 export interface SignUp {
@@ -148,6 +164,9 @@ export const api = {
   setup: (username: string, code: string, password: string) => call<{ user: User }>("POST", "/auth/setup", { username, code, password }),
   logout: () => call<{ ok: true }>("POST", "/auth/logout"),
   changePassword: (current: string, next: string) => call<{ ok: true }>("POST", "/me/password", { current, next }),
+
+  settings: () => call<Settings>("GET", "/admin/settings"),
+  saveSettings: (data: { name?: string; signup?: boolean | null; privacyUrl?: string }) => call<Settings>("PATCH", "/admin/settings", data),
 
   overview: () => call<Overview>("GET", "/admin/overview"),
   audit: (limit = 200) => call<{ entries: AuditEntry[] }>("GET", `/admin/audit?limit=${limit}`),

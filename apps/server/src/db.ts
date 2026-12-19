@@ -145,6 +145,14 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE setup_code ADD COLUMN sent_to TEXT;
   `,
+  // 6: settings the admins change in the dashboard (name of the church, sign-up, privacy link);
+  // without a row the server's environment variables apply
+  `
+  CREATE TABLE setting (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

@@ -110,6 +110,29 @@ Hinweis Datenschutz: Mit offener Registrierung verarbeitet der Server Daten von 
 die die Gemeinde nicht selbst angelegt hat. Verantwortlich bleibt der Betreiber des Servers;
 eine Datenschutzerklärung (`BIBLEZ_PRIVACY_URL`) sollte das abdecken.
 
+## Mehrere Gemeinden auf einem Server
+
+Statt pro Gemeinde einen eigenen Stack aufzusetzen, kann ein Server mehrere Gemeinden bedienen:
+jede mit eigener Adresse (`https://gemeinde-a.biblez.de`), eigenem Dashboard und eigener
+Datenbank-Datei im Volume. Die Hauptadresse bleibt, wie sie ist.
+
+```yaml
+      BIBLEZ_TENANTS_DIR: /data/tenants
+      BIBLEZ_TENANT_URL: "https://{tenant}.biblez.de"
+```
+
+Davor braucht es einen Reverse-Proxy mit HTTPS für `*.biblez.de` (Wildcard-DNS und
+-Zertifikat, z. B. Caddy oder Traefik), der den `Host` an den `biblez`-Container weitergibt
+(nginx im Container reicht ihn an den Server durch). Neue Gemeinde:
+
+```bash
+docker exec biblez-server node cli.js create-tenant gemeinde-a "Ev. Gemeinde Musterstadt" --email pfarramt@example.org
+docker exec biblez-server node cli.js tenants
+docker exec biblez-server node cli.js --tenant gemeinde-a reset admin
+```
+
+Alles Weitere (Befehle, Sicherung, Datenschutz) steht in [UBERSPACE.md](UBERSPACE.md#mehrere-gemeinden).
+
 ## Anmelden in der App
 
 Die App funktioniert ohne Konto. Wer eins hat, meldet sich unter

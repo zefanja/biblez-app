@@ -66,6 +66,9 @@ scheduling, storage or export.
   (`BIBLEZ_SIGNUP=on` + SMTP): e-mail confirmation required before sign-in, 16+ only, answers never
   reveal whether an address has an account. Passwords are never seen by admins: they hand out a
   one-time setup code. Store only hashes of passwords, codes, e-mail link tokens and session tokens.
+- Several churches on one server (`apps/server/src/tenants.ts`): one SQLite file per church, picked
+  by the request's host; never put two churches' data in one file, and never create a church's
+  database from a request (only `cli.js create-tenant`).
 - The app must keep working without an account: the account is optional (sync, community
   features). The app authenticates with a bearer token (`client: "app"`), never the cookie; the
   token lives in the `meta` table and never goes into backups.

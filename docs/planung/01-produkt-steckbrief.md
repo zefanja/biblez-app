@@ -37,6 +37,7 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E24 | Noch gesperrte Stufen im Export | als **neue** Karten (Anki führt sie nach seinen eigenen Regeln ein) |
 | E25 | Konten | Admins legen Konten an; **optional Selbstregistrierung** mit E-Mail-Bestätigung (ab 16, pro Server einschaltbar, Standard aus; Stand 2026-12-19). Die App bleibt ohne Konto nutzbar (15) |
 | E26 | Verwaltung | **Dashboard wie in Gemeinden:** Personen, Gruppen mit Leitung/Mitglied, Admins; selbst gehostet (15) |
+| E28 | Mehrere Gemeinden | **Ein Server, eine Datenbank pro Gemeinde**, gewählt über die Adresse (`gemeinde-a.biblez.de`); jede Gemeinde hat ihr eigenes Dashboard und verwaltet sich selbst. Angelegt vom Betreiber per Befehl. Der Betreiber ist dann Auftragsverarbeiter (AV-Vertrag pro Gemeinde). Stand 2026-12-19 (15) |
 | E27 | iOS-Geschäftsmodell | **Nur iOS:** kostenloser Download, **14 Tage Testzeit** ab dem von Apple signierten Download-Datum, danach **einmaliger In-App-Kauf „Vollversion“** (`de.biblez.app.full`, geplant 6,99 €; deckt die jährliche Apple-Gebühr). Gesperrt sind dann nur Lernen, Rezitieren, Einprägen, Abhören und neue Verse; Lesen, Fortschritt, Export und Sync bleiben frei. Fehler bei StoreKit sperren nie. Kein eigener Server, kein Abo. Umsetzung: ENTWICKLUNG.md, „iOS: Testzeit und Vollversion“ |
 
 ---
@@ -581,6 +582,15 @@ Erster Baustein für Gruppen (E2) und Sync (E7). Stand 2026-12-12.
   (kopieren oder als Zugangskarte drucken), und die Person wählt damit ihr
   eigenes Passwort. Passwort vergessen → Admin setzt den Zugang zurück → neuer Code.
 - Der erste Admin entsteht beim ersten Start des Servers; sein Code steht im Log.
+
+**Mehrere Gemeinden auf einem Server (E28)**
+- Statt eines eigenen Servers pro Gemeinde kann ein Betreiber mehrere Gemeinden bedienen:
+  jede unter ihrer eigenen Adresse, mit eigener Datenbank-Datei, eigenem Dashboard, eigenen
+  Admins und Einstellungen (Name, Selbstregistrierung, Datenschutz-Link). Daten zweier
+  Gemeinden liegen nie in derselben Datei; ein Konto gilt nur in seiner Gemeinde.
+- Bewusst **keine** gemeinsame Datenbank mit „Organisationen“: kein Filter kann vergessen
+  werden, Sicherung, Umzug und Löschung einer Gemeinde sind eine Datei. Gemeindeübergreifende
+  Funktionen (ein Login für mehrere Gemeinden) gibt es damit nicht.
 
 **Modell (wie in Gemeinde-Verwaltungen)**
 

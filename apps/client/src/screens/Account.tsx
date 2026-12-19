@@ -446,11 +446,11 @@ export function AccountScreen() {
           </label>
           <span className="small muted" style={{ lineHeight: 1.5 }}>
             {t("accSignUpPrivacy")}
-            {info?.privacyUrl && (
-              <>
-                {" "}
-                <a href={info.privacyUrl} target="_blank" rel="noopener noreferrer">{t("accPrivacyPolicy")}</a>
-              </>
+            {" "}
+            {info?.privacyUrl ? (
+              <a href={info.privacyUrl} target="_blank" rel="noopener noreferrer">{t("accPrivacyPolicy")}</a>
+            ) : (
+              <a href="#/privacy">{t("accPrivacyPolicy")}</a>
             )}
           </span>
         </>

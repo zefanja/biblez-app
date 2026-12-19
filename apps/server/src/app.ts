@@ -33,6 +33,11 @@ export interface AppOptions {
   signup?: boolean;
   /** shown on the sign-up form */
   privacyUrl?: string;
+  /**
+   * header with the client's IP (rate limits): "x-real-ip" (default, docker/nginx.conf) or
+   * "x-forwarded-for", of which the last entry counts (the one the proxy in front added)
+   */
+  ipHeader?: string;
 }
 
 /** Failed sign-ins per IP + username: 10 in 15 minutes, then wait. */
@@ -83,7 +88,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (!mailer) return;
     void mailer.send({ to, ...m }).catch((e: unknown) => console.error(`mail to ${to} failed:`, e));
   };
-  const ipOf = (c: Context) => c.req.header("x-real-ip") ?? "local";
+  const ipHeader = (opts.ipHeader ?? "x-real-ip").toLowerCase();
+  const ipOf = (c: Context) => {
+    const v = c.req.header(ipHeader);
+    if (!v) return "local";
+    return (ipHeader === "x-forwarded-for" ? v.split(",").pop() : v)?.trim() || "local";
+  };
   /** Counts every attempt; too many → 429. */
   const limit = (t: Throttle, key: string) => {
     if (t.blocked(key)) throw new A.AccountError("tooManyAttempts", 429);
@@ -107,8 +117,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const proto = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
     return proto === "https" || new URL(c.req.url).protocol === "https:";
   };
-  // nginx (docker/nginx.conf) sets X-Real-IP
-  const clientKey = (c: Context, username: unknown) => `${c.req.header("x-real-ip") ?? "local"}|${String(username ?? "").trim().toLowerCase()}`;
+  const clientKey = (c: Context, username: unknown) => `${ipOf(c)}|${String(username ?? "").trim().toLowerCase()}`;
   const userKey = (username: unknown) => String(username ?? "").trim().toLowerCase();
   const guarded = async (c: Context<Env>, username: unknown, failCode: string, asToken: boolean, fn: () => Promise<A.Session>) => {
     const key = clientKey(c, username);

@@ -124,9 +124,15 @@ try {
 
   await card().getByRole("link", { name: "Anmelden" }).click();
   await page.getByRole("heading", { name: "Anmelden" }).waitFor();
-  // the app's own origin is no BibleZ server → the address field is shown
+  // the default server, with the option to enter one's own
+  await page.getByText("app.biblez.de").waitFor();
+  await page.getByRole("button", { name: "Eigenen Server eintragen" }).click();
   const serverField = page.getByLabel("Server");
   await serverField.waitFor();
+  if ((await serverField.inputValue()) !== "") throw new Error("own server field should start empty");
+  await page.getByRole("button", { name: "Standardserver verwenden (app.biblez.de)" }).click();
+  await page.getByText("app.biblez.de").waitFor();
+  await page.getByRole("button", { name: "Eigenen Server eintragen" }).click();
   await serverField.fill(appUrl);
   await page.getByLabel("Benutzername").fill("lena");
   await page.getByLabel("Passwort").fill("egal-egal");
@@ -157,6 +163,7 @@ try {
   pageB.on("dialog", (d) => d.accept());
   await addText(pageB, "Jesaja 40,31", "31 Aber die auf den HERRN harren, kriegen neue Kraft, dass sie auffahren mit Flügeln wie Adler.");
   await pageB.goto(`${appUrl}/#/account`);
+  await pageB.getByRole("button", { name: "Eigenen Server eintragen" }).click();
   await pageB.getByLabel("Server").fill(api);
   await pageB.getByLabel("Benutzername").fill("lena");
   await pageB.getByLabel("Passwort").fill("lena-passwort");
@@ -249,6 +256,7 @@ try {
     throw new Error(`no ${route} link in the server log`);
   };
   await pageC.goto(`${appUrl}/#/account`);
+  await pageC.getByRole("button", { name: "Eigenen Server eintragen" }).click();
   await pageC.getByLabel("Server").fill(api);
   await pageC.getByRole("button", { name: "Neues Konto erstellen" }).click();
   await pageC.getByRole("heading", { name: "Konto erstellen" }).waitFor();

@@ -29,7 +29,8 @@ pnpm bibles
 pnpm dev
 ```
 
-Selbst hosten (Docker/Portainer, immer die aktuelle Version): [docs/DEPLOY.md](docs/DEPLOY.md)
+Selbst hosten (Docker/Portainer, immer die aktuelle Version): [docs/DEPLOY.md](docs/DEPLOY.md);
+auf Uberspace 8 ohne Docker: [docs/UBERSPACE.md](docs/UBERSPACE.md)
 
 Details, Tests und Architektur: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md) ·
 Produktplanung: [docs/planung/01-produkt-steckbrief.md](docs/planung/01-produkt-steckbrief.md)

@@ -1,14 +1,12 @@
-// BibleZ account server: JSON API under /api, admin dashboard under /admin.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// BibleZ account server: JSON API under /api, admin dashboard under /admin,
+// optionally the web app under / (BIBLEZ_WEB_DIR, for hosting without nginx).
 import { serve } from "@hono/node-server";
-import { serveStatic } from "@hono/node-server/serve-static";
-import type { Context } from "hono";
 import { bootstrapAdmin } from "./accounts";
 import { APP_ORIGINS, createApp } from "./app";
 import { config } from "./config";
 import { openDb } from "./db";
 import { createMailer } from "./mail";
+import { mountAdmin, mountWeb } from "./web";
 
 const db = openDb(config.db);
 const mailer = createMailer(config.smtpUrl, config.mailFrom || "BibleZ <biblez@localhost>");
@@ -22,27 +20,11 @@ const app = createApp(db, {
   publicUrl: config.publicUrl,
   signup: config.signup,
   privacyUrl: config.privacyUrl,
+  ipHeader: config.ipHeader,
 });
 
-if (config.adminDir) {
-  const index = readFileSync(join(config.adminDir, "index.html"), "utf8");
-  app.get("/", (c) => c.redirect("/admin/"));
-  app.get("/admin", (c) => c.redirect("/admin/"));
-  app.use(
-    "/admin/assets/*",
-    serveStatic({ root: config.adminDir, rewriteRequestPath: (p) => p.replace(/^\/admin/, ""), onFound: (_p, c) => c.header("Cache-Control", "public, max-age=31536000, immutable") }),
-  );
-  // the app shell is never cached, so a new deployment shows up at once (hash routing:
-  // every path under /admin that is no file gets it too)
-  const shell = (c: Context) => {
-    c.header("Cache-Control", "no-cache");
-    return c.html(index);
-  };
-  app.get("/admin/", shell);
-  app.get("/admin/index.html", shell);
-  app.use("/admin/*", serveStatic({ root: config.adminDir, rewriteRequestPath: (p) => p.replace(/^\/admin/, "") }));
-  app.get("/admin/*", shell);
-}
+if (config.adminDir) mountAdmin(app, config.adminDir, { redirectRoot: !config.webDir });
+if (config.webDir) mountWeb(app, config.webDir);
 
 const boot = bootstrapAdmin(db, config.adminUser);
 if (boot) {
@@ -63,7 +45,7 @@ if (boot) {
 }
 
 serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
-  console.log(`BibleZ server on http://${config.host}:${info.port} (db: ${config.db}${config.adminDir ? `, dashboard: ${config.adminDir}` : ", no dashboard build"})`);
+  console.log(`BibleZ server on http://${config.host}:${info.port} (db: ${config.db}${config.adminDir ? `, dashboard: ${config.adminDir}` : ", no dashboard build"}${config.webDir ? `, web app: ${config.webDir}` : ""})`);
 });
 
 for (const sig of ["SIGINT", "SIGTERM"] as const)

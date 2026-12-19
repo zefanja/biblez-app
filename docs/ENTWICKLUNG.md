@@ -171,9 +171,10 @@ Gemeinde-Funktionen da.
 - Die App meldet sich mit `client: "app"` an und bekommt das Token im JSON
   (kein Cookie); danach `Authorization: Bearer`. Auch Einrichten mit Code geht
   direkt in der App.
-- Server-Adresse: zur Build-Zeit `VITE_BIBLEZ_SERVER`, sonst im Web der eigene
-  Origin (wenn dort `/api/health` mit `service: "biblez"` antwortet), sonst gibt
-  man sie ein. Server und Benutzername bleiben nach dem Abmelden gespeichert.
+- Server-Adresse: Standard ist immer `https://app.biblez.de` (`DEFAULT_SERVER` in
+  `apps/client/src/account.ts`; zur Build-Zeit mit `VITE_BIBLEZ_SERVER` änderbar).
+  Unter „Eigenen Server eintragen“ gibt man einen anderen ein. Server und
+  Benutzername bleiben nach dem Abmelden gespeichert.
 - Beim Start und wenn die App wieder sichtbar wird (höchstens alle 6 Stunden)
   prüft sie die Sitzung im Hintergrund. Offline ändert sich nichts. Hat der
   Server die Sitzung beendet (Zugang zurückgesetzt, Konto deaktiviert), ist man

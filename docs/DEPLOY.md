@@ -1,5 +1,7 @@
 # BibleZ selbst hosten (Docker / Portainer)
 
+Ohne Docker auf Uberspace 8 (unsere Produktion): [UBERSPACE.md](UBERSPACE.md).
+
 Der Stack besteht aus zwei Containern:
 
 | Container | Inhalt | Daten |

@@ -25,6 +25,8 @@ Planning and decisions: `docs/planung/01-produkt-steckbrief.md` (German); develo
 - `pnpm icons` – regenerate all icons from design/icon/*.svg
 - `docker compose up -d` – web app via nginx + account server (Dockerfile; Portainer setup in docs/DEPLOY.md);
   `BIBLEZ_URL=http://host:port node apps/client/e2e/smoke.mjs` tests a running instance
+- `pnpm uberspace:deploy` – build and deploy to Uberspace 8 (production; no Docker there, the server
+  also serves the web app via `BIBLEZ_WEB_DIR`), `--build-only`, `--rollback`; see docs/UBERSPACE.md
 - `pnpm verify:anki` – checks the .apkg export and the Anki → BibleZ → Anki round trip with the real Anki package (`.venv` with `anki`)
 - `.venv/bin/python tools/make-anki-fixtures.py` – regenerate the Anki import fixtures (needs ../bible-memorizer/src)
 - `.venv/bin/python tools/make-anki-simple-fixture.py` – regenerate the fixtures with simple front/back verse notes

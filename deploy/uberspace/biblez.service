@@ -1,0 +1,14 @@
+# systemd user service on Uberspace 8: ~/.config/systemd/user/biblez.service
+# then: systemctl --user daemon-reload && systemctl --user enable --now biblez
+# log: journalctl --user --unit biblez
+[Unit]
+Description=BibleZ account server and web app
+
+[Service]
+ExecStart=%h/biblez/current/run.sh
+WorkingDirectory=%h/biblez
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

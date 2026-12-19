@@ -1,0 +1,8 @@
+# Daily consistent copy of the database (Uberspace's snapshots copy the file while it may be
+# written). ~/.config/systemd/user/biblez-backup.service, started by biblez-backup.timer.
+[Unit]
+Description=BibleZ database backup
+
+[Service]
+Type=oneshot
+ExecStart=%h/biblez/current/backup.sh

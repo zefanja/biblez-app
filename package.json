@@ -23,6 +23,7 @@
     "screenshots": "pnpm --filter @biblez/client build && node tools/store-screenshots.mjs",
     "android:release": "sh tools/build-release.sh",
     "android:keystore": "sh tools/create-keystore.sh",
+    "uberspace:deploy": "bash tools/deploy-uberspace.sh",
     "lint": "eslint ."
   },
   "repository": {

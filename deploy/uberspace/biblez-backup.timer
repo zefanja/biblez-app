@@ -1,0 +1,13 @@
+# ~/.config/systemd/user/biblez-backup.timer
+# then: systemctl --user daemon-reload && systemctl --user enable --now biblez-backup.timer
+# keeps one copy per weekday: ~/biblez/data/backups/daily-1.db … daily-7.db
+[Unit]
+Description=Daily BibleZ database backup
+
+[Timer]
+OnCalendar=*-*-* 03:17
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

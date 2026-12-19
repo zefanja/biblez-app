@@ -1,0 +1,202 @@
+# BibleZ auf Uberspace 8
+
+Produktiv läuft BibleZ auf einem **Uberspace 8**-Asteroiden. Das Docker-/Portainer-Setup
+([DEPLOY.md](DEPLOY.md)) bleibt unverändert für Tests. Das Deployment geht vom eigenen Rechner
+aus, mit `pnpm uberspace:deploy`.
+
+Quelle der Uberspace-Befehle: [u8manual.uberspace.de](https://u8manual.uberspace.de/)
+(Stand Dezember 2026, Release 8.1).
+
+## Aufbau
+
+Auf Uberspace gibt es kein Docker und kein eigenes nginx. Der Kontoserver liefert dort deshalb
+**auch die Web-App selbst aus** (`BIBLEZ_WEB_DIR`, mit denselben Cache- und Sicherheits-Headern
+wie `docker/nginx.conf`). Ein einziger Prozess hängt als Web-Backend an `/`:
+
+```
+Internet ─ Caddy (Uberspace, HTTPS, Let's Encrypt) ─ Web-Backend / → Port 3000
+                                                      └─ node main.js: /api, /admin, Web-App
+```
+
+| | Docker / Portainer (Test) | Uberspace 8 (Produktion) |
+|---|---|---|
+| Web-App | nginx-Container | Node-Server (`BIBLEZ_WEB_DIR`) |
+| Prozess | Container `biblez-server` | systemd-User-Service `biblez` |
+| HTTPS | eigener Reverse Proxy | Caddy von Uberspace |
+| Client-IP (Rate-Limits) | `X-Real-IP` von nginx | `X-Forwarded-For` von Caddy (`BIBLEZ_IP_HEADER`) |
+| Daten | Volume `biblez-data` | `~/biblez/data/biblez.db` |
+| Update | Portainer pollt `main` | `pnpm uberspace:deploy` |
+
+Auf dem Asteroiden:
+
+```
+~/biblez/
+  biblez.env                 Einstellungen (wie die Umgebungsvariablen in Docker)
+  current -> releases/…      laufende Version
+  releases/<zeit>-<commit>/  main.js, cli.js, admin/, web/, run.sh, backup.sh
+  data/biblez.db             Konten und abgeglichene Lerndaten
+  data/backups/              Kopie vor jedem Deployment und eine pro Wochentag
+```
+
+## Einmalige Einrichtung
+
+### 1. SSH
+
+Benutzername und Host stehen im Dashboard unter *Datasheet*. Schlüssel hinterlegen (Dashboard
+oder `uberspace ssh key add "<öffentlicher Schlüssel>"`), dann lokal in `~/.ssh/config`:
+
+```
+Host biblez-uberspace
+  Hostname <host>.uberspace.de
+  User <asteroid>
+```
+
+### 2. Node.js
+
+BibleZ braucht Node **22.5 oder neuer** (`node:sqlite`). Uberspace bietet 22, 24 (Standard) und 26.
+Wer die Version wie im Docker-Image will:
+
+```bash
+uberspace tool nodejs version set 22
+```
+
+Node 24 geht auch. Nach einem Wechsel den Dienst neu starten (`systemctl --user restart biblez`).
+
+### 3. Einstellungen
+
+Auf dem Asteroiden `~/biblez/biblez.env` anlegen, Vorlage:
+[`deploy/uberspace/biblez.env.example`](../deploy/uberspace/biblez.env.example).
+
+```bash
+mkdir -p ~/biblez/data
+nano ~/biblez/biblez.env
+chmod 600 ~/biblez/biblez.env
+```
+
+Wichtig für Uberspace:
+
+- `HOST=0.0.0.0`: Web-Backends erreichen den Prozess nicht über `127.0.0.1`/`localhost`.
+- `BIBLEZ_SECURE_COOKIES=always`: TLS endet bei Caddy, http wird auf https umgeleitet.
+- `BIBLEZ_IP_HEADER=x-forwarded-for`: Caddy setzt kein `X-Real-IP`. Ohne die Einstellung
+  zählen die Anmelde-Sperren für alle Besucher gemeinsam.
+- `BIBLEZ_PUBLIC_URL`: die Domain aus Schritt 6.
+
+### 4. Erstes Deployment (lokal)
+
+```bash
+cp deploy/uberspace/deploy.env.example deploy/uberspace/deploy.env   # nicht im Git
+# UBERSPACE_HOST=biblez-uberspace eintragen
+pnpm uberspace:deploy
+```
+
+Das Skript baut alles, lädt es nach `~/biblez/releases/…` und setzt `current`. Der Neustart
+schlägt beim ersten Mal fehl, weil es den Dienst noch nicht gibt: weiter mit Schritt 5.
+
+### 5. Dienst (systemd) auf dem Asteroiden
+
+Uberspace 8 hat kein supervisord mehr, sondern systemd-User-Services.
+
+Die Unit-Dateien liegen im Repository unter `deploy/uberspace/`. Lokal hochkopieren:
+
+```bash
+ssh biblez-uberspace mkdir -p .config/systemd/user
+scp deploy/uberspace/biblez.service deploy/uberspace/biblez-backup.service deploy/uberspace/biblez-backup.timer biblez-uberspace:.config/systemd/user/
+```
+
+Auf dem Asteroiden:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now biblez
+systemctl --user enable --now biblez-backup.timer
+journalctl --user --unit biblez      # Log, dort steht auch der Einrichtungscode des ersten Admins
+```
+
+### 6. Domain und Web-Backend
+
+```bash
+uberspace web domain add biblez.example.org      # zeigt die DNS-Einträge (A/AAAA)
+uberspace web backend add / port 3000 --force    # alles an BibleZ, statt an Apache
+uberspace web backend list
+```
+
+`--force` ersetzt das Standard-Backend (Apache). Ohne eigene Domain geht auch
+`<asteroid>.uber.space`. Das HTTPS-Zertifikat holt Caddy von selbst.
+
+### 7. E-Mail (optional)
+
+Postfach anlegen (die Domain muss als Mail-Domain eingerichtet sein, siehe Handbuch
+*Mail → Domains*):
+
+```bash
+uberspace mail address add biblez@example.org
+```
+
+In `biblez.env`:
+
+```
+BIBLEZ_SMTP_URL=smtps://biblez%40example.org:<passwort>@<host>.uberspace.de:465
+BIBLEZ_MAIL_FROM=BibleZ <biblez@example.org>
+```
+
+Uberspace 8 prüft den Absender: `BIBLEZ_MAIL_FROM` muss eine Adresse des Asteroiden sein.
+
+### 8. Prüfen
+
+```bash
+BIBLEZ_URL=https://biblez.example.org node apps/client/e2e/smoke.mjs
+```
+
+## Umzug der Daten aus Portainer
+
+Nur nötig, wenn die Konten aus der Docker-Installation mit umziehen sollen.
+
+```bash
+# auf dem Docker-Host: konsistente Kopie im laufenden Betrieb
+docker exec biblez-server node -e "new (require('node:sqlite').DatabaseSync)('/data/biblez.db').exec(\"VACUUM INTO '/data/backup.db'\")"
+docker cp biblez-server:/data/backup.db ./biblez-umzug.db
+scp ./biblez-umzug.db biblez-uberspace:biblez/data/biblez-umzug.db
+```
+
+Auf dem Asteroiden:
+
+```bash
+systemctl --user stop biblez
+mv ~/biblez/data/biblez-umzug.db ~/biblez/data/biblez.db
+systemctl --user start biblez
+```
+
+Danach die alte Installation nicht weiter benutzen (sonst laufen die Daten auseinander), oder
+dort nur noch testen. Ändert sich die Adresse, müssen Android-/iOS-Nutzer unter
+*Einstellungen → Konto* die neue Adresse eintragen. Die Web-App unter der neuen Domain hat eigene
+Browserdaten: Lerndaten kommen per Anmeldung und Sync zurück, oder per Backup-Datei.
+
+## Updates
+
+```bash
+pnpm uberspace:deploy               # bauen, hochladen, umschalten, neu starten, Health-Check
+pnpm uberspace:deploy --build-only  # nur bauen, nach .out/uberspace/release
+pnpm uberspace:deploy --rollback    # zurück auf die vorige Version
+```
+
+Vor jedem Umschalten sichert das Skript die Datenbank nach `data/backups/before-<version>.db`.
+Hat die neue Version die Datenbank migriert, nach einem Rollback diese Kopie zurückspielen
+(Dienst stoppen, Datei als `data/biblez.db` kopieren, starten). Es bleiben die letzten 5
+Versionen und Kopien (`UBERSPACE_KEEP`).
+
+Admin-Befehle (wie `docker exec … node cli.js`):
+
+```bash
+cd ~/biblez/current
+BIBLEZ_DB=~/biblez/data/biblez.db node cli.js list
+BIBLEZ_DB=~/biblez/data/biblez.db node cli.js reset admin            # neuer Code für ein Konto
+BIBLEZ_DB=~/biblez/data/biblez.db node cli.js create-admin anna "Anna Beispiel"
+```
+
+## Sicherung
+
+- Uberspace macht tägliche und wöchentliche Snapshots von `~` (sieben Wochen, unter `/backup`).
+  Eine SQLite-Datei kann dort mitten in einem Schreibvorgang landen. Deshalb legt
+  `biblez-backup.timer` jede Nacht zusätzlich eine konsistente Kopie an
+  (`data/backups/daily-1.db` … `daily-7.db`), die dann in den Snapshots steckt.
+- Wiederherstellen: Dienst stoppen, Kopie als `data/biblez.db` ablegen, Dienst starten.

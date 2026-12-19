@@ -11,6 +11,16 @@ export const config = {
   db: process.env.BIBLEZ_DB ?? resolve(process.cwd(), "data/biblez.db"),
   /** built dashboard (apps/admin/dist); empty when it does not exist */
   adminDir: process.env.BIBLEZ_ADMIN_DIR ?? [resolve(here, "../../admin/dist"), resolve(here, "admin")].find((d) => existsSync(d)) ?? "",
+  /**
+   * built web app (apps/client/dist), served under / where no nginx sits in front (Uberspace);
+   * empty in Docker, where nginx serves it
+   */
+  webDir: process.env.BIBLEZ_WEB_DIR ?? [resolve(here, "web")].find((d) => existsSync(d)) ?? "",
+  /**
+   * header with the client's IP, set by the reverse proxy in front (rate limits per IP):
+   * "x-real-ip" (docker/nginx.conf) or "x-forwarded-for" (its last entry is used)
+   */
+  ipHeader: (process.env.BIBLEZ_IP_HEADER ?? "x-real-ip").trim().toLowerCase(),
   /** user name of the first admin, created on the first start of an empty database */
   adminUser: process.env.BIBLEZ_ADMIN_USER ?? "admin",
   /** extra origins allowed to call the API with a bearer token (comma-separated; "*" = any) */

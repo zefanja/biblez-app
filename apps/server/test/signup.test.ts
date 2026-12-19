@@ -10,10 +10,10 @@ let outbox: Mail[];
 
 const BASE = "https://biblez.example.org";
 
-function make(opts: { signup?: boolean; mail?: boolean } = {}) {
+function make(opts: { signup?: boolean; mail?: boolean; termsUrl?: string } = {}) {
   outbox = [];
   const mailer = { send: (m: Mail) => (outbox.push(m), Promise.resolve()) };
-  app = createApp(db, { mailer: opts.mail === false ? null : mailer, publicUrl: BASE, signup: opts.signup ?? true });
+  app = createApp(db, { mailer: opts.mail === false ? null : mailer, publicUrl: BASE, signup: opts.signup ?? true, termsUrl: opts.termsUrl });
 }
 
 function client() {
@@ -91,6 +91,15 @@ describe("self sign-up", () => {
     expect(login.json.user.emailVerifiedAt).toBeGreaterThan(0);
     // only the hash of the link is stored
     expect(JSON.stringify(db.prepare("SELECT * FROM email_token").all())).not.toContain(token);
+  });
+
+  it("needs the terms of use accepted where the server names them", async () => {
+    expect((await client().get("/api/health")).json.termsUrl).toBeNull();
+    make({ termsUrl: "https://biblez.example.org/terms/" });
+    expect((await client().get("/api/health")).json.termsUrl).toBe("https://biblez.example.org/terms/");
+    expect((await client().post("/api/auth/signup", anna)).json.error).toBe("termsRequired");
+    expect(outbox).toHaveLength(0);
+    expect((await client().post("/api/auth/signup", { ...anna, terms: true })).status).toBe(200);
   });
 
   it("records when the person consented (Art. 9 GDPR)", async () => {

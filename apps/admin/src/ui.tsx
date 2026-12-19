@@ -313,6 +313,20 @@ export function useServerInfo(): ServerInfo | null {
 }
 
 const INFO_EVENT = "biblez-server-info";
+/** A text with "{terms}" in it: the terms of use as a link there (opens in a new tab). */
+export function WithTermsLink({ text, url, label }: { text: string; url: string; label: string }) {
+  const [before, after = ""] = text.split("{terms}");
+  return (
+    <>
+      {before}
+      <a href={url} target="_blank" rel="noopener noreferrer">
+        {label}
+      </a>
+      {after}
+    </>
+  );
+}
+
 /** Tells every useServerInfo to load again. */
 export function serverInfoChanged() {
   window.dispatchEvent(new Event(INFO_EVENT));

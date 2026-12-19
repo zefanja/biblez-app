@@ -150,7 +150,7 @@ Ablauf und Modell:
 
 - **Einstellungen** (Admins, *Einstellungen* im Dashboard): Name der Gemeinde,
   Selbstregistrierung, Datenschutz-Link; Tabelle `setting` (Migration 6). Ohne Eintrag
-  gelten die Umgebungsvariablen (`BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`). `GET /api/health`
+  gelten die Umgebungsvariablen (`BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`). `BIBLEZ_TERMS_URL` (nur Umgebung, für alle Gemeinden gleich) nennt die Nutzungsbedingungen: `POST /api/auth/signup` verlangt dann `terms: true` (`termsRequired`), App und Dashboard verbinden sie mit dem Altershäkchen und zeigen beim Einrichten einen Hinweis. `GET /api/health`
   liefert `name` und `tenant`.
 - **Impulse für den Tag** (`apps/server/src/impulses.ts`, Tabelle `impulse`, Migration 7):
   Admins verwalten sie unter *Impulse* im Dashboard (`/api/admin/impulses`, CRUD). Die App

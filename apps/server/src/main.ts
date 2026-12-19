@@ -21,6 +21,7 @@ const shared = {
   mailer,
   signup: config.signup,
   privacyUrl: config.privacyUrl,
+  termsUrl: config.termsUrl,
   ipHeader: config.ipHeader,
 };
 

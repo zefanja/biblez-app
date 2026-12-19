@@ -40,6 +40,18 @@ function host(server: string): string {
   }
 }
 
+/** A text with "{terms}" in it: the terms of use as a link there (opens outside the app). */
+function WithTermsLink({ text, url, label }: { text: string; url: string; label: string }) {
+  const [before, after = ""] = text.split("{terms}");
+  return (
+    <>
+      {before}
+      <a href={url} target="_blank" rel="noopener noreferrer">{label}</a>
+      {after}
+    </>
+  );
+}
+
 /** Card at the top of the settings: optional account, never in the way of learning. */
 export function AccountCard({ onToast }: { onToast: (m: string) => void }) {
   const t = useT();
@@ -265,7 +277,7 @@ export function AccountScreen() {
     setError(null);
     try {
       if (mode === "signup") {
-        await signUp(server, { username, displayName, email, password, adult, consent, lang: ui.lang });
+        await signUp(server, { username, displayName, email, password, adult, consent, terms: adult && !!info?.termsUrl, lang: ui.lang });
         setDone({ kind: "signup", email: email.trim() });
       } else if (mode === "forgot") {
         await requestPasswordReset(server, username, ui.lang);
@@ -438,7 +450,7 @@ export function AccountScreen() {
         <>
           <label className="row" style={{ gap: 10, alignItems: "flex-start", lineHeight: 1.5 }}>
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: "var(--accent)" }} />
-            <span>{t("accAdult")}</span>
+            <span>{info?.termsUrl ? <WithTermsLink text={t("accAdultTerms")} url={info.termsUrl} label={t("accTermsOfUse")} /> : t("accAdult")}</span>
           </label>
           <label className="row" style={{ gap: 10, alignItems: "flex-start", lineHeight: 1.5 }}>
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: "var(--accent)" }} />
@@ -454,6 +466,11 @@ export function AccountScreen() {
             )}
           </span>
         </>
+      )}
+      {mode === "code" && info?.termsUrl && (
+        <span className="small muted" style={{ lineHeight: 1.5 }}>
+          <WithTermsLink text={t("accSetupTerms")} url={info.termsUrl} label={t("accTermsOfUse")} />
+        </span>
       )}
       {error && <div className="warn" role="alert"><Icon name="info" size={18} /><span>{error.text}</span></div>}
       {mode === "password" && error?.code === "emailNotConfirmed" && (

@@ -35,6 +35,8 @@ export const config = {
   signup: /^(on|true|1|yes)$/i.test((process.env.BIBLEZ_SIGNUP ?? "off").trim()),
   /** optional link to the privacy policy, shown on the sign-up form */
   privacyUrl: (process.env.BIBLEZ_PRIVACY_URL ?? "").trim(),
+  /** optional link to the terms of use: sign-up then needs them accepted, account setup shows them */
+  termsUrl: (process.env.BIBLEZ_TERMS_URL ?? "").trim(),
   /**
    * several churches on one server (tenants.ts): folder with one database per church, and their
    * address with {tenant} for the church's short name, e.g. https://{tenant}.biblez.de

@@ -36,6 +36,8 @@ export interface AppOptions {
   signup?: boolean;
   /** shown on the sign-up form */
   privacyUrl?: string;
+  /** terms of use of the operator (the same for every church): sign-up needs them accepted */
+  termsUrl?: string;
   /** this server is one church of a multi-church server (tenants.ts): its short name */
   tenant?: string;
   /** the main server of a multi-church server: address template of the churches (BIBLEZ_TENANT_URL) */
@@ -260,6 +262,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       signup: signupOn(),
       passwordReset: mailOn,
       privacyUrl: signupOn() ? privacyUrl() : null,
+      termsUrl: opts.termsUrl || null,
       // the main server of a multi-church setup: the address of each church
       // ("https://{tenant}.biblez.de"), e.g. for the page that deletes an account
       churchUrl: opts.churchUrl ?? null,
@@ -270,6 +273,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post("/api/auth/signup", async (c) => {
     if (!signupOn()) throw new A.AccountError("signupDisabled", 403);
     const b = await body(c);
+    if (opts.termsUrl && b.terms !== true) throw new A.AccountError("termsRequired");
     limit(signupThrottle, ipOf(c));
     const lang = mailLang(b.lang);
     const r = await A.signUp(db, b);

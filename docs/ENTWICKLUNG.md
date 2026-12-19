@@ -598,7 +598,9 @@ F-Droid verteilt werden. Zwei Wege, beide aus demselben Repo:
 
 Store-Texte, Icon und Screenshots liegen im Fastlane-Format unter
 `fastlane/metadata/android/{de-DE,en-US}/` und werden von beiden gelesen. Screenshots neu:
-`pnpm screenshots`; Icon kommt aus `pnpm icons`.
+`pnpm screenshots`; Icon kommt aus `pnpm icons`. Die Vorstellungsgrafik für Google Play
+(1024 × 500, `images/featureGraphic.png`, DE und EN) baut `pnpm feature-graphic` aus Icon,
+App-Schriften und dem Lern-Screenshot (nach neuen Screenshots neu erzeugen).
 
 Rezept lokal prüfen (wie der F-Droid-Scanner):
 

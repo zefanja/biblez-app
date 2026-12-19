@@ -76,7 +76,7 @@ export default async function passage(s) {
   await s.tap(app.locator(".chunk-main").nth(2));
   await s.wait(1500);
   await s.tap(app.locator(".word-chip:not([disabled])").nth(2), { after: 1500 });
-  await s.tap(app.getByRole("button", { name: new RegExp(`${t("merge")}$`) }).nth(2), { after: 1500 });
+  await s.tap(app.locator(".merge-btn").nth(2), { after: 1500 });
   await s.voiced();
 
   await step(2);

@@ -138,6 +138,20 @@ Ablauf und Modell:
   Knöpfe nur dann. Lokal: `BIBLEZ_SMTP_URL=log BIBLEZ_PUBLIC_URL=http://localhost:5174
   BIBLEZ_SIGNUP=on pnpm dev:server` schreibt die Mails ins Terminal.
 
+- **Einstellungen** (Admins, *Einstellungen* im Dashboard): Name der Gemeinde,
+  Selbstregistrierung, Datenschutz-Link; Tabelle `setting` (Migration 6). Ohne Eintrag
+  gelten die Umgebungsvariablen (`BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`). `GET /api/health`
+  liefert `name` und `tenant`.
+- **Mehrere Gemeinden** (`apps/server/src/tenants.ts`): Mit `BIBLEZ_TENANTS_DIR` und
+  `BIBLEZ_TENANT_URL=https://{tenant}.biblez.de` wählt der Host einer API-Anfrage die
+  Datenbank `<dir>/<tenant>.db`; dahinter läuft für jede Gemeinde ein ganz normales
+  `createApp()`. Dashboard und Web-App sind für alle dieselben Dateien. Andere Hosts gehen an
+  die Hauptdatenbank (`BIBLEZ_DB`). Gemeinden entstehen nur per `cli.js create-tenant`; ein
+  unbekannter Gemeinde-Host bekommt `unknownTenant` (404). Sitzungen, Benutzernamen,
+  Rate-Limits und Mail-Links gelten pro Gemeinde. Lokal ausprobieren:
+  `BIBLEZ_TENANTS_DIR=data/tenants BIBLEZ_TENANT_URL='http://{tenant}.localhost:3000'`
+  (Chromium löst `*.localhost` lokal auf); E2E: `apps/admin/e2e/tenants.mjs`.
+
 Technik:
 
 - Passwörter mit scrypt; Sitzungen als zufälliges Token im Cookie

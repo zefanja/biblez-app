@@ -8,8 +8,9 @@ import { ConfirmEmail, Forgot, Login, ResetPassword, Setup, SignUp } from "./scr
 import { Overview } from "./screens/Overview";
 import { People } from "./screens/People";
 import { PersonScreen } from "./screens/Person";
+import { Settings } from "./screens/Settings";
 import { hideSplash } from "./splash";
-import { Icon, Logo, Toast } from "./ui";
+import { Icon, Logo, Toast, useServerInfo } from "./ui";
 
 // ---------------------------------------------------------------- routing
 
@@ -109,10 +110,21 @@ function SignedOut({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
           <span className="grow" />
           <LangSwitch />
         </div>
+        <ChurchName />
         {screens[parts[0] ?? ""] ?? <Login onDone={onSignedIn} />}
       </div>
     </div>
   );
+}
+
+/** Name of the church on the sign-in pages (settings; on a multi-church server tells them apart). */
+function ChurchName() {
+  const info = useServerInfo();
+  return info?.name ? (
+    <p className="church-name" data-testid="church-name">
+      {info.name}
+    </p>
+  ) : null;
 }
 
 export function LangSwitch() {
@@ -139,6 +151,7 @@ function Shell() {
   // groupadmins manage the people of the groups they lead
   const groupAdmin = me.role === "groupadmin";
   const section = parts[0] ?? "";
+  const info = useServerInfo();
 
   // members only have their account (and the groups they lead)
   useEffect(() => {
@@ -159,6 +172,7 @@ function Shell() {
   else if (section === "groups") screen = parts[1] ? <GroupDetailScreen id={parts[1]} /> : <Groups />;
   else if ((admin || groupAdmin) && section === "people") screen = parts[1] ? <PersonScreen id={parts[1]} /> : <People />;
   else if (admin && section === "activity") screen = <Activity />;
+  else if (admin && section === "settings") screen = <Settings />;
   else if (admin) screen = <Overview />;
 
   return (
@@ -169,11 +183,17 @@ function Shell() {
           <span className="brand">BibleZ</span>
           <span className="brand-sub">{t("brandSub")}</span>
         </a>
+        {info?.name && (
+          <div className="church-name" data-testid="church-name">
+            {info.name}
+          </div>
+        )}
         <nav aria-label={t("mainNav")}>
           {admin && link("", "home", t("navOverview"), section === "")}
           {(admin || groupAdmin) && link("people", "people", t("navPeople"), section === "people")}
           {(admin || groupAdmin || leads.length > 0) && link("groups", "groups", admin ? t("navGroups") : t("navMyGroups"), section === "groups")}
           {admin && link("activity", "list", t("navActivity"), section === "activity")}
+          {admin && link("settings", "settings", t("navSettings"), section === "settings")}
           {link("account", "user", t("navAccount"), section === "account")}
         </nav>
         <div className="grow" />

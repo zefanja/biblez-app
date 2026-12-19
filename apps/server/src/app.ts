@@ -25,6 +25,8 @@ export interface AppOptions {
    * They authenticate with a bearer token only, never with the cookie. "*" allows any origin.
    */
   appOrigins?: string[];
+  /** further allowed origins by rule (e.g. every church of a multi-church server, see tenants.ts) */
+  isAppOrigin?: (origin: string) => boolean;
   /** sends the e-mails; without it there is no sign-up and no password reset by e-mail */
   mailer?: Mailer | null;
   /** address of the server as people open it, for the links in e-mails (no trailing "/") */
@@ -33,6 +35,8 @@ export interface AppOptions {
   signup?: boolean;
   /** shown on the sign-up form */
   privacyUrl?: string;
+  /** this server is one church of a multi-church server (tenants.ts): its short name */
+  tenant?: string;
   /**
    * header with the client's IP (rate limits): "x-real-ip" (default, docker/nginx.conf) or
    * "x-forwarded-for", of which the last entry counts (the one the proxy in front added)
@@ -81,7 +85,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const mailer = opts.mailer ?? null;
   const publicUrl = (opts.publicUrl ?? "").replace(/\/+$/, "");
   const mailOn = !!mailer && !!publicUrl;
-  const signupOn = mailOn && !!opts.signup;
+  // the admins' settings (dashboard) win over the server's defaults
+  const signupOn = () => {
+    const s = A.getSettings(db).signup;
+    return mailOn && (s ?? !!opts.signup);
+  };
+  const privacyUrl = () => A.getSettings(db).privacyUrl || opts.privacyUrl || null;
   const link = (route: string, token?: string) => `${publicUrl}/admin/#/${route}${token ? `?token=${token}` : ""}`;
   // sent in the background: the answer must not wait for SMTP (nor tell by its timing whether a mail went out)
   const send = (to: string, m: Omit<Mail, "to">) => {
@@ -172,7 +181,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       } catch {}
       cross = originHost !== host;
       if (cross) {
-        if (!appOrigins.has("*") && !appOrigins.has(origin)) return c.json({ error: "forbidden" }, 403);
+        if (!appOrigins.has("*") && !appOrigins.has(origin) && !opts.isAppOrigin?.(origin)) return c.json({ error: "forbidden" }, 403);
         c.header("Access-Control-Allow-Origin", origin);
         c.header("Vary", "Origin");
         if (c.req.method === "OPTIONS") {
@@ -239,12 +248,21 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   // and what it offers: sign-up, "forgot password"
   app.get("/api/health", (c) =>
-    c.json({ ok: true, service: "biblez", api: 1, signup: signupOn, passwordReset: mailOn, privacyUrl: signupOn ? opts.privacyUrl || null : null }),
+    c.json({
+      ok: true,
+      service: "biblez",
+      api: 1,
+      name: A.getSettings(db).name || null,
+      tenant: opts.tenant ?? null,
+      signup: signupOn(),
+      passwordReset: mailOn,
+      privacyUrl: signupOn() ? privacyUrl() : null,
+    }),
   );
 
   // Self sign-up. The answer is the same whether or not the address has an account already.
   app.post("/api/auth/signup", async (c) => {
-    if (!signupOn) throw new A.AccountError("signupDisabled", 403);
+    if (!signupOn()) throw new A.AccountError("signupDisabled", 403);
     const b = await body(c);
     limit(signupThrottle, ipOf(c));
     const lang = mailLang(b.lang);
@@ -358,6 +376,17 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   // ---------------------------------------------------------------- admin
 
+
+  // settings of this server / church: admins only
+  const settingsView = () => ({ ...A.getSettings(db), mail: mailOn, signupDefault: !!opts.signup, privacyUrlDefault: opts.privacyUrl ?? "" });
+  app.get("/api/admin/settings", (c) => {
+    if (actor(c).role !== "admin") throw new A.AccountError("forbidden", 403);
+    return c.json(settingsView());
+  });
+  app.patch("/api/admin/settings", async (c) => {
+    A.setSettings(db, actor(c), await body(c));
+    return c.json(settingsView());
+  });
 
   app.get("/api/admin/overview", (c) => c.json(A.overview(db, actor(c))));
   app.get("/api/admin/audit", (c) => c.json({ entries: A.auditLog(db, actor(c), Number(c.req.query("limit") ?? 100)) }));

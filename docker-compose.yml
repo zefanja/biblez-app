@@ -41,6 +41,10 @@ services:
       BIBLEZ_MAIL_FROM: "${BIBLEZ_MAIL_FROM:-}"
       BIBLEZ_SIGNUP: "${BIBLEZ_SIGNUP:-off}"
       BIBLEZ_PRIVACY_URL: "${BIBLEZ_PRIVACY_URL:-}"
+      # several churches, each with its own address and database (docs/DEPLOY.md), e.g.
+      # BIBLEZ_TENANTS_DIR=/data/tenants and BIBLEZ_TENANT_URL=https://{tenant}.biblez.de
+      BIBLEZ_TENANTS_DIR: "${BIBLEZ_TENANTS_DIR:-}"
+      BIBLEZ_TENANT_URL: "${BIBLEZ_TENANT_URL:-}"
     volumes:
       - biblez-data:/data
 

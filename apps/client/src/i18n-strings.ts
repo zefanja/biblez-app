@@ -518,6 +518,7 @@ export const de = {
   "accErr.invalidUsername": "Benutzername: 2–32 Zeichen, nur Buchstaben a–z, Ziffern, Punkt, Bindestrich, Unterstrich.",
   "accErr.usernameTaken": "Diesen Benutzernamen gibt es schon. Bitte wähle einen anderen.",
   "accErr.invalidDisplayName": "Bitte einen Namen eingeben (höchstens 80 Zeichen).",
+  "accErr.unknownTenant": "Unter dieser Adresse gibt es keine Gemeinde. Prüfe die Adresse.",
   // iOS: trial and full version (screens/Unlock.tsx)
   unlockTitle: "BibleZ Vollversion",
   unlockTrialLeft: "Noch {n} Tage kostenlos testen",
@@ -1072,6 +1073,7 @@ export const en: Record<Key, string> = {
   "accErr.invalidUsername": "User name: 2–32 characters, only letters a–z, digits, dot, hyphen, underscore.",
   "accErr.usernameTaken": "This user name is already taken. Please choose another one.",
   "accErr.invalidDisplayName": "Please enter a name (at most 80 characters).",
+  "accErr.unknownTenant": "There is no church at this address. Please check the address.",
   // iOS: trial and full version (screens/Unlock.tsx)
   unlockTitle: "BibleZ full version",
   unlockTrialLeft: "{n} days of free trial left",

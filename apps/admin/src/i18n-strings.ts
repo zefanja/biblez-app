@@ -10,6 +10,15 @@ export const de = {
   navGroups: "Gruppen",
   navActivity: "Protokoll",
   navAccount: "Mein Konto",
+  navSettings: "Einstellungen",
+  settingsTitle: "Einstellungen",
+  churchName: "Name der Gemeinde",
+  churchNameHint: "Steht im Dashboard und auf der Anmeldeseite, z. B. „Ev. Gemeinde Musterstadt“.",
+  signupAllow: "Selbstregistrierung erlauben",
+  signupAllowHint: "Personen ab 16 können sich in der App und hier selbst ein Konto anlegen (mit Bestätigung per E-Mail). Neue Konten sind Mitglieder ohne Gruppe.",
+  signupNeedsMail: "Dafür braucht der Server einen E-Mail-Zugang (SMTP). Den richtet der Betreiber des Servers ein.",
+  privacyUrlLabel: "Link zur Datenschutzerklärung",
+  privacyUrlHint: "Wird im Registrierungsformular verlinkt.",
   navMyGroups: "Meine Gruppen",
   signOut: "Abmelden",
   language: "Sprache",
@@ -254,6 +263,7 @@ export const de = {
   "act.user.confirmByAdmin": "{actor} hat die Registrierung von {target} bestätigt",
   "act.user.passwordReset": "{target} hat per E-Mail ein neues Passwort gewählt",
   "act.user.invite": "{actor} hat {target} per E-Mail eingeladen",
+  "act.settings.update": "{actor} hat die Einstellungen geändert",
 
   // account
   accountTitle: "Mein Konto",
@@ -309,6 +319,9 @@ export const de = {
   "err.notFound": "Nicht gefunden.",
   "err.emailRequired": "Für eine Einladung per E-Mail braucht die Person eine E-Mail-Adresse.",
   "err.mailDisabled": "Dieser Server verschickt keine E-Mails (SMTP ist nicht eingerichtet).",
+  "err.invalidUrl": "Bitte eine vollständige Adresse eingeben, die mit https:// beginnt.",
+  "err.invalidName": "Der Name ist zu lang (höchstens 80 Zeichen).",
+  "err.unknownTenant": "Unter dieser Adresse gibt es keine Gemeinde. Bitte prüfe die Adresse.",
 };
 
 export type Key = keyof typeof de;
@@ -322,6 +335,15 @@ export const en: Record<Key, string> = {
   navGroups: "Groups",
   navActivity: "Activity",
   navAccount: "My account",
+  navSettings: "Settings",
+  settingsTitle: "Settings",
+  churchName: "Name of the church",
+  churchNameHint: "Shown in the dashboard and on the sign-in page, e.g. “St. Mark's Church”.",
+  signupAllow: "Allow self sign-up",
+  signupAllowHint: "People aged 16 and over can create an account themselves, in the app and here (confirmed by e-mail). New accounts are members without a group.",
+  signupNeedsMail: "This needs e-mail (SMTP) on the server. The server's operator sets it up.",
+  privacyUrlLabel: "Link to the privacy policy",
+  privacyUrlHint: "Linked on the sign-up form.",
   navMyGroups: "My groups",
   signOut: "Sign out",
   language: "Language",
@@ -558,6 +580,7 @@ export const en: Record<Key, string> = {
   "act.user.confirmByAdmin": "{actor} confirmed the sign-up of {target}",
   "act.user.passwordReset": "{target} chose a new password by e-mail",
   "act.user.invite": "{actor} invited {target} by e-mail",
+  "act.settings.update": "{actor} changed the settings",
 
   accountTitle: "My account",
   changePassword: "Change password",
@@ -611,4 +634,7 @@ export const en: Record<Key, string> = {
   "err.notFound": "Not found.",
   "err.emailRequired": "An invitation by e-mail needs the person's e-mail address.",
   "err.mailDisabled": "This server does not send e-mails (SMTP is not set up).",
+  "err.invalidUrl": "Please enter a full address starting with https://.",
+  "err.invalidName": "The name is too long (at most 80 characters).",
+  "err.unknownTenant": "There is no church at this address. Please check the address.",
 };

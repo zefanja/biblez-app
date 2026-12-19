@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "node e2e/admin.mjs"
+    "e2e": "node e2e/admin.mjs && node e2e/tenants.mjs"
   },
   "dependencies": {
     "@fontsource/figtree": "^5.3.1",

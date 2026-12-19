@@ -278,3 +278,6 @@ a.stat:hover { border-color: var(--accent-mid); }
   .print-only { display: flex; align-items: center; gap: 10px; }
   .dialog::backdrop { background: none; }
 }
+
+/* name of the church (settings), under the logo and on the sign-in pages */
+.church-name { font-weight: 700; color: var(--accent-strong); font-size: 0.95rem; margin: -4px 0 8px; overflow-wrap: anywhere; }

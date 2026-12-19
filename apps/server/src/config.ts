@@ -35,4 +35,10 @@ export const config = {
   signup: /^(on|true|1|yes)$/i.test((process.env.BIBLEZ_SIGNUP ?? "off").trim()),
   /** optional link to the privacy policy, shown on the sign-up form */
   privacyUrl: (process.env.BIBLEZ_PRIVACY_URL ?? "").trim(),
+  /**
+   * several churches on one server (tenants.ts): folder with one database per church, and their
+   * address with {tenant} for the church's short name, e.g. https://{tenant}.biblez.de
+   */
+  tenantsDir: (process.env.BIBLEZ_TENANTS_DIR ?? "").trim(),
+  tenantUrl: (process.env.BIBLEZ_TENANT_URL ?? "").trim(),
 };

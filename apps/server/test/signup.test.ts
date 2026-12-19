@@ -38,7 +38,7 @@ function tokenFrom(mail: Mail | undefined, route: string): string {
   return m[1]!;
 }
 
-const anna = { username: "anna", displayName: "Anna Beispiel", email: "Anna@Example.org", password: "geheim-genug", adult: true };
+const anna = { username: "anna", displayName: "Anna Beispiel", email: "Anna@Example.org", password: "geheim-genug", adult: true, consent: true };
 
 async function signedInAdmin() {
   const boot = bootstrapAdmin(db)!;
@@ -93,9 +93,18 @@ describe("self sign-up", () => {
     expect(JSON.stringify(db.prepare("SELECT * FROM email_token").all())).not.toContain(token);
   });
 
+  it("records when the person consented (Art. 9 GDPR)", async () => {
+    const before = Date.now();
+    expect((await client().post("/api/auth/signup", anna)).status).toBe(200);
+    const row = db.prepare("SELECT consent_at FROM user WHERE username = 'anna'").get() as { consent_at: number };
+    expect(row.consent_at).toBeGreaterThanOrEqual(before);
+  });
+
   it("checks the input, the age and the user name", async () => {
     const c = client();
     expect((await c.post("/api/auth/signup", { ...anna, adult: false })).json.error).toBe("adultRequired");
+    expect((await c.post("/api/auth/signup", { ...anna, consent: false })).json.error).toBe("consentRequired");
+    expect((await c.post("/api/auth/signup", { ...anna, consent: undefined })).json.error).toBe("consentRequired");
     expect((await c.post("/api/auth/signup", { ...anna, email: "" })).json.error).toBe("invalidEmail");
     expect((await c.post("/api/auth/signup", { ...anna, email: "kein-at" })).json.error).toBe("invalidEmail");
     expect((await c.post("/api/auth/signup", { ...anna, password: "kurz" })).json.error).toBe("passwordTooShort");

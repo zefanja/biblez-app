@@ -839,6 +839,8 @@ export interface SignUpInput {
   password?: unknown;
   /** confirms the person is at least 16 (younger people need their parents' consent, brief §13) */
   adult?: unknown;
+  /** explicit consent to storing the account's data, which may reveal the person's faith (Art. 9 GDPR) */
+  consent?: unknown;
 }
 
 /**
@@ -858,6 +860,7 @@ export async function signUp(db: Db, input: SignUpInput): Promise<SignUpResult> 
   if (!email) throw new AccountError("invalidEmail");
   const pw = checkPassword(input.password);
   if (input.adult !== true) throw new AccountError("adultRequired");
+  if (input.consent !== true) throw new AccountError("consentRequired");
   const hash = await hashPassword(pw);
   const now = Date.now();
   return tx(db, () => {
@@ -876,9 +879,9 @@ export async function signUp(db: Db, input: SignUpInput): Promise<SignUpResult> 
     }
     const id = newId();
     db.prepare(
-      `INSERT INTO user (id, username, display_name, email, role, password_hash, signup, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'member', ?, 'pending', ?, ?)`,
-    ).run(id, username, displayName, email, hash, now, now);
+      `INSERT INTO user (id, username, display_name, email, role, password_hash, signup, consent_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'member', ?, 'pending', ?, ?, ?)`,
+    ).run(id, username, displayName, email, hash, now, now, now);
     const row = getRow(db, id);
     audit(db, { id, username, role: "member" }, "user.signup", { type: "user", id, name: username });
     return { kind: "created" as const, link: issueEmailToken(db, row, "verify", now) };

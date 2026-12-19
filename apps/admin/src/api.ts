@@ -169,6 +169,7 @@ export interface SignUp {
   email: string;
   password: string;
   adult: boolean;
+  consent: boolean;
   lang: string;
 }
 

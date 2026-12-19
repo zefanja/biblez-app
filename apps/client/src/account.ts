@@ -147,7 +147,7 @@ export async function serverInfo(serverInput: string, timeoutMs = 4000): Promise
  */
 export async function signUp(
   serverInput: string,
-  data: { username: string; displayName: string; email: string; password: string; adult: boolean; lang: string },
+  data: { username: string; displayName: string; email: string; password: string; adult: boolean; consent: boolean; lang: string },
 ): Promise<void> {
   const server = normalizeServer(serverInput);
   await requireServer(server);

@@ -266,6 +266,7 @@ try {
   await pageC.getByLabel(/^Passwort(?! wiederholen)/).fill("toms-passwort");
   await pageC.getByLabel("Passwort wiederholen").fill("toms-passwort");
   await pageC.getByLabel("Ich bin mindestens 16 Jahre alt.").check();
+  await pageC.getByLabel("Ich willige ein").check();
   if (shots) await pageC.screenshot({ path: `${shots}/a4-signup.png` });
   await pageC.getByRole("button", { name: "Konto erstellen" }).click();
   await pageC.getByTestId("acc-check-mail").getByText("tom@example.org").waitFor();

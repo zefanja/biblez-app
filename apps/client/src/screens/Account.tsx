@@ -220,6 +220,7 @@ export function AccountScreen() {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [adult, setAdult] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -264,7 +265,7 @@ export function AccountScreen() {
     setError(null);
     try {
       if (mode === "signup") {
-        await signUp(server, { username, displayName, email, password, adult, lang: ui.lang });
+        await signUp(server, { username, displayName, email, password, adult, consent, lang: ui.lang });
         setDone({ kind: "signup", email: email.trim() });
       } else if (mode === "forgot") {
         await requestPasswordReset(server, username, ui.lang);
@@ -438,6 +439,10 @@ export function AccountScreen() {
           <label className="row" style={{ gap: 10, alignItems: "flex-start", lineHeight: 1.5 }}>
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: "var(--accent)" }} />
             <span>{t("accAdult")}</span>
+          </label>
+          <label className="row" style={{ gap: 10, alignItems: "flex-start", lineHeight: 1.5 }}>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: "var(--accent)" }} />
+            <span>{t("accConsent")}</span>
           </label>
           <span className="small muted" style={{ lineHeight: 1.5 }}>
             {t("accSignUpPrivacy")}

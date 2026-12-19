@@ -94,6 +94,7 @@ export function SignUp() {
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [adult, setAdult] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -106,7 +107,7 @@ export function SignUp() {
     setBusy(true);
     setError(null);
     try {
-      await api.signup({ username, displayName, email, password, adult, lang });
+      await api.signup({ username, displayName, email, password, adult, consent, lang });
       setSentTo(email.trim());
     } catch (err) {
       setError(err);
@@ -184,6 +185,10 @@ export function SignUp() {
       <label className="check">
         <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required />
         <span>{t("signUpAdult")}</span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
+        <span>{t("signUpConsent")}</span>
       </label>
       <p className="small muted">
         {t("signUpPrivacy")}

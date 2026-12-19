@@ -301,6 +301,7 @@ try {
   await page.getByLabel("Passwort", { exact: true }).fill("sarahs-passwort");
   await page.getByLabel("Passwort wiederholen").fill("sarahs-passwort");
   await page.getByLabel("Ich bin mindestens 16 Jahre alt.").check();
+  await page.getByLabel("Ich willige ein").check();
   await shot("11-signup");
   await page.getByRole("button", { name: "Konto erstellen" }).click();
   await page.getByRole("heading", { name: "Schau in dein Postfach" }).waitFor();

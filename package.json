@@ -20,7 +20,7 @@
     "check": "pnpm -r typecheck && pnpm lint && pnpm --filter @biblez/core test && pnpm --filter @biblez/client test && pnpm --filter @biblez/admin test && pnpm --filter @biblez/server test && pnpm e2e",
     "android:apk": "sh tools/build-apk.sh",
     "icons": "node tools/generate-icons.mjs",
-    "videos": "pnpm --filter @biblez/client build && node tools/tutorial/record.mjs",
+    "videos": "pnpm --filter @biblez/client build && pnpm --filter @biblez/server build && node tools/tutorial/record.mjs",
     "screenshots": "pnpm --filter @biblez/client build && node tools/store-screenshots.mjs",
     "android:release": "sh tools/build-release.sh",
     "android:keystore": "sh tools/create-keystore.sh",

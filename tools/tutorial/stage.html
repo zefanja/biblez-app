@@ -16,7 +16,18 @@
     width: calc(390px * var(--s) + 28px); height: calc(844px * var(--s) + 28px); --s: 1.12;
     padding: 14px; border-radius: 64px; background: #1e2321; box-shadow: 0 40px 90px rgba(30,35,33,.28), 0 0 0 2px #3b4340 inset; }
   #screen { width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: 50px; overflow: hidden; position: relative; background: #f6f5f1; }
-  #screen iframe { border: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; display: block; }
+  #screen2 { width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: 50px; overflow: hidden; position: relative; background: #f6f5f1; }
+  #screen iframe, #screen2 iframe { border: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; display: block; }
+  body.two #phone { left: 110px; --s: 1.0; }
+  body.two #phone2 { display: block; left: 560px; --s: 1.0; }
+  #phone2 { display: none; }
+  #phone2 { position: absolute; top: 50%; transform: translateY(-50%); width: calc(390px * var(--s) + 28px); height: calc(844px * var(--s) + 28px);
+    padding: 14px; border-radius: 64px; background: #1e2321; box-shadow: 0 40px 90px rgba(30,35,33,.28), 0 0 0 2px #3b4340 inset; }
+  .label { position: absolute; top: -46px; left: 0; right: 0; text-align: center; font-weight: 700; font-size: 22px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+  .label:empty { display: none; }
+  body.two #panel { left: 1080px; right: 110px; }
+  body.two #title { font-size: 56px; }
+  body.two #text { font-size: 31px; }
   #panel { position: absolute; left: 920px; right: 160px; top: 50%; transform: translateY(-50%); }
   #brand { display: flex; align-items: center; gap: 14px; color: var(--accent); font-weight: 700; font-size: 26px; letter-spacing: .02em; margin-bottom: 56px; }
   #brand img { width: 52px; height: 52px; border-radius: 12px; }
@@ -47,7 +58,8 @@
 </style>
 </head>
 <body>
-  <div id="phone"><div id="screen"><iframe id="app"></iframe></div></div>
+  <div id="phone"><div class="label" id="label1"></div><div id="screen"><iframe id="app"></iframe></div></div>
+  <div id="phone2"><div class="label" id="label2"></div><div id="screen2" class="screen2"><iframe id="app2"></iframe></div></div>
   <div id="panel">
     <div id="brand"><img src="/icon.png" alt=""><span>BibleZ</span></div>
     <div class="swap" id="captionBox">
@@ -63,6 +75,7 @@
 <script>
   const $ = (id) => document.getElementById(id);
   window.stage = {
+    layout(two, l1, l2) { document.body.classList.toggle("two", two); $("label1").textContent = l1 ?? ""; $("label2").textContent = l2 ?? ""; },
     setSteps(n) { $("progress").innerHTML = Array.from({ length: n }, () => "<i></i>").join(""); },
     async caption({ step, title, text, index }) {
       const box = $("captionBox");

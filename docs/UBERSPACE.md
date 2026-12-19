@@ -11,10 +11,10 @@ Quelle der Uberspace-Befehle: [u8manual.uberspace.de](https://u8manual.uberspace
 
 Auf Uberspace gibt es kein Docker und kein eigenes nginx. Der Kontoserver liefert dort deshalb
 **auch die Web-App selbst aus** (`BIBLEZ_WEB_DIR`, mit denselben Cache- und Sicherheits-Headern
-wie `docker/nginx.conf`). Ein einziger Prozess hängt als Web-Backend an `/`:
+wie `docker/nginx.conf`). Ein einziger Prozess hängt als Web-Backend an der BibleZ-Domain:
 
 ```
-Internet ─ Caddy (Uberspace, HTTPS, Let's Encrypt) ─ Web-Backend / → Port 3000
+Internet ─ Caddy (Uberspace, HTTPS, Let's Encrypt) ─ Web-Backend app.biblez.de/ → Port 3000
                                                       └─ node main.js: /api, /admin, Web-App
 ```
 
@@ -79,7 +79,7 @@ Wichtig für Uberspace:
 - `BIBLEZ_SECURE_COOKIES=always`: TLS endet bei Caddy, http wird auf https umgeleitet.
 - `BIBLEZ_IP_HEADER=x-forwarded-for`: Caddy setzt kein `X-Real-IP`. Ohne die Einstellung
   zählen die Anmelde-Sperren für alle Besucher gemeinsam.
-- `BIBLEZ_PUBLIC_URL`: die Domain aus Schritt 6.
+- `BIBLEZ_PUBLIC_URL`: die Domain aus Schritt 6, also `https://app.biblez.de`.
 
 ### 4. Erstes Deployment (lokal)
 
@@ -114,14 +114,31 @@ journalctl --user --unit biblez      # Log, dort steht auch der Einrichtungscode
 
 ### 6. Domain und Web-Backend
 
+BibleZ bekommt ein Web-Backend **nur für seine eigene Domain**. Andere Domains auf demselben
+Asteroiden (z. B. die Website) bleiben beim Standard-Backend (Apache) und merken nichts davon.
+
 ```bash
-uberspace web domain add biblez.example.org      # zeigt die DNS-Einträge (A/AAAA)
-uberspace web backend add / port 3000 --force    # alles an BibleZ, statt an Apache
+uberspace web domain add app.biblez.de             # zeigt die DNS-Einträge (A/AAAA)
+uberspace web backend add app.biblez.de/ port 3000  # nur diese Domain an BibleZ
 uberspace web backend list
 ```
 
-`--force` ersetzt das Standard-Backend (Apache). Ohne eigene Domain geht auch
-`<asteroid>.uber.space`. Das HTTPS-Zertifikat holt Caddy von selbst.
+Danach sollte die Liste so aussehen:
+
+```
+  Domain          Path   Destination   Port   Prefix
+  *               /      APACHE        None   keep
+  app.biblez.de   /      PORT          3000   keep
+```
+
+**Nicht** `uberspace web backend add / port 3000 --force`: Das ersetzt das Standard-Backend und
+schickt dann alle Domains des Asteroiden zu BibleZ, auch die Website.
+
+Der Port muss auf dem Asteroiden frei sein. Belegt schon eine andere Anwendung 3000, einen
+anderen wählen und an zwei Stellen eintragen: `PORT` in `~/biblez/biblez.env` und
+`UBERSPACE_PORT` in `deploy/uberspace/deploy.env`.
+
+Das HTTPS-Zertifikat holt Caddy von selbst, sobald die DNS-Einträge stimmen.
 
 ### 7. E-Mail (optional)
 

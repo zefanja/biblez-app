@@ -9,6 +9,7 @@ playwright-report/
 __pycache__/
 .venv/
 dist-android/
+dist-videos/
 keystore.properties
 *.jks
 *.keystore

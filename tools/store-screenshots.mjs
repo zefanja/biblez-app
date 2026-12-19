@@ -39,10 +39,10 @@ try {
     await page.goto(URL);
     await page.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 15000 });
     await shot("1_welcome");
-    // first verse: start, "I'm ready", reveal
-    await page.locator("button, a.btn").first().click();
+    // first verse: start, "I'm ready", reveal (by the primary button: the welcome screen also has "Skip")
+    await page.locator("button.btn.primary:visible").first().click();
     await page.waitForTimeout(800);
-    await page.locator("button:visible").nth(1).click();
+    await page.locator("button.btn.primary:visible").first().click();
     await page.waitForTimeout(800);
     await page.locator("button:visible").last().click();
     await shot("2_study");
@@ -60,6 +60,8 @@ try {
     await shot("3_today");
     await page.goto(`${URL}#/verses`);
     await shot("4_verses");
+    await page.goto(`${URL}#/settings`);
+    await shot("6_settings");
     await page.close();
   }
   await browser.close();

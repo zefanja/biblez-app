@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   AccountError,
   defaultServer,
+  deleteAccount,
   dismissAccountNotice,
   manageUrl,
   normalizeServer,
@@ -93,7 +94,52 @@ export function AccountCard({ onToast }: { onToast: (m: string) => void }) {
           {t("accSignOut")}
         </button>
       </div>
+      <DeleteAccount onToast={onToast} />
     </div>
+  );
+}
+
+/** "Delete account": password again, then the account is gone on the server (data stays here). */
+function DeleteAccount({ onToast }: { onToast: (m: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (!open)
+    return (
+      <button className="btn danger small-btn" style={{ alignSelf: "center" }} onClick={() => setOpen(true)}>
+        {t("accDelete")}
+      </button>
+    );
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!window.confirm(t("accDeleteConfirm"))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount(password);
+      onToast(t("accDeletedToast"));
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="stack" style={{ gap: 10 }} onSubmit={submit} aria-label={t("accDelete")}>
+      <span className="small" style={{ lineHeight: 1.5 }}>{t("accDeleteIntro")}</span>
+      <label className="field">
+        <span>{t("accPassword")}</span>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+      </label>
+      {!!error && <div className="warn" role="alert"><Icon name="info" size={18} /><span>{errorText(t, error)}</span></div>}
+      <div className="grid2">
+        <button type="button" className="btn secondary" onClick={() => (setOpen(false), setPassword(""), setError(null))}>
+          {t("cancel")}
+        </button>
+        <button className="btn danger" disabled={busy}>{t("accDeleteSubmit")}</button>
+      </div>
+    </form>
   );
 }
 
@@ -174,6 +220,7 @@ export function AccountScreen() {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [adult, setAdult] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -218,7 +265,7 @@ export function AccountScreen() {
     setError(null);
     try {
       if (mode === "signup") {
-        await signUp(server, { username, displayName, email, password, adult, lang: ui.lang });
+        await signUp(server, { username, displayName, email, password, adult, consent, lang: ui.lang });
         setDone({ kind: "signup", email: email.trim() });
       } else if (mode === "forgot") {
         await requestPasswordReset(server, username, ui.lang);
@@ -392,6 +439,10 @@ export function AccountScreen() {
           <label className="row" style={{ gap: 10, alignItems: "flex-start", lineHeight: 1.5 }}>
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: "var(--accent)" }} />
             <span>{t("accAdult")}</span>
+          </label>
+          <label className="row" style={{ gap: 10, alignItems: "flex-start", lineHeight: 1.5 }}>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: "var(--accent)" }} />
+            <span>{t("accConsent")}</span>
           </label>
           <span className="small muted" style={{ lineHeight: 1.5 }}>
             {t("accSignUpPrivacy")}

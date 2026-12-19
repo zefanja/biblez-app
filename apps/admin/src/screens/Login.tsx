@@ -77,6 +77,9 @@ export function Login({ onDone }: { onDone: () => Promise<void> }) {
       ) : (
         info && <p className="small muted center">{t("noSignUp")}</p>
       )}
+      <a className="small muted center" href="#/delete-account">
+        {t("deleteAccountLink")}
+      </a>
     </form>
   );
 }
@@ -91,6 +94,7 @@ export function SignUp() {
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [adult, setAdult] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -103,7 +107,7 @@ export function SignUp() {
     setBusy(true);
     setError(null);
     try {
-      await api.signup({ username, displayName, email, password, adult, lang });
+      await api.signup({ username, displayName, email, password, adult, consent, lang });
       setSentTo(email.trim());
     } catch (err) {
       setError(err);
@@ -181,6 +185,10 @@ export function SignUp() {
       <label className="check">
         <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required />
         <span>{t("signUpAdult")}</span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
+        <span>{t("signUpConsent")}</span>
       </label>
       <p className="small muted">
         {t("signUpPrivacy")}
@@ -402,5 +410,111 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
         {t("toSignIn")}
       </a>
     </form>
+  );
+}
+
+/** "gemeinde-a", "gemeinde-a.biblez.de" or its URL → that church's address, by the template. */
+export function churchAddress(template: string, input: string): string | null {
+  const m = /^https?:\/\/([^/]*)$/i.exec(template.trim().replace(/\/+$/, ""));
+  if (!m) return null;
+  const [before = "", after = ""] = m[1]!.toLowerCase().split("{tenant}");
+  let host = input.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "");
+  if (after && host.endsWith(after)) host = host.slice(0, -after.length);
+  if (before && host.startsWith(before)) host = host.slice(before.length);
+  return /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(host) ? template.trim().replace(/\/+$/, "").replace("{tenant}", host) : null;
+}
+
+/**
+ * Deleting one's own account (/delete-account → #/delete-account): the address the app
+ * stores link to. Username + password; on the main server of a multi-church setup it leads to
+ * the church's own page first.
+ */
+export function DeleteAccount() {
+  const t = useT();
+  const info = useServerInfo();
+  const [church, setChurch] = useState("");
+  const [churchError, setChurchError] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [done, setDone] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteAccount(username, password);
+      setDone(true);
+    } catch (err) {
+      setError(err);
+    }
+    setBusy(false);
+  };
+  const toChurch = (e: FormEvent) => {
+    e.preventDefault();
+    const url = info?.churchUrl ? churchAddress(info.churchUrl, church) : null;
+    setChurchError(!url);
+    if (url) window.location.assign(`${url}/admin/#/delete-account`);
+  };
+  if (done)
+    return (
+      <div className="stack" role="status">
+        <h1>{t("deleteAccountDoneTitle")}</h1>
+        <p>{t("deleteAccountDone")}</p>
+        <a className="btn secondary" href="#/">
+          {t("toSignIn")}
+        </a>
+      </div>
+    );
+  return (
+    <div className="stack">
+      <h1>{t("deleteAccountTitle")}</h1>
+      <p>{t("deleteAccountIntro")}</p>
+      <p className="muted">{t("deleteAccountInApp")}</p>
+      {info?.churchUrl && !info.tenant && (
+        <form className="stack note" onSubmit={toChurch}>
+          <p>{t("deleteAccountChurch")}</p>
+          <label className="field">
+            {t("deleteAccountChurchField")}
+            <input value={church} onChange={(e) => (setChurch(e.target.value), setChurchError(false))} placeholder={info.churchUrl.replace("{tenant}", "gemeinde").replace(/^https?:\/\//, "")} autoCapitalize="none" spellCheck={false} required />
+          </label>
+          {churchError && (
+            <p className="error" role="alert">
+              {t("deleteAccountChurchInvalid")}
+            </p>
+          )}
+          <button className="btn secondary">{t("deleteAccountChurchGo")}</button>
+        </form>
+      )}
+      <form className="stack" onSubmit={submit}>
+        <label className="field">
+          {t("username")}
+          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+        </label>
+        <label className="field">
+          {t("password")}
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} required />
+          <span>{t("deleteAccountSure")}</span>
+        </label>
+        <ErrorNote error={error} />
+        <button className="btn danger-fill lg" disabled={busy || !sure}>
+          {t("deleteAccountSubmit")}
+        </button>
+        <p className="small muted">{info?.passwordReset ? t("deleteAccountNoPasswordReset") : t("deleteAccountNoPassword")}</p>
+        {info?.passwordReset && (
+          <a className="btn ghost" href="#/forgot">
+            {t("forgotPassword")}
+          </a>
+        )}
+        <a className="btn ghost" href="#/">
+          {t("toSignIn")}
+        </a>
+      </form>
+    </div>
   );
 }

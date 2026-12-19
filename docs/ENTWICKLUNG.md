@@ -138,6 +138,16 @@ Ablauf und Modell:
   Knöpfe nur dann. Lokal: `BIBLEZ_SMTP_URL=log BIBLEZ_PUBLIC_URL=http://localhost:5174
   BIBLEZ_SIGNUP=on pnpm dev:server` schreibt die Mails ins Terminal.
 
+- **Konto selbst löschen:** `POST /api/auth/delete-account` mit Benutzername + Passwort
+  (ohne Sitzung, gedrosselt wie die Anmeldung) löscht das Konto samt Sync-Daten
+  (`ON DELETE CASCADE`), Protokoll `user.deleteSelf`; nie den letzten aktiven Admin
+  (`lastAdmin`), auch für deaktivierte Konten. In der App: Einstellungen → Konto →
+  „Konto löschen“ (Daten bleiben auf dem Gerät). Im Browser: `/delete-account` (auch
+  `/konto-loeschen`) → `/admin/#/delete-account`; das ist die Adresse für Google Play
+  (*App-Inhalte → Datensicherheit → Kontolöschung*): `https://app.biblez.de/delete-account`.
+  Auf dem Hauptserver mit mehreren Gemeinden (`churchUrl` in `GET /api/health`) führt die
+  Seite zuerst zur Adresse der Gemeinde.
+
 - **Einstellungen** (Admins, *Einstellungen* im Dashboard): Name der Gemeinde,
   Selbstregistrierung, Datenschutz-Link; Tabelle `setting` (Migration 6). Ohne Eintrag
   gelten die Umgebungsvariablen (`BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`). `GET /api/health`

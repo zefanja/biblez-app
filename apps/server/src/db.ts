@@ -171,6 +171,11 @@ export const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL
   );
   `,
+  // 8: when someone who signed up consented to storing their data, which may reveal their faith
+  // (Art. 9 GDPR); NULL for accounts an admin created
+  `
+  ALTER TABLE user ADD COLUMN consent_at INTEGER;
+  `,
 ];
 
 export function openDb(path: string): Db {

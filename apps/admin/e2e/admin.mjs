@@ -301,6 +301,7 @@ try {
   await page.getByLabel("Passwort", { exact: true }).fill("sarahs-passwort");
   await page.getByLabel("Passwort wiederholen").fill("sarahs-passwort");
   await page.getByLabel("Ich bin mindestens 16 Jahre alt.").check();
+  await page.getByLabel("Ich willige ein").check();
   await shot("11-signup");
   await page.getByRole("button", { name: "Konto erstellen" }).click();
   await page.getByRole("heading", { name: "Schau in dein Postfach" }).waitFor();
@@ -358,6 +359,33 @@ try {
   await page.getByRole("heading", { name: "Change password" }).waitFor();
   await page.getByRole("button", { name: "DE", exact: true }).click();
   step("phone layout, language switch");
+
+  // ------------------------------------------------------------ deleting one's own account
+  // the address for the app stores: no sign-in needed, user name + password
+  const delCtx = await browser.newContext({ locale: "de-DE" });
+  const del = await delCtx.newPage();
+  del.on("pageerror", (e) => errors.push(String(e)));
+  await del.goto(`${base}/delete-account`);
+  await del.getByRole("heading", { name: "BibleZ-Konto löschen" }).waitFor();
+  await del.getByLabel("Benutzername").fill("sarah.selbst");
+  await del.getByLabel("Passwort").fill("falsches-passwort");
+  if (await del.getByRole("button", { name: "Konto endgültig löschen" }).isEnabled()) throw new Error("delete without the check box");
+  await del.getByLabel("Ich verstehe").check();
+  await del.getByRole("button", { name: "Konto endgültig löschen" }).click();
+  await del.getByText("Benutzername oder Passwort stimmt nicht.").waitFor();
+  await del.getByLabel("Passwort").fill("sarahs-neues-passwort");
+  await shot("13-delete-account", del);
+  await del.getByRole("button", { name: "Konto endgültig löschen" }).click();
+  await del.getByRole("heading", { name: "Konto gelöscht" }).waitFor();
+  await delCtx.close();
+  // the browser where sarah was signed in is signed out, and the account is gone
+  await page.reload();
+  await page.getByRole("heading", { name: "Anmelden" }).waitFor();
+  await page.getByLabel("Benutzername").fill("sarah.selbst");
+  await page.getByLabel("Passwort").fill("sarahs-neues-passwort");
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByText("Benutzername oder Passwort stimmt nicht.").waitFor();
+  step("delete own account on the page for the app stores (/delete-account)");
 
   if (errors.length) throw new Error(`browser errors:\n${errors.join("\n")}`);
   console.log("admin e2e: all good");

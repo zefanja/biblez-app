@@ -139,6 +139,19 @@ try {
   if (health.service !== "biblez" || health.tenant !== null) throw new Error(`main server: ${JSON.stringify(health)}`);
   step("unknown church: clear message, no database; the main server answers as before");
 
+  // the page linked from the app stores sits on the main server and leads to the church's own
+  await page.goto(`http://localhost:${port}/delete-account`);
+  await page.getByRole("heading", { name: "BibleZ-Konto löschen" }).waitFor();
+  await page.getByLabel("Adresse deiner Gemeinde").fill("nicht gültig!");
+  await page.getByRole("button", { name: "Zur Seite meiner Gemeinde" }).click();
+  await page.getByText("Das ist keine Adresse einer Gemeinde auf diesem Server.").waitFor();
+  await page.getByLabel("Adresse deiner Gemeinde").fill(`gemeinde-a.localhost:${port}`);
+  await page.getByRole("button", { name: "Zur Seite meiner Gemeinde" }).click();
+  await page.waitForURL(`${url("gemeinde-a")}/admin/#/delete-account`);
+  await page.getByTestId("church-name").getByText("Ev. Gemeinde Am See").waitFor();
+  if (await page.getByLabel("Adresse deiner Gemeinde").count()) throw new Error("a church's page asks for a church");
+  step("delete-account page: the main server leads to the church's own page");
+
   // ------------------------------------------------------------ command line per church
   const users = cli("--tenant", "gemeinde-a", "list");
   if (!/anna\.aus\.a/.test(users) || /bea/.test(users)) throw new Error(`list of church A:\n${users}`);

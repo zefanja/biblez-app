@@ -5,7 +5,7 @@ import { Account } from "./screens/Account";
 import { Activity } from "./screens/Activity";
 import { GroupDetailScreen, Groups } from "./screens/Groups";
 import { Impulses } from "./screens/Impulses";
-import { ConfirmEmail, Forgot, Login, ResetPassword, Setup, SignUp } from "./screens/Login";
+import { ConfirmEmail, DeleteAccount, Forgot, Login, ResetPassword, Setup, SignUp } from "./screens/Login";
 import { Overview } from "./screens/Overview";
 import { People } from "./screens/People";
 import { PersonScreen } from "./screens/Person";
@@ -81,8 +81,9 @@ export function App() {
 
   const { parts } = useRoute();
   if (state === undefined) return null;
-  // links from e-mails work whether or not someone is signed in on this browser
-  if (state === null || parts[0] === "confirm" || parts[0] === "reset") return <SignedOut onSignedIn={refresh} />;
+  // links from e-mails (and the page that deletes an account) work whether or not someone is
+  // signed in on this browser
+  if (state === null || parts[0] === "confirm" || parts[0] === "reset" || parts[0] === "delete-account") return <SignedOut onSignedIn={refresh} />;
   return (
     <Session.Provider value={{ ...state, refresh, toast: setToast }}>
       <Shell />
@@ -101,6 +102,7 @@ function SignedOut({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     confirm: <ConfirmEmail />,
     forgot: <Forgot />,
     reset: <ResetPassword onDone={onSignedIn} />,
+    "delete-account": <DeleteAccount />,
   };
   return (
     <div className="signed-out">

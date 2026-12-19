@@ -147,7 +147,7 @@ export async function serverInfo(serverInput: string, timeoutMs = 4000): Promise
  */
 export async function signUp(
   serverInput: string,
-  data: { username: string; displayName: string; email: string; password: string; adult: boolean; lang: string },
+  data: { username: string; displayName: string; email: string; password: string; adult: boolean; consent: boolean; lang: string },
 ): Promise<void> {
   const server = normalizeServer(serverInput);
   await requireServer(server);
@@ -173,6 +173,19 @@ export async function requestPasswordReset(serverInput: string, login: string, l
 export async function signOut(): Promise<void> {
   const a = getState().account;
   if (a.session) await call(a.server, "/auth/logout", { body: {}, token: a.session.token, timeoutMs: 5000 }).catch(() => {});
+  pauseSync();
+  await actions.setAccount({ ...getState().account, session: null, endedByServer: false });
+  await actions.setImpulses(null);
+}
+
+/**
+ * Deletes the signed-in account on the server, with everything synced to it (the password is
+ * asked again). The learning data stays on this device; the app goes on without an account.
+ */
+export async function deleteAccount(password: string): Promise<void> {
+  const a = getState().account;
+  if (!a.session) return;
+  await call(a.server, "/auth/delete-account", { body: { username: a.session.user.username, password } });
   pauseSync();
   await actions.setAccount({ ...getState().account, session: null, endedByServer: false });
   await actions.setImpulses(null);

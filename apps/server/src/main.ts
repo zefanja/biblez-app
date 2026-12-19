@@ -28,7 +28,7 @@ const shared = {
 if (!!config.tenantsDir !== !!config.tenantUrl) throw new Error("BIBLEZ_TENANTS_DIR and BIBLEZ_TENANT_URL go together");
 const tenants = config.tenantsDir ? new Tenants({ dir: config.tenantsDir, urlTemplate: config.tenantUrl, app: shared }) : null;
 
-const app = createApp(db, { ...shared, publicUrl: config.publicUrl, isAppOrigin: tenants?.isOrigin });
+const app = createApp(db, { ...shared, publicUrl: config.publicUrl, isAppOrigin: tenants?.isOrigin, churchUrl: tenants ? config.tenantUrl : undefined });
 
 if (config.adminDir) mountAdmin(app, config.adminDir, { redirectRoot: !config.webDir });
 if (config.webDir) mountWeb(app, config.webDir);

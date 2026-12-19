@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { gunzipSync } from "node:zlib";
 import * as A from "./accounts";
 import type { Db } from "./db";
+import { mailLang, mails, type Mail, type Mailer } from "./mail";
 import * as S from "./sync";
 
 /** Largest request body we accept, after unpacking (a first upload of a big collection). */
@@ -24,6 +25,14 @@ export interface AppOptions {
    * They authenticate with a bearer token only, never with the cookie. "*" allows any origin.
    */
   appOrigins?: string[];
+  /** sends the e-mails; without it there is no sign-up and no password reset by e-mail */
+  mailer?: Mailer | null;
+  /** address of the server as people open it, for the links in e-mails (no trailing "/") */
+  publicUrl?: string;
+  /** people may create an account themselves (needs mailer and publicUrl) */
+  signup?: boolean;
+  /** shown on the sign-up form */
+  privacyUrl?: string;
 }
 
 /** Failed sign-ins per IP + username: 10 in 15 minutes, then wait. */
@@ -57,6 +66,40 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const throttle = new Throttle();
   // second limit per username alone, in case the client address is not trustworthy
   const userThrottle = new Throttle(50);
+  // e-mails: sign-ups and reset requests per address and hour, wrong links per address
+  const hour = 60 * 60 * 1000;
+  const signupThrottle = new Throttle(10, hour);
+  const forgotThrottle = new Throttle(10, hour);
+  const forgotLoginThrottle = new Throttle(3, hour);
+  const linkThrottle = new Throttle(20);
+
+  const mailer = opts.mailer ?? null;
+  const publicUrl = (opts.publicUrl ?? "").replace(/\/+$/, "");
+  const mailOn = !!mailer && !!publicUrl;
+  const signupOn = mailOn && !!opts.signup;
+  const link = (route: string, token?: string) => `${publicUrl}/admin/#/${route}${token ? `?token=${token}` : ""}`;
+  // sent in the background: the answer must not wait for SMTP (nor tell by its timing whether a mail went out)
+  const send = (to: string, m: Omit<Mail, "to">) => {
+    if (!mailer) return;
+    void mailer.send({ to, ...m }).catch((e: unknown) => console.error(`mail to ${to} failed:`, e));
+  };
+  const ipOf = (c: Context) => c.req.header("x-real-ip") ?? "local";
+  /** Counts every attempt; too many → 429. */
+  const limit = (t: Throttle, key: string) => {
+    if (t.blocked(key)) throw new A.AccountError("tooManyAttempts", 429);
+    t.fail(key);
+  };
+  /** Wrong or expired links count against the address. */
+  const withLink = async <T>(c: Context, fn: () => T | Promise<T>): Promise<T> => {
+    const key = ipOf(c);
+    if (linkThrottle.blocked(key)) throw new A.AccountError("tooManyAttempts", 429);
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof A.AccountError && (e.code === "invalidLink" || e.code === "linkExpired")) linkThrottle.fail(key);
+      throw e;
+    }
+  };
 
   const isHttps = (c: Context) => {
     if (opts.secureCookies === "always") return true;
@@ -170,7 +213,75 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // ---------------------------------------------------------------- public
 
   // the app checks a server address with this ("service" tells it is really BibleZ)
-  app.get("/api/health", (c) => c.json({ ok: true, service: "biblez", api: 1 }));
+  // and what it offers: sign-up, "forgot password"
+  app.get("/api/health", (c) =>
+    c.json({ ok: true, service: "biblez", api: 1, signup: signupOn, passwordReset: mailOn, privacyUrl: signupOn ? opts.privacyUrl || null : null }),
+  );
+
+  // Self sign-up. The answer is the same whether or not the address has an account already.
+  app.post("/api/auth/signup", async (c) => {
+    if (!signupOn) throw new A.AccountError("signupDisabled", 403);
+    const b = await body(c);
+    limit(signupThrottle, ipOf(c));
+    const lang = mailLang(b.lang);
+    const r = await A.signUp(db, b);
+    const confirm = (l: A.EmailLink) =>
+      send(l.email, mails.confirm(lang, { name: l.user.displayName, username: l.user.username, url: link("confirm", l.token), hours: A.VERIFY_HOURS }));
+    if (r.kind === "exists") {
+      const confirmed = r.users.filter((u) => u.status !== "unconfirmed").map((u) => u.username);
+      if (confirmed.length) send(r.email, mails.exists(lang, { usernames: confirmed, forgotUrl: link("forgot") }));
+      r.resend.forEach(confirm);
+    } else confirm(r.link);
+    return c.json({ ok: true });
+  });
+
+  // a new confirmation mail, for someone who knows the password
+  app.post("/api/auth/resend", async (c) => {
+    if (!mailOn) throw new A.AccountError("signupDisabled", 403);
+    const b = await body(c);
+    const key = clientKey(c, b.username);
+    if (throttle.blocked(key) || userThrottle.blocked(userKey(b.username))) throw new A.AccountError("tooManyAttempts", 429);
+    limit(signupThrottle, ipOf(c));
+    let l: A.EmailLink | null;
+    try {
+      l = await A.resendConfirmation(db, b.username, b.password);
+    } catch (e) {
+      if (e instanceof A.AccountError && e.code === "wrongCredentials") {
+        throttle.fail(key);
+        userThrottle.fail(userKey(b.username));
+      }
+      throw e;
+    }
+    if (l) send(l.email, mails.confirm(mailLang(b.lang), { name: l.user.displayName, username: l.user.username, url: link("confirm", l.token), hours: A.VERIFY_HOURS }));
+    return c.json({ ok: true });
+  });
+
+  // the link in the confirmation mail (opened in the dashboard, which posts the token)
+  app.post("/api/auth/confirm", async (c) => {
+    const b = await body(c);
+    const u = await withLink(c, () => A.confirmEmail(db, b.token));
+    return c.json({ user: { username: u.username, displayName: u.displayName } });
+  });
+
+  // "forgot password": always the same answer
+  app.post("/api/auth/forgot", async (c) => {
+    if (!mailOn) throw new A.AccountError("passwordResetDisabled", 403);
+    const b = await body(c);
+    const login = typeof b.login === "string" ? b.login.trim().toLowerCase() : "";
+    limit(forgotThrottle, ipOf(c));
+    limit(forgotLoginThrottle, login);
+    const lang = mailLang(b.lang);
+    for (const l of A.requestPasswordReset(db, login))
+      send(l.email, mails.reset(lang, { name: l.user.displayName, username: l.user.username, url: link("reset", l.token), hours: A.RESET_HOURS }));
+    return c.json({ ok: true });
+  });
+
+  // the link in the reset mail: new password, signed in right away
+  app.post("/api/auth/reset", async (c) => {
+    const b = await body(c);
+    const s = await withLink(c, () => A.resetPassword(db, b.token, b.password, deviceName(c, b)));
+    return giveSession(c, s, wantsToken(b));
+  });
 
   app.post("/api/auth/login", async (c) => {
     const b = await body(c);
@@ -235,6 +346,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.patch("/api/admin/users/:id", async (c) => c.json({ user: A.updateUser(db, actor(c), c.req.param("id"), await body(c)) }));
   app.post("/api/admin/users/:id/reset", (c) => c.json(A.resetAccess(db, actor(c), c.req.param("id"))));
   app.post("/api/admin/users/:id/disable", (c) => c.json({ user: A.setDisabled(db, actor(c), c.req.param("id"), true) }));
+  app.post("/api/admin/users/:id/confirm", (c) => c.json({ user: A.confirmSignup(db, actor(c), c.req.param("id")) }));
   app.post("/api/admin/users/:id/enable", (c) => c.json({ user: A.setDisabled(db, actor(c), c.req.param("id"), false) }));
   app.delete("/api/admin/users/:id", (c) => {
     A.deleteUser(db, actor(c), c.req.param("id"));

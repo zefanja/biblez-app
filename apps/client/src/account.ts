@@ -130,6 +130,50 @@ export async function setUp(serverInput: string, username: string, code: string,
   return store(server, r);
 }
 
+/** What a server offers without an account; null if no BibleZ server answers. */
+export interface ServerInfo {
+  signup: boolean;
+  passwordReset: boolean;
+  privacyUrl: string | null;
+}
+
+export async function serverInfo(serverInput: string, timeoutMs = 4000): Promise<ServerInfo | null> {
+  const server = normalizeServer(serverInput);
+  if (!server) return null;
+  try {
+    const r = await call<Partial<ServerInfo> & { service?: string }>(server, "/health", { timeoutMs });
+    if (r.service !== "biblez") return null;
+    return { signup: r.signup === true, passwordReset: r.passwordReset === true, privacyUrl: typeof r.privacyUrl === "string" ? r.privacyUrl : null };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Self sign-up (where the server allows it). The server sends a confirmation link by e-mail;
+ * signing in works once it is opened.
+ */
+export async function signUp(
+  serverInput: string,
+  data: { username: string; displayName: string; email: string; password: string; adult: boolean; lang: string },
+): Promise<void> {
+  const server = normalizeServer(serverInput);
+  await requireServer(server);
+  await call(server, "/auth/signup", { body: data });
+}
+
+/** Another confirmation mail for a sign-up that is not confirmed yet. */
+export async function resendConfirmation(serverInput: string, username: string, password: string, lang: string): Promise<void> {
+  await call(normalizeServer(serverInput), "/auth/resend", { body: { username, password, lang } });
+}
+
+/** "Forgot password": the server mails a link (it opens the server's page for a new password). */
+export async function requestPasswordReset(serverInput: string, login: string, lang: string): Promise<void> {
+  const server = normalizeServer(serverInput);
+  await requireServer(server);
+  await call(server, "/auth/forgot", { body: { login, lang } });
+}
+
 /**
  * Signs out on this device; the learning data stays. Works offline (the token is dropped locally).
  * Changes keep being noted, so signing in again with the same account sends only those.

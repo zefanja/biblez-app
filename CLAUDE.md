@@ -60,8 +60,10 @@ scheduling, storage or export.
 - Storage goes through the async `SqlDriver` (native SQLite / sql.js); group related
   writes into one `batch` so they are atomic. Await every promise; deliberate
   fire-and-forget is `void promise` with its own `.catch` (lint enforces the first part).
-- Accounts are created by admins only (no self sign-up). Passwords are never seen by admins:
-  they hand out a one-time setup code. Store only hashes of passwords, codes and session tokens.
+- Accounts are created by admins, or by self sign-up only where the server switches it on
+  (`BIBLEZ_SIGNUP=on` + SMTP): e-mail confirmation required before sign-in, 16+ only, answers never
+  reveal whether an address has an account. Passwords are never seen by admins: they hand out a
+  one-time setup code. Store only hashes of passwords, codes, e-mail link tokens and session tokens.
 - The app must keep working without an account: the account is optional (sync, community
   features). The app authenticates with a bearer token (`client: "app"`), never the cookie; the
   token lives in the `meta` table and never goes into backups.

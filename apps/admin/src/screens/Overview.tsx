@@ -60,6 +60,12 @@ export function Overview() {
               <a href="#/people?status=pending">{t("showThem")}</a>
             </div>
           )}
+          {data.unconfirmed > 0 && (
+            <div className="note">
+              <span>{t("hintUnconfirmed", { n: data.unconfirmed })}</span>
+              <a href="#/people?status=unconfirmed">{t("showThem")}</a>
+            </div>
+          )}
           {data.withoutGroup > 0 && data.groups > 0 && (
             <div className="note">
               <span>{t("hintWithoutGroup", { n: data.withoutGroup })}</span>

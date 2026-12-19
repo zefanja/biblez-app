@@ -35,7 +35,7 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E22 | Dunkelmodus, Schriftgröße | **In v1** |
 | E23 | Übersichtstabelle | **Entfällt** (keine Option beim Anlegen; Card 3 wird nie erzeugt) |
 | E24 | Noch gesperrte Stufen im Export | als **neue** Karten (Anki führt sie nach seinen eigenen Regeln ein) |
-| E25 | Konten | **Nur manuell** durch Admins angelegt, keine Selbstregistrierung; die App bleibt ohne Konto nutzbar (15) |
+| E25 | Konten | Admins legen Konten an; **optional Selbstregistrierung** mit E-Mail-Bestätigung (ab 16, pro Server einschaltbar, Standard aus; Stand 2026-12-19). Die App bleibt ohne Konto nutzbar (15) |
 | E26 | Verwaltung | **Dashboard wie in Gemeinden:** Personen, Gruppen mit Leitung/Mitglied, Admins; selbst gehostet (15) |
 | E27 | iOS-Geschäftsmodell | **Nur iOS:** kostenloser Download, **14 Tage Testzeit** ab dem von Apple signierten Download-Datum, danach **einmaliger In-App-Kauf „Vollversion“** (`de.biblez.app.full`, geplant 6,99 €; deckt die jährliche Apple-Gebühr). Gesperrt sind dann nur Lernen, Rezitieren, Einprägen, Abhören und neue Verse; Lesen, Fortschritt, Export und Sync bleiben frei. Fehler bei StoreKit sperren nie. Kein eigener Server, kein Abo. Umsetzung: ENTWICKLUNG.md, „iOS: Testzeit und Vollversion“ |
 
@@ -528,7 +528,10 @@ mit echten Lerndaten überprüfen.
   (Deutschland: unter 16; USA: unter 13). Alternative ohne personenbezogene
   Daten: anonymer Sync-Code oder QR-Code statt E-Mail-Konto.
 - **Konten (15):** Die App selbst bleibt ohne Konto nutzbar. Konten gibt es nur
-  auf einem selbst gehosteten Server der Gemeinde, angelegt von deren Admins.
+  auf einem selbst gehosteten Server der Gemeinde, angelegt von deren Admins oder,
+  wenn der Betreiber es einschaltet, per Selbstregistrierung **nur ab 16 Jahren**
+  (bestätigt per Häkchen; Jüngere weiterhin über einen Admin mit Einwilligung der
+  Eltern). Dafür ist die E-Mail-Adresse Pflicht.
   Gespeichert wird so wenig wie möglich: Name, Benutzername, E-Mail nur optional
   (bei Kindern weglassen), keine Fotos, kein Geburtsdatum. Bei Minderjährigen
   bestätigt der Admin die Einwilligung der Eltern (Zeitpunkt und wer wird
@@ -562,9 +565,13 @@ Zähler), Bibeltext immer in Serifenschrift.
 Erster Baustein für Gruppen (E2) und Sync (E7). Stand 2026-12-12.
 
 **Grundsätze**
-- Konten entstehen **nur manuell**: Ein Admin legt die Person im Dashboard an.
-  Es gibt keine Registrierung, keine Einladungs-Mails, keinen „Passwort
-  vergessen“-Link per E-Mail.
+- Konten legt ein Admin im Dashboard an. **Optional (Stand 2026-12-19):** Hat der
+  Server einen SMTP-Zugang, gibt es „Passwort vergessen“ per E-Mail-Link, und mit
+  `BIBLEZ_SIGNUP=on` können sich Personen ab 16 selbst registrieren: Name,
+  Benutzername, E-Mail, Passwort → Bestätigungslink (48 h) → erst dann Anmeldung.
+  Unbestätigte Registrierungen verfallen. Neue Konten sind Mitglieder ohne Gruppe;
+  Admins sehen sie als „unbestätigt“ und können sie von Hand bestätigen.
+  Einladungs-Mails für von Admins angelegte Konten gibt es (noch) nicht.
 - Der Admin sieht nie ein Passwort. Er bekommt einen **Einrichtungscode**
   (z. B. `K7QM-4XPA-R2VD`, 14 Tage gültig, einmal nutzbar), gibt ihn weiter
   (kopieren oder als Zugangskarte drucken), und die Person wählt damit ihr
@@ -585,7 +592,8 @@ audit_log   (at, actor, action, target, detail)  -- wer hat was geändert
 ```
 
 - Status einer Person ergibt sich: **wartet auf Einrichtung** (noch kein
-  Passwort), **aktiv**, **deaktiviert**.
+  Passwort), **E-Mail unbestätigt** (selbst registriert, Link noch nicht geöffnet),
+  **aktiv**, **deaktiviert**.
 - **Admin** verwaltet alles. **Gruppenadmin** verwaltet die Gruppen, die er
   leitet, und deren Mitglieder (keine anderen Personen, keine Admins).
   **Leitung** einer Gruppe sieht ihre Gruppe (nur lesend). **Mitglied** verwaltet
@@ -600,7 +608,8 @@ löschen) · Gruppen (anlegen, Mitglieder und Rollen) · Protokoll · Mein Konto
 **Anmeldung in der App**
 - Die App bleibt ohne Konto voll nutzbar; nichts fragt nach einer Anmeldung.
   Das Konto steht unter Einstellungen → Konto und ist ausdrücklich „optional“.
-- Anmelden mit Benutzername + Passwort oder erstmals mit dem Einrichtungscode.
+- Anmelden mit Benutzername + Passwort oder erstmals mit dem Einrichtungscode;
+  wo der Server es anbietet, auch „Neues Konto erstellen“ und „Passwort vergessen?“.
   Die Server-Adresse ist in der Web-App schon eingetragen, in den nativen Apps
   gibt man sie ein.
 - Abmelden lässt alle Lerndaten auf dem Gerät. Setzt die Gemeinde den Zugang

@@ -25,7 +25,9 @@ const base = `http://localhost:${port}`;
 
 // the first start of an empty database prints the admin's setup code
 const server = spawn("node", ["--no-warnings", join(root, "apps/server/dist/main.js")], {
-  env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", BIBLEZ_DB: join(dataDir, "biblez.db"), BIBLEZ_ADMIN_DIR: join(root, "apps/admin/dist") },
+  env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", BIBLEZ_DB: join(dataDir, "biblez.db"), BIBLEZ_ADMIN_DIR: join(root, "apps/admin/dist"),
+    // self sign-up on; e-mails go to the log, where the test picks up the links
+    BIBLEZ_SIGNUP: "on", BIBLEZ_SMTP_URL: "log", BIBLEZ_PUBLIC_URL: base },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let out = "";
@@ -44,10 +46,20 @@ await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && !/status of (401|409)/.test(m.text()) && errors.push(m.text()));
+page.on("console", (m) => m.type() === "error" && !/status of (400|401|403|409)/.test(m.text()) && errors.push(m.text()));
 const shot = async (name, p = page) => shots && p.screenshot({ path: `${shots}/${name}.png` });
 const step = (msg) => console.log("✓", msg);
 const dialog = () => page.locator("dialog[open]");
+/** The newest link of this kind in an e-mail the server printed. */
+const mailLink = async (route) => {
+  const re = new RegExp(`${base}/admin/#/${route}\\?token=[\\w-]+`, "g");
+  for (let i = 0; i < 50; i++) {
+    const all = out.match(re);
+    if (all) return all[all.length - 1];
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`no ${route} link in the server log`);
+};
 
 try {
   // ------------------------------------------------------------ first admin
@@ -223,6 +235,59 @@ try {
   await page.getByText("Dieses Konto verwalten die Admins.").waitFor();
   await shot("09-groupadmin-self");
   step("group admin manages their group and its people, nothing else");
+
+  // ------------------------------------------------------------ self sign-up with e-mail confirmation
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await page.getByRole("link", { name: "Neues Konto erstellen" }).click();
+  await page.getByRole("heading", { name: "Konto erstellen" }).waitFor();
+  await page.getByLabel("Name", { exact: true }).fill("Sarah Selbst");
+  if ((await page.getByLabel("Benutzername").inputValue()) !== "sarah.selbst") throw new Error("user name not suggested");
+  await page.getByLabel("E-Mail").fill("sarah@example.org");
+  await page.getByLabel("Passwort", { exact: true }).fill("sarahs-passwort");
+  await page.getByLabel("Passwort wiederholen").fill("sarahs-passwort");
+  await page.getByLabel("Ich bin mindestens 16 Jahre alt.").check();
+  await shot("11-signup");
+  await page.getByRole("button", { name: "Konto erstellen" }).click();
+  await page.getByRole("heading", { name: "Schau in dein Postfach" }).waitFor();
+  await page.getByText("sarah@example.org").waitFor();
+  const confirmUrl = await mailLink("confirm");
+
+  await page.getByRole("link", { name: "Zur Anmeldung" }).click();
+  await page.getByLabel("Benutzername").fill("sarah.selbst");
+  await page.getByLabel("Passwort").fill("sarahs-passwort");
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByText("Bitte bestätige zuerst deine E-Mail-Adresse").waitFor();
+  await page.getByRole("button", { name: "Bestätigungs-E-Mail noch einmal senden" }).click();
+  await page.getByText("Wir haben dir eine neue E-Mail geschickt.").waitFor();
+  const confirmUrl2 = await mailLink("confirm");
+  if (confirmUrl2 === confirmUrl) throw new Error("no new confirmation link");
+  step("sign-up: mail sent, sign-in waits for the confirmation, resend works");
+
+  await page.goto(confirmUrl);
+  await page.getByText("Dieser Link ist ungültig oder wurde schon benutzt.").waitFor();
+  await page.goto(confirmUrl2);
+  await page.getByRole("heading", { name: "E-Mail-Adresse bestätigt" }).waitFor();
+  await shot("12-confirmed");
+  await page.getByRole("link", { name: "Zur Anmeldung" }).click();
+  if ((await page.getByLabel("Benutzername").inputValue()) !== "sarah.selbst") throw new Error("user name not filled in");
+  await page.getByLabel("Passwort").fill("sarahs-passwort");
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByRole("heading", { name: "Mein Konto" }).waitFor();
+  step("confirmation link (only the newest works) → sign-in");
+
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await page.getByRole("link", { name: "Passwort vergessen?" }).click();
+  await page.getByLabel("Benutzername oder E-Mail").fill("SARAH@example.org");
+  await page.getByRole("button", { name: "Link senden" }).click();
+  await page.getByRole("heading", { name: "Schau in dein Postfach" }).waitFor();
+  await page.goto(await mailLink("reset"));
+  await page.getByRole("heading", { name: "Neues Passwort" }).waitFor();
+  await page.getByLabel("Neues Passwort").fill("sarahs-neues-passwort");
+  await page.getByLabel("Passwort wiederholen").fill("sarahs-neues-passwort");
+  await page.getByRole("button", { name: "Passwort speichern" }).click();
+  await page.getByRole("heading", { name: "Mein Konto" }).waitFor();
+  await page.getByText("Neues Passwort gespeichert.").waitFor();
+  step("forgot password: link by e-mail → new password → signed in");
 
   // ------------------------------------------------------------ phone + English
   const phone = await ctx.newPage();

@@ -2,13 +2,15 @@
 
 export type Role = "admin" | "groupadmin" | "member";
 export type GroupRole = "leader" | "member";
-export type Status = "pending" | "active" | "disabled";
+export type Status = "pending" | "unconfirmed" | "active" | "disabled";
 
 export interface User {
   id: string;
   username: string;
   displayName: string;
   email: string | null;
+  emailVerifiedAt: number | null;
+  selfSignup: boolean;
   role: Role;
   status: Status;
   minor: boolean;
@@ -62,6 +64,7 @@ export interface Overview {
   people: number;
   active: number;
   pending: number;
+  unconfirmed: number;
   disabled: number;
   admins: number;
   groupadmins: number;
@@ -115,7 +118,29 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return json as T;
 }
 
+/** What the server offers without an account (GET /api/health). */
+export interface ServerInfo {
+  signup: boolean;
+  passwordReset: boolean;
+  privacyUrl: string | null;
+}
+
+export interface SignUp {
+  username: string;
+  displayName: string;
+  email: string;
+  password: string;
+  adult: boolean;
+  lang: string;
+}
+
 export const api = {
+  health: () => call<ServerInfo>("GET", "/health"),
+  signup: (data: SignUp) => call<{ ok: true }>("POST", "/auth/signup", data),
+  resend: (username: string, password: string, lang: string) => call<{ ok: true }>("POST", "/auth/resend", { username, password, lang }),
+  confirmEmail: (token: string) => call<{ user: { username: string; displayName: string } }>("POST", "/auth/confirm", { token }),
+  forgot: (login: string, lang: string) => call<{ ok: true }>("POST", "/auth/forgot", { login, lang }),
+  resetPassword: (token: string, password: string) => call<{ user: User }>("POST", "/auth/reset", { token, password }),
   me: () => call<{ user: User; leads: Group[] }>("GET", "/me"),
   login: (username: string, password: string) => call<{ user: User }>("POST", "/auth/login", { username, password }),
   setup: (username: string, code: string, password: string) => call<{ user: User }>("POST", "/auth/setup", { username, code, password }),
@@ -134,6 +159,7 @@ export const api = {
   updateUser: (id: string, data: Record<string, unknown>) => call<{ user: User }>("PATCH", `/admin/users/${id}`, data),
   resetAccess: (id: string) => call<Access>("POST", `/admin/users/${id}/reset`),
   disable: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/disable`),
+  confirmSignup: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/confirm`),
   enable: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/enable`),
   deleteUser: (id: string) => call<{ ok: true }>("DELETE", `/admin/users/${id}`),
 

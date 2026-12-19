@@ -20,14 +20,15 @@ try {
     const r = resetAccess(db, null, row.id);
     console.log(`Zugang von "${r.user.username}" zurückgesetzt. Einrichtungscode: ${r.setupCode} (bis ${until(r.setupExpiresAt)})`);
   } else if (cmd === "list") {
-    for (const u of db.prepare("SELECT username, display_name, role, disabled_at, password_hash IS NOT NULL AS active FROM user ORDER BY username").all() as {
+    for (const u of db.prepare("SELECT username, display_name, role, disabled_at, password_hash IS NOT NULL AS active, signup FROM user ORDER BY username").all() as {
       username: string;
       display_name: string;
       role: string;
       disabled_at: number | null;
       active: number;
+      signup: string | null;
     }[])
-      console.log(`${u.username.padEnd(24)} ${u.role.padEnd(10)} ${u.disabled_at ? "deaktiviert" : u.active ? "aktiv" : "wartet"}  ${u.display_name}`);
+      console.log(`${u.username.padEnd(24)} ${u.role.padEnd(10)} ${u.disabled_at ? "deaktiviert" : u.signup === "pending" ? "unbestätigt" : u.active ? "aktiv" : "wartet"}  ${u.display_name}`);
   } else {
     console.log("Befehle: create-admin <benutzername> [anzeigename] · reset <benutzername> · list");
     process.exitCode = 1;

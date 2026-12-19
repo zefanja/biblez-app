@@ -1,0 +1,254 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { bootstrapAdmin, VERIFY_HOURS } from "../src/accounts";
+import { createApp } from "../src/app";
+import { openDb, type Db } from "../src/db";
+import type { Mail } from "../src/mail";
+
+let db: Db;
+let app: ReturnType<typeof createApp>;
+let outbox: Mail[];
+
+const BASE = "https://biblez.example.org";
+
+function make(opts: { signup?: boolean; mail?: boolean } = {}) {
+  outbox = [];
+  const mailer = { send: (m: Mail) => (outbox.push(m), Promise.resolve()) };
+  app = createApp(db, { mailer: opts.mail === false ? null : mailer, publicUrl: BASE, signup: opts.signup ?? true });
+}
+
+function client() {
+  let cookie = "";
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await app.request(path, {
+      method,
+      headers: { ...(method !== "GET" ? { "content-type": "application/json" } : {}), ...(cookie ? { cookie } : {}) },
+      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+    });
+    const set = res.headers.get("set-cookie");
+    if (set) cookie = set.split(";")[0]!.endsWith("=") ? "" : set.split(";")[0]!;
+    return { status: res.status, json: (await res.json()) as any };
+  };
+  return { get: (p: string) => call("GET", p), post: (p: string, b?: unknown) => call("POST", p, b), patch: (p: string, b: unknown) => call("PATCH", p, b) };
+}
+
+/** The token from the last mail's link (…/admin/#/confirm?token=…). */
+function tokenFrom(mail: Mail | undefined, route: string): string {
+  const m = mail?.text.match(new RegExp(`${BASE}/admin/#/${route}\\?token=([\\w-]+)`));
+  if (!m) throw new Error(`no ${route} link in ${mail?.text}`);
+  return m[1]!;
+}
+
+const anna = { username: "anna", displayName: "Anna Beispiel", email: "Anna@Example.org", password: "geheim-genug", adult: true };
+
+async function signedInAdmin() {
+  const boot = bootstrapAdmin(db)!;
+  const c = client();
+  expect((await c.post("/api/auth/setup", { username: "admin", code: boot.setupCode, password: "admin-passwort" })).status).toBe(200);
+  return c;
+}
+
+beforeEach(() => {
+  db = openDb(":memory:");
+  make();
+});
+
+describe("self sign-up", () => {
+  it("is off unless switched on and mail is set up; /health tells the clients", async () => {
+    const c = client();
+    expect((await c.get("/api/health")).json).toMatchObject({ signup: true, passwordReset: true });
+    make({ signup: false });
+    expect((await client().get("/api/health")).json).toMatchObject({ signup: false, passwordReset: true });
+    expect((await client().post("/api/auth/signup", anna)).json.error).toBe("signupDisabled");
+    make({ signup: true, mail: false });
+    expect((await client().get("/api/health")).json).toMatchObject({ signup: false, passwordReset: false });
+    expect((await client().post("/api/auth/signup", anna)).json.error).toBe("signupDisabled");
+    expect((await client().post("/api/auth/forgot", { login: "anna" })).json.error).toBe("passwordResetDisabled");
+  });
+
+  it("sign up → mail → confirm → sign in", async () => {
+    const c = client();
+    const r = await c.post("/api/auth/signup", { ...anna, lang: "en" });
+    expect(r).toEqual({ status: 200, json: { ok: true } });
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]!.to).toBe("Anna@Example.org");
+    expect(outbox[0]!.subject).toContain("confirm");
+
+    // not before the address is confirmed
+    expect((await c.post("/api/auth/login", { username: "anna", password: "geheim-genug" })).json.error).toBe("emailNotConfirmed");
+    // a wrong password still says "wrong", not "unconfirmed"
+    expect((await c.post("/api/auth/login", { username: "anna", password: "falsch-falsch" })).json.error).toBe("wrongCredentials");
+
+    const token = tokenFrom(outbox[0], "confirm");
+    expect((await c.post("/api/auth/confirm", { token: "nope" })).json.error).toBe("invalidLink");
+    const ok = await c.post("/api/auth/confirm", { token });
+    expect(ok.json).toEqual({ user: { username: "anna", displayName: "Anna Beispiel" } });
+    // a link works once
+    expect((await c.post("/api/auth/confirm", { token })).json.error).toBe("invalidLink");
+
+    const login = await c.post("/api/auth/login", { username: "anna", password: "geheim-genug", client: "app" });
+    expect(login.status).toBe(200);
+    expect(login.json.user).toMatchObject({ username: "anna", role: "member", status: "active", selfSignup: true });
+    expect(login.json.user.emailVerifiedAt).toBeGreaterThan(0);
+    // only the hash of the link is stored
+    expect(JSON.stringify(db.prepare("SELECT * FROM email_token").all())).not.toContain(token);
+  });
+
+  it("checks the input, the age and the user name", async () => {
+    const c = client();
+    expect((await c.post("/api/auth/signup", { ...anna, adult: false })).json.error).toBe("adultRequired");
+    expect((await c.post("/api/auth/signup", { ...anna, email: "" })).json.error).toBe("invalidEmail");
+    expect((await c.post("/api/auth/signup", { ...anna, email: "kein-at" })).json.error).toBe("invalidEmail");
+    expect((await c.post("/api/auth/signup", { ...anna, password: "kurz" })).json.error).toBe("passwordTooShort");
+    expect((await c.post("/api/auth/signup", { ...anna, username: "ä" })).json.error).toBe("invalidUsername");
+    expect((await c.post("/api/auth/signup", { ...anna, displayName: " " })).json.error).toBe("invalidDisplayName");
+    expect(outbox).toHaveLength(0);
+    await signedInAdmin();
+    const taken = await c.post("/api/auth/signup", { ...anna, username: "Admin" });
+    expect(taken).toMatchObject({ status: 409, json: { error: "usernameTaken" } });
+  });
+
+  it("an address with an account gets a note instead, and the answer looks the same", async () => {
+    const admin = await signedInAdmin();
+    await admin.post("/api/admin/users", { username: "berta", displayName: "Berta", email: "anna@example.org" });
+    const r = await client().post("/api/auth/signup", anna);
+    expect(r).toEqual({ status: 200, json: { ok: true } });
+    expect(db.prepare("SELECT 1 FROM user WHERE username = 'anna'").get()).toBeUndefined();
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]!.text).toContain("berta");
+    expect(outbox[0]!.text).toContain(`${BASE}/admin/#/forgot`);
+  });
+
+  it("signing up again with the same name and address sends a new link; the old one stops working", async () => {
+    const c = client();
+    await c.post("/api/auth/signup", anna);
+    await c.post("/api/auth/signup", { ...anna, password: "anderes-passwort" });
+    expect(outbox).toHaveLength(2);
+    expect((await c.post("/api/auth/confirm", { token: tokenFrom(outbox[0], "confirm") })).json.error).toBe("invalidLink");
+    expect((await c.post("/api/auth/confirm", { token: tokenFrom(outbox[1], "confirm") })).status).toBe(200);
+    // the first password stays (nobody can take over a sign-up by knowing name and address)
+    expect((await c.post("/api/auth/login", { username: "anna", password: "anderes-passwort" })).status).toBe(401);
+    expect((await c.post("/api/auth/login", { username: "anna", password: "geheim-genug" })).status).toBe(200);
+    // the same name with another address is taken
+    expect((await c.post("/api/auth/signup", { ...anna, username: "anna", email: "x@example.org" })).json.error).toBe("usernameTaken");
+  });
+
+  it("resend needs the password", async () => {
+    const c = client();
+    await c.post("/api/auth/signup", anna);
+    expect((await c.post("/api/auth/resend", { username: "anna", password: "falsch-falsch" })).json.error).toBe("wrongCredentials");
+    expect(outbox).toHaveLength(1);
+    expect((await c.post("/api/auth/resend", { username: "anna", password: "geheim-genug" })).json).toEqual({ ok: true });
+    expect(outbox).toHaveLength(2);
+    expect((await c.post("/api/auth/confirm", { token: tokenFrom(outbox[1], "confirm") })).status).toBe(200);
+    // confirmed: nothing more to send
+    expect((await c.post("/api/auth/resend", { username: "anna", password: "geheim-genug" })).json).toEqual({ ok: true });
+    expect(outbox).toHaveLength(2);
+  });
+
+  it("unconfirmed sign-ups expire and free the user name", async () => {
+    const c = client();
+    await c.post("/api/auth/signup", anna);
+    const token = tokenFrom(outbox[0], "confirm");
+    vi.useFakeTimers({ now: Date.now() + (VERIFY_HOURS + 1) * 3_600_000, toFake: ["Date"] });
+    try {
+      expect((await c.post("/api/auth/confirm", { token })).json.error).toBe("linkExpired");
+      await c.post("/api/auth/signup", { ...anna, email: "neu@example.org" });
+      expect((db.prepare("SELECT email FROM user WHERE username = 'anna'").get() as { email: string }).email).toBe("neu@example.org");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("admins see unconfirmed sign-ups and can confirm them by hand", async () => {
+    const admin = await signedInAdmin();
+    await client().post("/api/auth/signup", anna);
+    const list = await admin.get("/api/admin/users?status=unconfirmed");
+    expect(list.json.users.map((u: { username: string }) => u.username)).toEqual(["anna"]);
+    expect((await admin.get("/api/admin/overview")).json).toMatchObject({ people: 2, active: 1, unconfirmed: 1 });
+    const id = list.json.users[0].id as string;
+    expect((await admin.post(`/api/admin/users/${id}/confirm`)).json.user.status).toBe("active");
+    expect((await admin.post(`/api/admin/users/${id}/confirm`)).json.error).toBe("notUnconfirmed");
+    expect((await client().post("/api/auth/login", { username: "anna", password: "geheim-genug" })).status).toBe(200);
+    const actions = (await admin.get("/api/admin/audit")).json.entries.map((e: { action: string }) => e.action);
+    expect(actions).toEqual(expect.arrayContaining(["user.signup", "user.confirmByAdmin"]));
+  });
+});
+
+describe("forgot password", () => {
+  async function confirmedAnna() {
+    const c = client();
+    await c.post("/api/auth/signup", anna);
+    await c.post("/api/auth/confirm", { token: tokenFrom(outbox[0], "confirm") });
+    outbox = [];
+    return c;
+  }
+
+  it("link by user name or address → new password, other devices signed out", async () => {
+    const c = await confirmedAnna();
+    const other = client();
+    const old = await other.post("/api/auth/login", { username: "anna", password: "geheim-genug", client: "app" });
+    const oldToken = old.json.token as string;
+
+    expect((await c.post("/api/auth/forgot", { login: "ANNA@example.org", lang: "de" })).json).toEqual({ ok: true });
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]!.subject).toContain("Passwort");
+    const token = tokenFrom(outbox[0], "reset");
+
+    expect((await c.post("/api/auth/reset", { token, password: "kurz" })).json.error).toBe("passwordTooShort");
+    const r = await c.post("/api/auth/reset", { token, password: "ganz-neu-123", client: "app" });
+    expect(r.status).toBe(200);
+    expect(r.json.token).toBeTruthy();
+    expect((await c.post("/api/auth/reset", { token, password: "ganz-neu-456" })).json.error).toBe("invalidLink");
+
+    const me = await app.request("/api/me", { headers: { authorization: `Bearer ${oldToken}` } });
+    expect(me.status).toBe(401);
+    expect((await client().post("/api/auth/login", { username: "anna", password: "geheim-genug" })).status).toBe(401);
+    expect((await client().post("/api/auth/login", { username: "anna", password: "ganz-neu-123" })).status).toBe(200);
+  });
+
+  it("says nothing about whether an account exists", async () => {
+    await confirmedAnna();
+    const c = client();
+    expect((await c.post("/api/auth/forgot", { login: "niemand@example.org" })).json).toEqual({ ok: true });
+    expect((await c.post("/api/auth/forgot", { login: "niemand" })).json).toEqual({ ok: true });
+    expect(outbox).toHaveLength(0);
+  });
+
+  it("works for accounts an admin created with an address, and ends a pending setup code", async () => {
+    const admin = await signedInAdmin();
+    const created = await admin.post("/api/admin/users", { username: "carl", displayName: "Carl", email: "carl@example.org" });
+    await client().post("/api/auth/forgot", { login: "carl" });
+    const r = await client().post("/api/auth/reset", { token: tokenFrom(outbox[0], "reset"), password: "carls-passwort" });
+    expect(r.json.user).toMatchObject({ username: "carl", status: "active" });
+    expect((await client().post("/api/auth/setup", { username: "carl", code: created.json.setupCode, password: "noch-eins-1" })).json.error).toBe(
+      "wrongSetupCode",
+    );
+  });
+
+  it("a link to an old address stops working when the address changes", async () => {
+    const admin = await signedInAdmin();
+    await confirmedAnna();
+    await client().post("/api/auth/forgot", { login: "anna" });
+    const id = (db.prepare("SELECT id FROM user WHERE username = 'anna'").get() as { id: string }).id;
+    const upd = await admin.patch(`/api/admin/users/${id}`, { email: "anna.neu@example.org" });
+    expect(upd.json.user).toMatchObject({ email: "anna.neu@example.org", emailVerifiedAt: null, status: "active" });
+    expect((await client().post("/api/auth/reset", { token: tokenFrom(outbox[0], "reset"), password: "ganz-neu-123" })).json.error).toBe("invalidLink");
+  });
+
+  it("disabled accounts get no link", async () => {
+    const admin = await signedInAdmin();
+    await confirmedAnna();
+    const id = (db.prepare("SELECT id FROM user WHERE username = 'anna'").get() as { id: string }).id;
+    await admin.post(`/api/admin/users/${id}/disable`);
+    await client().post("/api/auth/forgot", { login: "anna" });
+    expect(outbox).toHaveLength(0);
+  });
+
+  it("limits requests per account", async () => {
+    await confirmedAnna();
+    const c = client();
+    for (let i = 0; i < 3; i++) expect((await c.post("/api/auth/forgot", { login: "anna" })).status).toBe(200);
+    expect((await c.post("/api/auth/forgot", { login: "anna" })).json.error).toBe("tooManyAttempts");
+    expect(outbox).toHaveLength(3);
+  });
+});

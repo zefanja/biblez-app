@@ -46,7 +46,7 @@ export function Logo() {
 
 export function StatusBadge({ status }: { status: Status }) {
   const t = useT();
-  const text = { pending: t("statusPending"), active: t("statusActive"), disabled: t("statusDisabled") }[status];
+  const text = { pending: t("statusPending"), unconfirmed: t("statusUnconfirmed"), active: t("statusActive"), disabled: t("statusDisabled") }[status];
   return <span className={`badge status-${status}`}>{text}</span>;
 }
 

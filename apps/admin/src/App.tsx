@@ -4,7 +4,7 @@ import { setLang, useLang, useT } from "./i18n";
 import { Account } from "./screens/Account";
 import { Activity } from "./screens/Activity";
 import { GroupDetailScreen, Groups } from "./screens/Groups";
-import { Login, Setup } from "./screens/Login";
+import { ConfirmEmail, Forgot, Login, ResetPassword, Setup, SignUp } from "./screens/Login";
 import { Overview } from "./screens/Overview";
 import { People } from "./screens/People";
 import { PersonScreen } from "./screens/Person";
@@ -69,8 +69,18 @@ export function App() {
     if (state !== undefined) hideSplash();
   }, [state]);
 
+  // a message for after a page change (e.g. "password changed" after the reset link)
+  useEffect(() => {
+    const msg = state ? sessionStorage.getItem(TOAST_KEY) : null;
+    if (!msg) return;
+    sessionStorage.removeItem(TOAST_KEY);
+    setToast(msg);
+  }, [state]);
+
+  const { parts } = useRoute();
   if (state === undefined) return null;
-  if (state === null) return <SignedOut onSignedIn={refresh} />;
+  // links from e-mails work whether or not someone is signed in on this browser
+  if (state === null || parts[0] === "confirm" || parts[0] === "reset") return <SignedOut onSignedIn={refresh} />;
   return (
     <Session.Provider value={{ ...state, refresh, toast: setToast }}>
       <Shell />
@@ -79,8 +89,17 @@ export function App() {
   );
 }
 
+export const TOAST_KEY = "biblez-admin-toast";
+
 function SignedOut({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const { parts } = useRoute();
+  const screens: Record<string, ReactNode> = {
+    setup: <Setup onDone={onSignedIn} />,
+    signup: <SignUp />,
+    confirm: <ConfirmEmail />,
+    forgot: <Forgot />,
+    reset: <ResetPassword onDone={onSignedIn} />,
+  };
   return (
     <div className="signed-out">
       <div className="auth-box">
@@ -90,7 +109,7 @@ function SignedOut({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
           <span className="grow" />
           <LangSwitch />
         </div>
-        {parts[0] === "setup" ? <Setup onDone={onSignedIn} /> : <Login onDone={onSignedIn} />}
+        {screens[parts[0] ?? ""] ?? <Login onDone={onSignedIn} />}
       </div>
     </div>
   );
@@ -125,7 +144,7 @@ function Shell() {
   useEffect(() => {
     const allowed = groupAdmin ? ["account", "groups", "people"] : ["account", "groups"];
     if (!admin && !allowed.includes(section)) go(leads.length || groupAdmin ? "groups" : "account", true);
-    if (section === "setup" || section === "login") go("", true);
+    if (["setup", "login", "signup", "forgot"].includes(section)) go("", true);
   }, [admin, groupAdmin, section, leads.length]);
 
   const link = (href: string, icon: Parameters<typeof Icon>[0]["name"], label: string, active: boolean) => (

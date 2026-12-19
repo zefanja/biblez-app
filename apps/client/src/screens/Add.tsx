@@ -1,5 +1,5 @@
 import {
-  bibleserverUrl, DEFAULT_BIBLESERVER, chunkVerse, extractPassage, formatReference, isReference, parseReference, parseVerses, POPULAR_REFERENCES, validateReference,
+  bibleserverUrl, DEFAULT_BIBLESERVER, chunkVerse, findReference, extractPassage, formatReference, isReference, parseReference, parseVerses, POPULAR_REFERENCES, validateReference,
   MAX_RECITE_LINES, MIN_RECITE_LINES, type TranslationInfo, type Verse,
 } from "@biblez/core";
 import { useEffect, useMemo, useState } from "react";
@@ -62,8 +62,9 @@ function useReferenceLookup(input: string, translation: TranslationInfo | undefi
 function BibleserverLink({ input, lang, hint }: { input: string; lang: "de" | "en"; hint?: boolean }) {
   const t = useT();
   const { ui } = useApp();
-  const parsed = useMemo(() => parseReference(input), [input]);
-  if (!isReference(parsed)) return null;
+  // the title of an own text may carry more than the reference ("Römer 8,28–39 (NeÜ)")
+  const parsed = useMemo(() => findReference(input), [input]);
+  if (!parsed) return hint ? <span className="small muted" style={{ lineHeight: 1.45 }}>{t("bibleserverTitleHint")}</span> : null;
   const code = ui.bibleserver?.[lang] ?? DEFAULT_BIBLESERVER[lang];
   return (
     <span className="small muted" style={{ lineHeight: 1.45 }}>
@@ -172,7 +173,7 @@ export function Add() {
               {duplicate ? ` · ${t("alreadyAdded")}` : ""}
             </span>
           )}
-          {lookup.state !== "idle" && <BibleserverLink input={reference} lang={translation?.language ?? ui.lang} />}
+          <BibleserverLink input={reference} lang={translation?.language ?? ui.lang} />
         </>
       ) : (
         <>

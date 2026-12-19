@@ -1,6 +1,7 @@
 // E-mails of the account server: confirmation of a sign-up, password reset.
 // Sent over SMTP (BIBLEZ_SMTP_URL, see docs/DEPLOY.md); "log" prints them instead (development).
 import { createTransport } from "nodemailer";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
 
 export interface Mail {
   to: string;
@@ -22,12 +23,39 @@ export function createMailer(url: string, from: string): Mailer | null {
         return Promise.resolve();
       },
     };
-  const transport = createTransport(url);
+  const transport = createTransport(smtpOptions(url));
   return {
     async send(m) {
       await transport.sendMail({ from, to: m.to, subject: m.subject, text: m.text });
     },
   };
+}
+
+/**
+ * BIBLEZ_SMTP_URL as transport options, read with the WHATWG URL API. Given the string,
+ * nodemailer parses it with the deprecated url.parse() (warning DEP0169 at every start).
+ * Same result as nodemailer's parser: smtps = TLS, user and password URL-decoded, query
+ * values as options (numbers, true/false, tls.* nested).
+ */
+export function smtpOptions(url: string): SMTPTransport.Options {
+  const u = new URL(url);
+  const options: Record<string, unknown> = {};
+  if (u.protocol === "smtp:") options.secure = false;
+  else if (u.protocol === "smtps:") options.secure = true;
+  else if (u.protocol === "direct:") options.direct = true;
+  if (Number(u.port)) options.port = Number(u.port);
+  if (u.hostname) options.host = u.hostname.replace(/^\[(.*)\]$/, "$1");
+  if (u.username || u.password)
+    options.auth = { user: decodeURIComponent(u.username), pass: decodeURIComponent(u.password) };
+  const tls: Record<string, unknown> = {};
+  for (const [key, raw] of u.searchParams) {
+    const value = raw !== "" && !isNaN(Number(raw)) ? Number(raw) : raw === "true" ? true : raw === "false" ? false : raw;
+    const [obj, name] = key.startsWith("tls.") ? [tls, key.slice(4)] : [options, key];
+    if (name.includes(".")) continue;
+    if (!(name in obj)) obj[name] = value;
+  }
+  if (Object.keys(tls).length) options.tls = tls;
+  return options as SMTPTransport.Options;
 }
 
 export type Lang = "de" | "en";

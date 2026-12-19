@@ -75,6 +75,8 @@ chmod 600 ~/biblez/biblez.env
 
 Wichtig für Uberspace:
 
+- Die Shell liest die Datei (`run.sh`): Werte mit Leerzeichen oder `< > $ & ; '` in einfache
+  Anführungszeichen setzen, z. B. `BIBLEZ_MAIL_FROM='BibleZ <biblez@example.org>'`.
 - `HOST=0.0.0.0`: Web-Backends erreichen den Prozess nicht über `127.0.0.1`/`localhost`.
 - `BIBLEZ_SECURE_COOKIES=always`: TLS endet bei Caddy, http wird auf https umgeleitet.
 - `BIBLEZ_IP_HEADER=x-forwarded-for`: Caddy setzt kein `X-Real-IP`. Ohne die Einstellung
@@ -152,10 +154,11 @@ uberspace mail address add biblez@example.org
 In `biblez.env`:
 
 ```
-BIBLEZ_SMTP_URL=smtps://biblez%40example.org:<passwort>@<host>.uberspace.de:465
-BIBLEZ_MAIL_FROM=BibleZ <biblez@example.org>
+BIBLEZ_SMTP_URL='smtps://biblez%40example.org:<passwort>@<host>.uberspace.de:465'
+BIBLEZ_MAIL_FROM='BibleZ <biblez@example.org>'
 ```
 
+Die Anführungszeichen sind nötig (sonst: `syntax error near unexpected token newline`).
 Uberspace 8 prüft den Absender: `BIBLEZ_MAIL_FROM` muss eine Adresse des Asteroiden sein.
 
 ### 8. Prüfen

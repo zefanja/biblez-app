@@ -278,4 +278,47 @@ describe("sync", () => {
     expect((big.body as Uint8Array).length).toBeLessThan(JSON.stringify(req).length / 3);
     expect(JSON.parse(strFromU8(gunzipSync(big.body as Uint8Array)))).toEqual(req);
   });
+  it("a large first download needs few statements, also with children before their parents", async () => {
+    const server = fakeServer();
+    const a = await device();
+    for (let n = 0; n < 6; n++) {
+      const col = createCollection({ title: `Psalm ${n}`, verses: SAMPLES[1]!.verses });
+      await saveCollection(a, col);
+    }
+    await learn(a, 10, Date.UTC(2026, 11, 1));
+    await enableSync(a, "u1", true);
+    await runSync(a, server.send);
+    // the upload sends parents first, so the server's order has them first too
+    const order = [...server.rows.values()].sort((x, y) => x.seq - y.seq).map((r) => r.t);
+    expect(order.indexOf("collection")).toBeLessThan(order.indexOf("segment"));
+    expect(order.lastIndexOf("segment")).toBeLessThan(order.indexOf("card"));
+    expect(order.lastIndexOf("card")).toBeLessThan(order.indexOf("review"));
+    const total = server.rows.size;
+
+    for (const legacy of [false, true]) {
+      // older apps uploaded the tables in alphabetical order: children before parents
+      if (legacy) [...server.rows.values()].sort((x, y) => x.t.localeCompare(y.t) || x.i.localeCompare(y.i)).forEach((r, k) => (r.seq = k + 1));
+      const b = await device();
+      let statements = 0;
+      const counted: SqlDriver = { run: b.run, all: b.all, batch: (s) => ((statements += s.length), b.batch(s)) };
+      await enableSync(counted, "u1", false);
+      statements = 0;
+      const down = await runSync(counted, (req) => server.send(req, 25));
+      expect(down.received).toBe(total);
+      expect(await state(b)).toEqual(await state(a));
+      expect(await b.all("SELECT * FROM sync_inbox")).toEqual([]);
+      // multi-row statements, parked rows retried once at the end (not per row or per page)
+      expect(statements).toBeLessThan(total / 2);
+    }
+
+    // interrupted with rows still parked: the next sync stores them
+    const c = await device();
+    await enableSync(c, "u1", false);
+    let calls = 0;
+    await expect(runSync(c, (req) => (++calls > 3 ? Promise.reject(new Error("offline")) : server.send(req, 25)))).rejects.toThrow("offline");
+    expect((await c.all("SELECT * FROM sync_inbox")).length).toBeGreaterThan(0);
+    await runSync(c, (req) => server.send(req, 25));
+    expect(await state(c)).toEqual(await state(a));
+    expect(await c.all("SELECT * FROM sync_inbox")).toEqual([]);
+  });
 });

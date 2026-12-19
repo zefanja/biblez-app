@@ -41,8 +41,8 @@ interface TableSpec {
   cols: string[];
   /** SQL for the row's collection id, with the table aliased as x */
   scope: string | null;
-  /** SQL condition (with ? placeholders for the values) that the parents exist */
-  parents?: (values: Record<string, SqlValue>) => Statement | null;
+  /** foreign keys: column → table whose id it names (the parent has to exist) */
+  parents?: [col: string, table: string][];
 }
 
 export const SYNC_TABLES = {
@@ -55,31 +55,31 @@ export const SYNC_TABLES = {
     key: "id",
     cols: ["collection_id", "position", "verse_number", "part", "text", "anki_note_id", "anki_guid"],
     scope: "x.collection_id",
-    parents: (v) => st("EXISTS (SELECT 1 FROM collection WHERE id = ?)", [v.collection_id ?? null]),
+    parents: [["collection_id", "collection"]],
   },
   card: {
     key: "id",
     cols: ["segment_id", "stage", "anki_card_id", "unlocked_at", "retired_at", "help_since"],
     scope: "(SELECT collection_id FROM segment WHERE id = x.segment_id)",
-    parents: (v) => st("EXISTS (SELECT 1 FROM segment WHERE id = ?)", [v.segment_id ?? null]),
+    parents: [["segment_id", "segment"]],
   },
   review: {
     key: "id",
     cols: ["card_id", "reviewed_at", "rating", "duration_ms", "answer_mode"],
     scope: "(SELECT s.collection_id FROM card c JOIN segment s ON s.id = c.segment_id WHERE c.id = x.card_id)",
-    parents: (v) => st("EXISTS (SELECT 1 FROM card WHERE id = ?)", [v.card_id ?? null]),
+    parents: [["card_id", "card"]],
   },
   review_undo: {
     key: "review_id",
     cols: ["undone_at"],
     scope: "(SELECT s.collection_id FROM review r JOIN card c ON c.id = r.card_id JOIN segment s ON s.id = c.segment_id WHERE r.id = x.review_id)",
-    parents: (v) => st("EXISTS (SELECT 1 FROM review WHERE id = ?)", [v.review_id ?? null]),
+    parents: [["review_id", "review"]],
   },
   similar_pair: {
     key: "id",
     cols: ["segment_a_id", "segment_b_id", "note", "created_at"],
     scope: "(SELECT collection_id FROM segment WHERE id = x.segment_a_id)",
-    parents: (v) => st("EXISTS (SELECT 1 FROM segment WHERE id = ?) AND EXISTS (SELECT 1 FROM segment WHERE id = ?)", [v.segment_a_id ?? null, v.segment_b_id ?? null]),
+    parents: [["segment_a_id", "segment"], ["segment_b_id", "segment"]],
   },
   anki_notetype: { key: "id", cols: ["layout"], scope: null },
   /** the learning settings (meta key "settings"); UI preferences stay per device */
@@ -92,6 +92,10 @@ export const SYNC_TABLE_NAMES = Object.keys(SYNC_TABLES) as SyncTable[];
 const APPLY_ORDER: SyncTable[] = ["collection", "segment", "card", "review", "review_undo", "similar_pair", "anki_notetype", "settings"];
 
 const spec = (t: SyncTable): TableSpec => SYNC_TABLES[t];
+/** SQL rank of sync_outbox.tbl in APPLY_ORDER */
+const TABLE_RANK = `CASE tbl ${APPLY_ORDER.map((t, k) => `WHEN '${t}' THEN ${k}`).join(" ")} ELSE ${APPLY_ORDER.length} END`;
+/** bound values per statement: below SQLite's old limit of 999 */
+const MAX_PARAMS = 900;
 const sqlTable = (t: SyncTable) => (t === "settings" ? "meta" : t);
 
 // ------------------------------------------------------------------ schema
@@ -212,8 +216,10 @@ export interface Outgoing {
 }
 
 /** Reads up to `limit` changed rows (oldest change first) with their current values. */
-export async function collectChanges(db: SqlDriver, limit = 2000): Promise<Outgoing> {
-  const rows = await db.all<OutboxRow>("SELECT tbl, row_id, deleted, changed_at FROM sync_outbox ORDER BY changed_at, tbl, row_id LIMIT ?", [limit]);
+export async function collectChanges(db: SqlDriver, limit = 5000): Promise<Outgoing> {
+  // parents before children (the first upload has the same time everywhere): the server
+  // keeps this order, so other devices get each parent before its children
+  const rows = await db.all<OutboxRow>(`SELECT tbl, row_id, deleted, changed_at FROM sync_outbox ORDER BY changed_at, ${TABLE_RANK}, row_id LIMIT ?`, [limit]);
   const changes: SyncChange[] = [];
   const sent = rows.map((r) => ({ t: r.tbl, i: String(r.row_id), m: Number(r.changed_at) }));
   const byTable = new Map<SyncTable, OutboxRow[]>();
@@ -224,7 +230,9 @@ export async function collectChanges(db: SqlDriver, limit = 2000): Promise<Outgo
       changes.push({ t, i: String(r.row_id), m: Number(r.changed_at), d: null });
       continue;
     }
-    byTable.set(t, [...(byTable.get(t) ?? []), r]);
+    const list = byTable.get(t);
+    if (list) list.push(r);
+    else byTable.set(t, [r]);
   }
   for (const [t, list] of byTable) {
     const sp = spec(t);
@@ -255,60 +263,85 @@ export async function collectChanges(db: SqlDriver, limit = 2000): Promise<Outgo
  * are left alone; they go out with the next push and win there by time.
  */
 export function applyStatements(remote: SyncChange[], sent: Outgoing["sent"], state: SyncState): Statement[] {
+  const done: Statement[] = [];
+  for (let k = 0; k < sent.length; k += MAX_PARAMS / 3) {
+    const part = sent.slice(k, k + MAX_PARAMS / 3);
+    done.push(
+      st(
+        `WITH v(t, i, m) AS (VALUES ${part.map(() => "(?, ?, ?)").join(", ")}) DELETE FROM sync_outbox WHERE rowid IN (SELECT o.rowid FROM v JOIN sync_outbox o ON o.tbl = v.t AND o.row_id = v.i WHERE o.changed_at = v.m)`,
+        part.flatMap((x) => [x.t, x.i, x.m]),
+      ),
+    );
+  }
   return quietly([
-    ...sent.map((s) => st("DELETE FROM sync_outbox WHERE tbl = ? AND row_id = ? AND changed_at = ?", [s.t, s.i, s.m])),
+    ...done,
     ...rowStatements(remote),
     saveStateStatement(state),
   ]);
 }
 
-/** Upserts and deletions for rows from the server (without the quiet wrapper). */
+/**
+ * Upserts and deletions for rows from the server (without the quiet wrapper). Rows of one
+ * table go in a few multi-row statements (a first download has tens of thousands).
+ */
 function rowStatements(remote: SyncChange[]): Statement[] {
   const statements: Statement[] = [];
-  const pending = (t: string, id: string) => st("NOT EXISTS (SELECT 1 FROM sync_outbox WHERE tbl = ? AND row_id = ?)", [t, id]);
-  const sorted = [...remote].filter((c) => c.t in SYNC_TABLES).sort((a, b) => APPLY_ORDER.indexOf(a.t) - APPLY_ORDER.indexOf(b.t));
+  // the last version of a row wins (a page and the parked rows may both hold one)
+  const latest = new Map<string, SyncChange>();
+  for (const c of remote) if (c.t in SYNC_TABLES) latest.set(`${c.t}\u0000${c.i}`, c);
+  const sorted = [...latest.values()].sort((a, b) => APPLY_ORDER.indexOf(a.t) - APPLY_ORDER.indexOf(b.t));
   // deletions after the upserts, children before parents
   const deletions = sorted.filter((c) => !c.d).reverse();
+  const upserts = new Map<SyncTable, SyncChange[]>();
   for (const c of sorted) {
     if (!c.d) continue;
-    const sp = spec(c.t);
-    const values: Record<string, SqlValue> = { [sp.key]: c.i };
-    sp.cols.forEach((col, k) => (values[col] = c.d![k] ?? null));
-    const id: SqlValue = c.t === "anki_notetype" ? Number(c.i) : c.i;
-    if (c.t === "settings") {
-      const guard = pending("settings", "settings");
-      statements.push(st(`INSERT OR REPLACE INTO meta (key, value) SELECT 'settings', ? WHERE ${guard.sql}`, [values.value ?? "{}", ...(guard.params ?? [])]));
+    const list = upserts.get(c.t);
+    if (list) list.push(c);
+    else upserts.set(c.t, [c]);
+  }
+  for (const [t, list] of upserts) {
+    if (t === "settings") {
+      const c = list[list.length - 1]!;
+      statements.push(
+        st("INSERT OR REPLACE INTO meta (key, value) SELECT 'settings', ? WHERE NOT EXISTS (SELECT 1 FROM sync_outbox WHERE tbl = 'settings' AND row_id = 'settings')", [c.d![0] ?? "{}"]),
+      );
       continue;
     }
-    const guard = pending(c.t, c.i);
-    // parents must exist (foreign keys): a child of a collection deleted here is skipped
-    const parents = sp.parents?.(values) ?? null;
-    const cond = [parents?.sql, guard.sql].filter(Boolean).join(" AND ");
-    if (parents) {
-      // parent missing: park the row until it arrives; arrived: no longer parked
+    const sp = spec(t);
+    const cols = [sp.key, ...sp.cols];
+    // v: the rows as a table (k = key, c0… = synced columns, then time, scope, raw data)
+    const names = ["k", ...sp.cols.map((_, n) => `c${n}`), "m", "s", "data"];
+    const colOf = (col: string) => (col === sp.key ? "v.k" : `v.c${sp.cols.indexOf(col)}`);
+    // not changed here meanwhile (still in the outbox: goes out with the next push and wins there by time)
+    const guard = `NOT EXISTS (SELECT 1 FROM sync_outbox o WHERE o.tbl = '${t}' AND o.row_id = CAST(v.k AS TEXT))`;
+    // parents must exist (foreign keys); a missing one is parked in sync_inbox until it arrives
+    const parents = (sp.parents ?? []).map(([col, table]) => `EXISTS (SELECT 1 FROM ${table} p WHERE p.id = ${colOf(col)})`).join(" AND ");
+    const cond = [parents, guard].filter(Boolean).join(" AND ");
+    const perRow = Math.max(1, Math.floor(MAX_PARAMS / names.length));
+    for (let k = 0; k < list.length; k += perRow) {
+      const part = list.slice(k, k + perRow);
+      const params: SqlValue[] = part.flatMap((c) => [
+        t === "anki_notetype" ? Number(c.i) : c.i,
+        ...sp.cols.map((_, n) => c.d![n] ?? null),
+        c.m,
+        c.s ?? null,
+        parents ? JSON.stringify(c.d) : null,
+      ]);
+      const v = `WITH v(${names.join(", ")}) AS (VALUES ${part.map(() => `(${names.map(() => "?").join(", ")})`).join(", ")}) `;
+      if (parents) {
+        statements.push(
+          st(`${v}INSERT OR REPLACE INTO sync_inbox (tbl, row_id, m, s, data) SELECT '${t}', v.k, v.m, v.s, v.data FROM v WHERE NOT (${parents}) AND ${guard}`, params),
+          st(`${v}DELETE FROM sync_inbox WHERE tbl = '${t}' AND row_id IN (SELECT v.k FROM v WHERE ${parents})`, params),
+        );
+      }
       statements.push(
-        st(`INSERT OR REPLACE INTO sync_inbox (tbl, row_id, m, s, data) SELECT ?, ?, ?, ?, ? WHERE NOT (${parents.sql}) AND ${guard.sql}`, [
-          c.t, c.i, c.m, c.s ?? null, JSON.stringify(c.d), ...(parents.params ?? []), ...(guard.params ?? []),
-        ]),
-        st(`DELETE FROM sync_inbox WHERE tbl = ? AND row_id = ? AND ${parents.sql}`, [c.t, c.i, ...(parents.params ?? [])]),
+        st(
+          `${v}UPDATE ${t} SET ${sp.cols.map((col, n) => `${col} = (SELECT v.c${n} FROM v WHERE v.k = ${t}.${sp.key})`).join(", ")} WHERE ${sp.key} IN (SELECT v.k FROM v WHERE ${cond})`,
+          params,
+        ),
+        st(`${v}INSERT OR IGNORE INTO ${t} (${cols.join(", ")}) SELECT ${cols.map(colOf).join(", ")} FROM v WHERE ${cond}`, params),
       );
     }
-    statements.push(
-      st(`UPDATE ${c.t} SET ${sp.cols.map((col) => `${col} = ?`).join(", ")} WHERE ${sp.key} = ? AND ${cond}`, [
-        ...sp.cols.map((col) => values[col] ?? null),
-        id,
-        ...(parents?.params ?? []),
-        ...(guard.params ?? []),
-      ]),
-    );
-    statements.push(
-      st(`INSERT OR IGNORE INTO ${c.t} (${[sp.key, ...sp.cols].join(", ")}) SELECT ${[sp.key, ...sp.cols].map(() => "?").join(", ")} WHERE ${cond}`, [
-        id,
-        ...sp.cols.map((col) => values[col] ?? null),
-        ...(parents?.params ?? []),
-        ...(guard.params ?? []),
-      ]),
-    );
   }
   for (const c of deletions) {
     statements.push(st("DELETE FROM sync_inbox WHERE tbl = ? AND row_id = ?", [c.t, c.i]));
@@ -330,11 +363,20 @@ export function collectionDeleteStatements(collectionId: string): Statement[] {
   ];
 }
 
-export async function applyRemote(db: SqlDriver, remote: SyncChange[], sent: Outgoing["sent"], state: SyncState): Promise<void> {
+/**
+ * Stores one page from the server. `retryParked` false: rows parked for a missing parent
+ * stay parked until `applyParked` (runSync calls it once at the end, not after every page:
+ * retrying all parked rows per page made a first download quadratic).
+ */
+export async function applyRemote(db: SqlDriver, remote: SyncChange[], sent: Outgoing["sent"], state: SyncState, retryParked = true): Promise<void> {
   await db.batch(applyStatements(remote, sent, state));
-  // parked rows whose parent came with this page
+  if (retryParked) await applyParked(db);
+}
+
+/** Stores parked rows whose parent has arrived meanwhile. */
+export async function applyParked(db: SqlDriver): Promise<void> {
   for (let left = Infinity; ; ) {
-    const parked = await db.all<{ tbl: string; row_id: string; m: number; s: string | null; data: string }>("SELECT * FROM sync_inbox");
+    const parked = await db.all<{ tbl: string; row_id: string; m: number; s: string | null; data: string }>("SELECT tbl, row_id, m, s, data FROM sync_inbox");
     if (!parked.length || parked.length >= left) break;
     left = parked.length;
     const changes = parked.map((p) => ({ t: p.tbl as SyncTable, i: String(p.row_id), m: Number(p.m), s: p.s, d: JSON.parse(p.data) as SqlValue[] }));
@@ -375,7 +417,7 @@ export function encodeSyncRequest(req: SyncRequest, minGzip = 2048): { body: str
 }
 
 export async function runSync(db: SqlDriver, send: (req: SyncRequest) => Promise<SyncResponse>, opts: { pageSize?: number; now?: () => number; onProgress?: (p: { sent: number; received: number }) => void } = {}): Promise<{ sent: number; received: number }> {
-  const pageSize = opts.pageSize ?? 2000;
+  const pageSize = opts.pageSize ?? 5000;
   let sentTotal = 0;
   let received = 0;
   for (let round = 0; round < 10_000; round++) {
@@ -385,11 +427,12 @@ export async function runSync(db: SqlDriver, send: (req: SyncRequest) => Promise
     const res = await send({ v: SYNC_PROTOCOL, cursor: state.cursor, changes: out.changes });
     // the account may have been switched off meanwhile (signed out)
     if (!(await loadSyncState(db))) throw new Error("sync_off");
-    await applyRemote(db, res.changes, out.sent, { ...state, cursor: res.cursor, lastSyncAt: (opts.now ?? Date.now)() });
+    await applyRemote(db, res.changes, out.sent, { ...state, cursor: res.cursor, lastSyncAt: (opts.now ?? Date.now)() }, false);
     sentTotal += out.changes.length;
     received += res.changes.length;
     opts.onProgress?.({ sent: sentTotal, received });
     if (!res.more && out.sent.length < pageSize) break;
   }
+  await applyParked(db);
   return { sent: sentTotal, received };
 }

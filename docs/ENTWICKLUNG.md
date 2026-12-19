@@ -142,6 +142,14 @@ Ablauf und Modell:
   Selbstregistrierung, Datenschutz-Link; Tabelle `setting` (Migration 6). Ohne Eintrag
   gelten die Umgebungsvariablen (`BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`). `GET /api/health`
   liefert `name` und `tenant`.
+- **Impulse für den Tag** (`apps/server/src/impulses.ts`, Tabelle `impulse`, Migration 7):
+  Admins verwalten sie unter *Impulse* im Dashboard (`/api/admin/impulses`, CRUD). Die App
+  holt sie nur mit Konto: `GET /api/impulses?v=<Version>` → `{ version, impulses }`, ohne
+  `impulses`, wenn die Version gleich ist (jede Änderung erhöht `impulses_version` in
+  `setting`). In der App: `apps/client/src/impulses.ts` (Auswahl des Tages, jeden dritten
+  Tag einer der Gemeinde), gespeichert unter dem `meta`-Schlüssel `impulses` (nicht im
+  Backup, nicht im Sync), gelöscht beim Abmelden. Die mitgelieferten stehen in
+  `screens/Today.tsx` (`IMPULSES`) mit Texten in `i18n-strings.ts`.
 - **Mehrere Gemeinden** (`apps/server/src/tenants.ts`): Mit `BIBLEZ_TENANTS_DIR` und
   `BIBLEZ_TENANT_URL=https://{tenant}.biblez.de` wählt der Host einer API-Anfrage die
   Datenbank `<dir>/<tenant>.db`; dahinter läuft für jede Gemeinde ein ganz normales

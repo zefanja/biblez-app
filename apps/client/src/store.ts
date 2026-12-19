@@ -9,6 +9,7 @@ import {
   ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
   saveReview, saveSettings, changeSettings, optimizeFsrs, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
+import type { RemoteImpulses } from "./impulses";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
 import type { AnkiExportRequest, AnkiExportResponse } from "./ankiExport.worker";
 import type { OptimizeRequest, OptimizeResponse } from "./fsrsOptimize.worker";
@@ -126,6 +127,8 @@ export interface AppState {
   ui: UiPrefs;
   account: AccountState;
   sync: SyncUi;
+  /** impulses of the day from the church's server (only with an account; meta table, not in backups) */
+  impulses: RemoteImpulses | null;
   /** Bumped on every change so React re-renders. */
   version: number;
 }
@@ -153,6 +156,7 @@ let state: AppState = {
   ui: DEFAULT_UI,
   account: NO_ACCOUNT,
   sync: SYNC_OFF,
+  impulses: null,
   version: 0,
 };
 
@@ -203,7 +207,8 @@ export async function initStore(): Promise<void> {
     const stored = await loadMeta<Partial<UiPrefs>>(driver, "ui", {});
     const ui: UiPrefs = { ...DEFAULT_UI, ...stored, reminder: { ...DEFAULT_UI.reminder, ...(stored.reminder ?? {}) } };
     const account = { ...NO_ACCOUNT, ...(await loadMeta<Partial<AccountState>>(driver, "account", {})) };
-    emit({ ready: true, dbKind: opened.kind, snapshot: await loadSnapshot(driver), settings: await loadSettings(driver), ui, account });
+    const impulses = await loadMeta<RemoteImpulses | null>(driver, "impulses", null);
+    emit({ ready: true, dbKind: opened.kind, snapshot: await loadSnapshot(driver), settings: await loadSettings(driver), ui, account, impulses });
     // after the first screen is up
     setTimeout(autoOptimize, 3000);
   } catch (e) {
@@ -364,6 +369,13 @@ export const actions = {
   async setAccount(account: AccountState) {
     await saveMeta(db(), "account", account);
     emit({ account }, false);
+  },
+
+  /** The church's impulses of the day (null: none, e.g. after signing out). */
+  async setImpulses(impulses: RemoteImpulses | null) {
+    if (impulses) await saveMeta(db(), "impulses", impulses);
+    else await db().run("DELETE FROM meta WHERE key = 'impulses'");
+    emit({ impulses }, false);
   },
 
   /**

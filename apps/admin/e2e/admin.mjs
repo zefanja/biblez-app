@@ -155,6 +155,33 @@ try {
   await page.getByText("admin hat Tim Kind deaktiviert").or(page.getByText("admin hat tim.kind deaktiviert")).first().waitFor();
   step("activity log");
 
+  // ------------------------------------------------------------ impulses of the day
+  await page.getByRole("link", { name: "Impulse" }).click();
+  await page.getByRole("heading", { name: "Impulse für den Tag" }).waitFor();
+  await page.getByText("Noch keine eigenen Impulse.").waitFor();
+  await page.getByRole("button", { name: "Neuer Impuls" }).click();
+  await dialog().getByRole("button", { name: "Speichern" }).click();
+  await dialog().getByText("Bitte einen Text eingeben, auf Deutsch oder auf Englisch.").waitFor();
+  await dialog().getByLabel("Bibelwort").check();
+  await dialog().getByLabel("Text (Deutsch)").fill("Dein Wort ist meines Fußes Leuchte und ein Licht auf meinem Wege.");
+  await dialog().getByLabel("Stelle (Deutsch)").fill("Psalm 119,105 (Luther 1912)");
+  await dialog().getByLabel("Zeigen ab").fill("2026-12-01");
+  await dialog().getByLabel("Zeigen bis").fill("2026-11-01");
+  await dialog().getByRole("button", { name: "Speichern" }).click();
+  await dialog().getByText("Das Ende liegt vor dem Anfang.").waitFor();
+  await dialog().getByLabel("Zeigen bis").fill("2099-12-24");
+  await shot("06b-impulse-dialog");
+  await dialog().getByRole("button", { name: "Speichern" }).click();
+  const imp = page.getByTestId("impulse");
+  await imp.getByText("Psalm 119,105 (Luther 1912)").waitFor();
+  await imp.getByText("Bibelwort").waitFor();
+  await imp.getByRole("button", { name: "Bearbeiten" }).click();
+  await dialog().getByLabel("In der App zeigen").uncheck();
+  await dialog().getByRole("button", { name: "Speichern" }).click();
+  await imp.getByText("Ausgeblendet").waitFor();
+  await shot("06c-impulses");
+  step("impulses of the day: add (checked), edit, hide");
+
   // ------------------------------------------------------------ a group admin
   await page.getByRole("link", { name: "Personen" }).click();
   await page.getByRole("button", { name: "Person anlegen" }).click();
@@ -191,6 +218,7 @@ try {
   await page.getByRole("button", { name: "Konto einrichten" }).click();
   await page.getByRole("heading", { name: "Meine Gruppen" }).waitFor();
   if (await page.getByRole("link", { name: "Personen" }).count()) throw new Error("member sees people");
+  if (await page.getByRole("link", { name: "Impulse" }).count()) throw new Error("member sees impulses");
   await page.getByRole("link", { name: /Jugendkreis/ }).click();
   await page.getByText("Du leitest diese Gruppe.").waitFor();
   if ((await page.locator(".member-list li").count()) !== 3) throw new Error("expected 3 members");

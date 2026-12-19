@@ -1,6 +1,7 @@
 import { buildQueue, overview, queueBreakdown, weekRecap } from "@biblez/core";
 import { go } from "../App";
 import { useT } from "../i18n";
+import { impulseOfTheDay, type ImpulseKind } from "../impulses";
 import type { Key } from "../i18n-strings";
 import { useApp } from "../store";
 import { duration, Icon, level } from "../ui";
@@ -130,27 +131,38 @@ const IMPULSES: ({ word: Key; ref: Key } | { tip: Key } | { enc: Key })[] = [
 
 function Impulse({ now }: { now: number }) {
   const t = useT();
-  const d = new Date(now);
-  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
-  const item = IMPULSES[day % IMPULSES.length]!;
+  const { ui, account, impulses } = useApp();
+  // the church's impulses only while signed in with the account they came from
+  const own = impulses && account.session && impulses.server === account.server && impulses.userId === account.session.user.id ? impulses.items : [];
+  const shown = impulseOfTheDay(new Date(now), IMPULSES.length, own, ui.lang);
+  if (shown.source === "church") return <ImpulseCard kind={shown.kind} text={shown.text} reference={shown.ref} church />;
+  const item = IMPULSES[shown.index]!;
+  if ("word" in item) return <ImpulseCard kind="word" text={t(item.word)} reference={t(item.ref)} />;
+  return "tip" in item ? <ImpulseCard kind="tip" text={t(item.tip)} /> : <ImpulseCard kind="enc" text={t(item.enc)} />;
+}
+
+function ImpulseCard({ kind, text, reference, church }: { kind: ImpulseKind; text: string; reference?: string; church?: boolean }) {
+  const t = useT();
+  const label =
+    kind === "word" ? (
+      <><Icon name="book" size={16} />{t("impulse")}</>
+    ) : kind === "tip" ? (
+      <><Icon name="bulb" size={16} />{t("impulseTip")}</>
+    ) : (
+      <><Icon name="sun" size={16} />{t("impulseEncouragement")}</>
+    );
   return (
-    <figure className="card impulse" style={{ margin: 0 }}>
-      {"tip" in item ? (
-        <>
-          <span className="impulse-label"><Icon name="bulb" size={16} />{t("impulseTip")}</span>
-          <span>{t(item.tip)}</span>
-        </>
-      ) : "enc" in item ? (
-        <>
-          <span className="impulse-label"><Icon name="sun" size={16} />{t("impulseEncouragement")}</span>
-          <span>{t(item.enc)}</span>
-        </>
+    <figure className="card impulse" style={{ margin: 0 }} data-testid="impulse">
+      <span className="impulse-label">{label}</span>
+      {kind === "word" ? (
+        <blockquote className="verse" style={{ margin: 0 }}>{text}</blockquote>
       ) : (
-        <>
-          <span className="impulse-label"><Icon name="book" size={16} />{t("impulse")}</span>
-          <blockquote className="verse" style={{ margin: 0 }}>{t(item.word)}</blockquote>
-          <figcaption className="small muted">{t(item.ref)}</figcaption>
-        </>
+        <span style={{ whiteSpace: "pre-line" }}>{text}</span>
+      )}
+      {(reference || church) && (
+        <figcaption className="small muted">
+          {[reference, church ? t("impulseFromChurch") : ""].filter(Boolean).join(" · ")}
+        </figcaption>
       )}
     </figure>
   );

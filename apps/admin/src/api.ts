@@ -143,6 +143,24 @@ export interface Settings {
   privacyUrlDefault: string;
 }
 
+/** An impulse of the day for the app (apps/server/src/impulses.ts). */
+export type ImpulseKind = "word" | "tip" | "enc";
+export interface Impulse {
+  id: string;
+  kind: ImpulseKind;
+  textDe: string;
+  refDe: string;
+  textEn: string;
+  refEn: string;
+  active: boolean;
+  /** YYYY-MM-DD or null */
+  startsOn: string | null;
+  endsOn: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+export type ImpulseInput = Omit<Impulse, "id" | "createdAt" | "updatedAt">;
+
 export interface SignUp {
   username: string;
   displayName: string;
@@ -167,6 +185,11 @@ export const api = {
 
   settings: () => call<Settings>("GET", "/admin/settings"),
   saveSettings: (data: { name?: string; signup?: boolean | null; privacyUrl?: string }) => call<Settings>("PATCH", "/admin/settings", data),
+
+  impulses: () => call<{ impulses: Impulse[] }>("GET", "/admin/impulses"),
+  createImpulse: (data: ImpulseInput) => call<{ impulse: Impulse }>("POST", "/admin/impulses", data),
+  updateImpulse: (id: string, data: Partial<ImpulseInput>) => call<{ impulse: Impulse }>("PATCH", `/admin/impulses/${id}`, data),
+  deleteImpulse: (id: string) => call<{ ok: true }>("DELETE", `/admin/impulses/${id}`),
 
   overview: () => call<Overview>("GET", "/admin/overview"),
   audit: (limit = 200) => call<{ entries: AuditEntry[] }>("GET", `/admin/audit?limit=${limit}`),

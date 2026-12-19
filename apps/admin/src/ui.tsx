@@ -2,7 +2,7 @@ import { cloneElement, useCallback, useEffect, useId, useRef, useState, type Rea
 import { api, type Access, type GroupRole, type Role, type ServerInfo, type Status } from "./api";
 import { errorText, formatDate, useLang, useT } from "./i18n";
 
-type IconName = "home" | "people" | "groups" | "list" | "user" | "plus" | "back" | "close" | "search" | "copy" | "print" | "logout" | "key" | "chevron" | "check" | "settings";
+type IconName = "home" | "people" | "groups" | "list" | "user" | "plus" | "back" | "close" | "search" | "copy" | "print" | "logout" | "key" | "chevron" | "check" | "bulb" | "settings";
 
 const PATHS: Record<IconName, ReactNode> = {
   settings: (<><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></>),
@@ -21,6 +21,7 @@ const PATHS: Record<IconName, ReactNode> = {
   key: (<><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M17 6l3 3" /></>),
   chevron: <path d="M9 6l6 6-6 6" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  bulb: (<><path d="M9 18h6M10 22h4" /><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" /></>),
 };
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

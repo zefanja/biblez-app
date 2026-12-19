@@ -77,6 +77,10 @@ E-Mails verschicken:
   E-Mail-Adresse hat, bekommt einen Link für ein neues Passwort (2 Stunden gültig,
   einmal nutzbar; danach sind alle Geräte abgemeldet). Ohne Adresse setzt weiterhin ein
   Admin den Zugang zurück.
+- **Einladungs-Mails** (sobald SMTP eingerichtet ist): Beim Anlegen einer Person mit
+  E-Mail-Adresse (und bei „Neuen Code erzeugen“ / „Zugang zurücksetzen“) gibt es das
+  Häkchen „Einladung per E-Mail senden“. Die Person bekommt Benutzername,
+  Einrichtungscode (14 Tage gültig) und einen Link, der beides ausfüllt.
 - **Selbstregistrierung** (zusätzlich `BIBLEZ_SIGNUP=on`): In der App und unter
   `/admin/` gibt es „Neues Konto erstellen“. Name, Benutzername, E-Mail, Passwort und die
   Bestätigung „mindestens 16 Jahre“ (Jüngere brauchen die Einwilligung der Eltern und

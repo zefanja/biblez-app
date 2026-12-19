@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, type Access, type GroupRole, type Role, type User } from "../api";
 import { go, useSession } from "../App";
 import { formatBytes, formatDate, useLang, useT } from "../i18n";
-import { AccessCard, Avatar, Confirm, ErrorNote, Field, Icon, RoleBadge, StatusBadge, useLoad } from "../ui";
+import { AccessCard, Avatar, Confirm, ErrorNote, Field, Icon, RoleBadge, StatusBadge, useLoad, useServerInfo } from "../ui";
 
 export function PersonScreen({ id }: { id: string }) {
   const t = useT();
@@ -29,6 +29,9 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
   const canManage = admin || (me.role === "groupadmin" && user.role === "member" && !isMe);
   const [access, setAccess] = useState<Access | null>(null);
   const [confirm, setConfirm] = useState<null | "reset" | "disable" | "delete">(null);
+  const mailOn = useServerInfo()?.passwordReset === true;
+  const [invite, setInvite] = useState(true);
+  const canInvite = mailOn && !!user.email;
 
   return (
     <>
@@ -147,12 +150,19 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
           text={t("confirmReset", { name: user.displayName })}
           action={user.status === "pending" ? t("newCode") : t("resetAccess")}
           onConfirm={async () => {
-            const a = await api.resetAccess(user.id);
+            const a = await api.resetAccess(user.id, canInvite && invite, lang);
             onChange(a.user);
             setAccess(a);
           }}
           onClose={() => setConfirm(null)}
-        />
+        >
+          {canInvite && (
+            <label className="check">
+              <input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} />
+              {t("inviteByMailTo", { email: user.email ?? "" })}
+            </label>
+          )}
+        </Confirm>
       )}
       {confirm === "disable" && (
         <Confirm

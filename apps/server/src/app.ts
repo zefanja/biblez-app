@@ -213,6 +213,21 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // ---------------------------------------------------------------- public
 
   // the app checks a server address with this ("service" tells it is really BibleZ)
+  /** The invitation mail for a new one-time code (createUser / resetAccess with invite). */
+  const sendInvite = (c: Context<Env>, a: A.Access, langInput: unknown) => {
+    if (!a.invitedTo) return;
+    const lang = mailLang(langInput);
+    const until = new Date(a.setupExpiresAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const url = `${link("setup")}?user=${encodeURIComponent(a.user.username)}&code=${encodeURIComponent(a.setupCode)}`;
+    const inviter = c.get("auth").user.displayName;
+    send(a.invitedTo, mails.invite(lang, { name: a.user.displayName, inviter, username: a.user.username, code: a.setupCode, url, server: publicUrl, until }));
+  };
+  const wantsInvite = (b: Record<string, unknown>) => {
+    if (b.invite !== true) return false;
+    if (!mailOn) throw new A.AccountError("mailDisabled", 403);
+    return true;
+  };
+
   // and what it offers: sign-up, "forgot password"
   app.get("/api/health", (c) =>
     c.json({ ok: true, service: "biblez", api: 1, signup: signupOn, passwordReset: mailOn, privacyUrl: signupOn ? opts.privacyUrl || null : null }),
@@ -341,10 +356,20 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get("/api/admin/users", (c) =>
     c.json({ users: A.listUsers(db, actor(c), { q: c.req.query("q"), status: c.req.query("status"), group: c.req.query("group") }) }),
   );
-  app.post("/api/admin/users", async (c) => c.json(A.createUser(db, actor(c), await body(c)), 201));
+  app.post("/api/admin/users", async (c) => {
+    const b = await body(c);
+    const a = A.createUser(db, actor(c), b, wantsInvite(b));
+    sendInvite(c, a, b.lang);
+    return c.json(a, 201);
+  });
   app.get("/api/admin/users/:id", (c) => c.json({ user: A.getUser(db, actor(c), c.req.param("id")) }));
   app.patch("/api/admin/users/:id", async (c) => c.json({ user: A.updateUser(db, actor(c), c.req.param("id"), await body(c)) }));
-  app.post("/api/admin/users/:id/reset", (c) => c.json(A.resetAccess(db, actor(c), c.req.param("id"))));
+  app.post("/api/admin/users/:id/reset", async (c) => {
+    const b = await body(c);
+    const a = A.resetAccess(db, actor(c), c.req.param("id"), wantsInvite(b));
+    sendInvite(c, a, b.lang);
+    return c.json(a);
+  });
   app.post("/api/admin/users/:id/disable", (c) => c.json({ user: A.setDisabled(db, actor(c), c.req.param("id"), true) }));
   app.post("/api/admin/users/:id/confirm", (c) => c.json({ user: A.confirmSignup(db, actor(c), c.req.param("id")) }));
   app.post("/api/admin/users/:id/enable", (c) => c.json({ user: A.setDisabled(db, actor(c), c.req.param("id"), false) }));

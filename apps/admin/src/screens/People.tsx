@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, type Access, type Group, type GroupRole, type Role } from "../api";
 import { go, useRoute, useSession } from "../App";
 import { formatBytes, formatDate, useLang, useT } from "../i18n";
-import { AccessCard, Avatar, Dialog, ErrorNote, Field, Icon, RoleBadge, StatusBadge, suggestUsername, useLoad } from "../ui";
+import { AccessCard, Avatar, Dialog, ErrorNote, Field, Icon, RoleBadge, StatusBadge, suggestUsername, useLoad, useServerInfo } from "../ui";
 
 const FILTERS = [
   ["", "filterAll"],
@@ -163,6 +163,10 @@ function NewPersonDialog({
   onCreated: (a: Access) => void;
 }) {
   const t = useT();
+  const lang = useLang();
+  // invitations need a mail server; the box is ticked as soon as there is an address
+  const mailOn = useServerInfo()?.passwordReset === true;
+  const [invite, setInvite] = useState(true);
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [usernameTouched, setUsernameTouched] = useState(false);
@@ -173,6 +177,13 @@ function NewPersonDialog({
   const [note, setNote] = useState("");
   const preset = presetGroup ?? (!admin && groups.length === 1 ? groups[0]!.id : undefined);
   const [picked, setPicked] = useState<Record<string, GroupRole>>(preset ? { [preset]: "member" } : {});
+  // opened before the groups had loaded (e.g. straight from #/people?new=1): preselect once they arrive
+  const presetDone = useRef(!!preset);
+  useEffect(() => {
+    if (presetDone.current || !preset) return;
+    presetDone.current = true;
+    setPicked((p) => (Object.keys(p).length ? p : { [preset]: "member" }));
+  }, [preset]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -190,6 +201,8 @@ function NewPersonDialog({
         parentalConsent: consent,
         note,
         groups: Object.entries(picked).map(([id, r]) => ({ id, role: r })),
+        invite: mailOn && invite && email.trim() !== "",
+        lang,
       });
       onCreated(a);
     } catch (err) {
@@ -232,6 +245,15 @@ function NewPersonDialog({
           <Field label={t("email")} hint={t("emailHint")} optional>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
           </Field>
+          {mailOn && email.trim() !== "" && (
+            <div className="field">
+              <label className="check">
+                <input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} />
+                {t("inviteByMail")}
+              </label>
+              <span className="hint">{t("inviteByMailHint")}</span>
+            </div>
+          )}
           {admin && (
             <fieldset className="field">
               <legend>{t("role")}</legend>

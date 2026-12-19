@@ -139,6 +139,8 @@ export const de = {
   usernameHint: "Zum Anmelden. Kleinbuchstaben, Ziffern, Punkt, Bindestrich.",
   email: "E-Mail",
   emailHint: "Nicht nötig. Bei Kindern besser weglassen.",
+  inviteByMail: "Einladung per E-Mail senden",
+  inviteByMailHint: "Die Person bekommt Benutzername, Einrichtungscode und einen Link, mit dem sie ihr Passwort wählt. Du siehst den Code trotzdem und kannst ihn auch drucken.",
   role: "Rolle",
   roleMemberHint: "Kann sich anmelden und das eigene Konto verwalten.",
   roleAdminHint: "Darf Personen und Gruppen verwalten.",
@@ -159,6 +161,8 @@ export const de = {
   // access card
   accessTitle: "Zugangsdaten für {name}",
   accessIntro: "Gib diese Daten an die Person weiter. Der Code ist nur jetzt sichtbar und gilt einmal.",
+  invitedTo: "Die Einladung mit dem Code ist an {email} unterwegs. Du kannst den Code zusätzlich weitergeben.",
+  inviteByMailTo: "Neuen Code per E-Mail an {email} senden",
   accessValid: "gültig bis {date}",
   accessHow: "So geht's: {url} öffnen → „Ich habe einen Einrichtungscode“ → Benutzername und Code eingeben → eigenes Passwort wählen.",
   printTitle: "Dein BibleZ-Zugang",
@@ -249,6 +253,7 @@ export const de = {
   "act.user.confirm": "{target} hat die E-Mail-Adresse bestätigt",
   "act.user.confirmByAdmin": "{actor} hat die Registrierung von {target} bestätigt",
   "act.user.passwordReset": "{target} hat per E-Mail ein neues Passwort gewählt",
+  "act.user.invite": "{actor} hat {target} per E-Mail eingeladen",
 
   // account
   accountTitle: "Mein Konto",
@@ -301,7 +306,9 @@ export const de = {
   "err.linkExpired": "Dieser Link ist abgelaufen. Bitte fordere einen neuen an.",
   "err.notUnconfirmed": "Dieses Konto ist schon bestätigt.",
   "err.invalidGroup": "Ungültige Gruppenauswahl.",
-  "err.notFound": "Nicht gefunden."
+  "err.notFound": "Nicht gefunden.",
+  "err.emailRequired": "Für eine Einladung per E-Mail braucht die Person eine E-Mail-Adresse.",
+  "err.mailDisabled": "Dieser Server verschickt keine E-Mails (SMTP ist nicht eingerichtet).",
 };
 
 export type Key = keyof typeof de;
@@ -440,6 +447,8 @@ export const en: Record<Key, string> = {
   usernameHint: "Used to sign in. Lower case letters, digits, dot, hyphen.",
   email: "Email",
   emailHint: "Not required. Better left out for children.",
+  inviteByMail: "Send an invitation by e-mail",
+  inviteByMailHint: "The person gets the user name, the setup code and a link to choose their password. You still see the code and can print it too.",
   role: "Role",
   roleMemberHint: "Can sign in and manage their own account.",
   roleAdminHint: "Can manage people and groups.",
@@ -459,6 +468,8 @@ export const en: Record<Key, string> = {
 
   accessTitle: "Access for {name}",
   accessIntro: "Pass these details on to the person. The code is only shown now and works once.",
+  invitedTo: "The invitation with the code is on its way to {email}. You can also hand on the code yourself.",
+  inviteByMailTo: "Send the new code by e-mail to {email}",
   accessValid: "valid until {date}",
   accessHow: "How it works: open {url} → “I have a setup code” → enter user name and code → choose your own password.",
   printTitle: "Your BibleZ access",
@@ -546,6 +557,7 @@ export const en: Record<Key, string> = {
   "act.user.confirm": "{target} confirmed the e-mail address",
   "act.user.confirmByAdmin": "{actor} confirmed the sign-up of {target}",
   "act.user.passwordReset": "{target} chose a new password by e-mail",
+  "act.user.invite": "{actor} invited {target} by e-mail",
 
   accountTitle: "My account",
   changePassword: "Change password",
@@ -596,5 +608,7 @@ export const en: Record<Key, string> = {
   "err.linkExpired": "This link has expired. Please request a new one.",
   "err.notUnconfirmed": "This account is already confirmed.",
   "err.invalidGroup": "Invalid group selection.",
-  "err.notFound": "Not found."
+  "err.notFound": "Not found.",
+  "err.emailRequired": "An invitation by e-mail needs the person's e-mail address.",
+  "err.mailDisabled": "This server does not send e-mails (SMTP is not set up).",
 };

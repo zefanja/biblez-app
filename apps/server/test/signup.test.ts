@@ -252,3 +252,86 @@ describe("forgot password", () => {
     expect(outbox).toHaveLength(3);
   });
 });
+
+describe("invitation mails", () => {
+  /** User name and code from the link in an invitation (…/admin/#/setup?user=…&code=…). */
+  function inviteFrom(mail: Mail | undefined): { user: string; code: string } {
+    const m = mail?.text.match(new RegExp(`${BASE}/admin/#/setup\\?user=([\\w.%-]+)&code=([A-Z0-9-]+)`));
+    if (!m) throw new Error(`no setup link in ${mail?.text}`);
+    return { user: decodeURIComponent(m[1]!), code: m[2]! };
+  }
+
+  it("a new person gets user name, code and a link; setting up with it confirms the address", async () => {
+    const admin = await signedInAdmin();
+    const r = await admin.post("/api/admin/users", { username: "dora", displayName: "Dora", email: "dora@example.org", invite: true, lang: "de" });
+    expect(r.status).toBe(201);
+    expect(r.json.invitedTo).toBe("dora@example.org");
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]!.to).toBe("dora@example.org");
+    expect(outbox[0]!.subject).toBe("Dein BibleZ-Konto ist bereit");
+    expect(outbox[0]!.text).toContain("Administrator hat für dich ein Konto");
+    expect(outbox[0]!.text).toContain(r.json.setupCode);
+    expect(outbox[0]!.text).toContain(`Server: ${BASE}`);
+    const link = inviteFrom(outbox[0]);
+    expect(link).toEqual({ user: "dora", code: r.json.setupCode });
+
+    const s = await client().post("/api/auth/setup", { username: link.user, code: link.code, password: "doras-passwort" });
+    expect(s.json.user).toMatchObject({ status: "active" });
+    expect(s.json.user.emailVerifiedAt).toBeGreaterThan(0);
+    const actions = (await admin.get("/api/admin/audit")).json.entries.map((e: { action: string }) => e.action);
+    expect(actions).toContain("user.invite");
+  });
+
+  it("without invite nothing is mailed and the address stays unconfirmed", async () => {
+    const admin = await signedInAdmin();
+    const r = await admin.post("/api/admin/users", { username: "emil", displayName: "Emil", email: "emil@example.org" });
+    expect(r.json.invitedTo).toBeNull();
+    expect(outbox).toHaveLength(0);
+    const s = await client().post("/api/auth/setup", { username: "emil", code: r.json.setupCode, password: "emils-passwort" });
+    expect(s.json.user.emailVerifiedAt).toBeNull();
+  });
+
+  it("needs an address and a mail server", async () => {
+    const admin = await signedInAdmin();
+    const r = await admin.post("/api/admin/users", { username: "fritz", displayName: "Fritz", invite: true });
+    expect(r.json.error).toBe("emailRequired");
+    expect(db.prepare("SELECT 1 FROM user WHERE username = 'fritz'").get()).toBeUndefined();
+    make({ mail: false });
+    const admin2 = client();
+    const login = await admin2.post("/api/auth/login", { username: "admin", password: "admin-passwort" });
+    expect(login.status).toBe(200);
+    expect((await admin2.post("/api/admin/users", { username: "fritz", displayName: "Fritz", email: "f@example.org", invite: true })).json.error).toBe("mailDisabled");
+  });
+
+  it("a new code can go out by mail too (in English); the old one stops working", async () => {
+    const admin = await signedInAdmin();
+    const r = await admin.post("/api/admin/users", { username: "gina", displayName: "Gina", email: "gina@example.org" });
+    const again = await admin.post(`/api/admin/users/${r.json.user.id}/reset`, { invite: true, lang: "en" });
+    expect(again.json.invitedTo).toBe("gina@example.org");
+    expect(outbox[0]!.subject).toBe("Your BibleZ account is ready");
+    expect((await client().post("/api/auth/setup", { username: "gina", code: r.json.setupCode, password: "ginas-passwort" })).json.error).toBe("wrongSetupCode");
+    expect((await client().post("/api/auth/setup", { ...inviteFrom(outbox[0]), username: "gina", password: "ginas-passwort" })).status).toBe(200);
+    // a person without an address cannot be invited
+    const h = await admin.post("/api/admin/users", { username: "hans", displayName: "Hans" });
+    expect((await admin.post(`/api/admin/users/${h.json.user.id}/reset`, { invite: true })).json.error).toBe("emailRequired");
+  });
+
+  it("the address changed after the mail: setting up works but confirms nothing", async () => {
+    const admin = await signedInAdmin();
+    const r = await admin.post("/api/admin/users", { username: "ida", displayName: "Ida", email: "ida@example.org", invite: true });
+    await admin.patch(`/api/admin/users/${r.json.user.id}`, { email: "ida.neu@example.org" });
+    const s = await client().post("/api/auth/setup", { username: "ida", code: r.json.setupCode, password: "idas-passwort" });
+    expect(s.json.user).toMatchObject({ status: "active", emailVerifiedAt: null });
+  });
+
+  it("group admins can invite members of their groups", async () => {
+    const admin = await signedInAdmin();
+    const g = (await admin.post("/api/admin/groups", { name: "Jugend" })).json.group;
+    const ga = await admin.post("/api/admin/users", { username: "gruppe", displayName: "Gabi", role: "groupadmin", groups: [{ id: g.id, role: "leader" }] });
+    const c = client();
+    await c.post("/api/auth/setup", { username: "gruppe", code: ga.json.setupCode, password: "gabis-passwort" });
+    const r = await c.post("/api/admin/users", { username: "jan", displayName: "Jan", email: "jan@example.org", groups: [g.id], invite: true });
+    expect(r.json.invitedTo).toBe("jan@example.org");
+    expect(outbox.at(-1)!.text).toContain("Gabi hat für dich ein Konto");
+  });
+});

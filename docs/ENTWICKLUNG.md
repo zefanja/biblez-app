@@ -126,6 +126,12 @@ Ablauf und Modell:
   (Benutzername oder Adresse, Antwort immer gleich) mailt `/admin/#/reset?token=…`
   (2 Stunden, einmal); `POST /api/auth/reset` setzt das Passwort, bestätigt die
   Adresse, meldet alle Geräte ab und startet eine neue Sitzung.
+- **Einladungs-Mails** (sobald SMTP eingerichtet ist): `POST /api/admin/users` und
+  `POST /api/admin/users/:id/reset` mit `invite: true` (und `lang`) mailen den
+  Einrichtungscode mit dem Link `/admin/#/setup?user=…&code=…` (füllt beides aus).
+  `setup_code.sent_to` merkt sich die Adresse; wer sich mit diesem Code einrichtet,
+  hat sie bestätigt (`email_verified_at`). Ohne Adresse `emailRequired`, ohne SMTP
+  `mailDisabled`. Die Antwort enthält den Code trotzdem (`invitedTo` = Adresse).
 - Links per E-Mail: Token nur als SHA-256 in `email_token`, mit der Adresse, an die
   er ging (ändert ein Admin die Adresse, gilt er nicht mehr). `GET /api/health`
   meldet `signup`, `passwordReset` und `privacyUrl`; App und Dashboard zeigen die

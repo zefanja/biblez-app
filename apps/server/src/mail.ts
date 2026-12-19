@@ -97,6 +97,47 @@ Wasn't you? Then just ignore this e-mail. Nothing was changed.`,
         };
   },
 
+  /** An admin created the account: user name and one-time code, with a link that fills both in. */
+  invite(lang: Lang, p: { name: string; inviter: string; username: string; code: string; url: string; server: string; until: string }): Omit<Mail, "to"> {
+    return lang === "de"
+      ? {
+          subject: "Dein BibleZ-Konto ist bereit",
+          text: `Hallo ${p.name},
+
+${p.inviter} hat für dich ein Konto bei BibleZ angelegt. Damit gleichst du deine Verse
+zwischen deinen Geräten ab.
+
+Benutzername:     ${p.username}
+Einrichtungscode: ${p.code}  (gültig bis ${p.until}, nur einmal)
+
+Mit diesem Link wählst du dein eigenes Passwort:
+${p.url}
+
+Oder in der BibleZ-App: Einstellungen → Konto → Anmelden → „Ich habe einen Einrichtungscode“.
+Server: ${p.server}
+
+Du kennst den Absender nicht? Dann ignoriere diese E-Mail einfach.`,
+        }
+      : {
+          subject: "Your BibleZ account is ready",
+          text: `Hello ${p.name},
+
+${p.inviter} created a BibleZ account for you. With it you sync your verses between
+your devices.
+
+User name:  ${p.username}
+Setup code: ${p.code}  (valid until ${p.until}, once only)
+
+Choose your own password with this link:
+${p.url}
+
+Or in the BibleZ app: Settings → Account → Sign in → "I have a setup code".
+Server: ${p.server}
+
+You don't know the sender? Then just ignore this e-mail.`,
+        };
+  },
+
   reset(lang: Lang, p: { name: string; username: string; url: string; hours: number }): Omit<Mail, "to"> {
     return lang === "de"
       ? {

@@ -51,8 +51,8 @@ const shot = async (name, p = page) => shots && p.screenshot({ path: `${shots}/$
 const step = (msg) => console.log("✓", msg);
 const dialog = () => page.locator("dialog[open]");
 /** The newest link of this kind in an e-mail the server printed. */
-const mailLink = async (route) => {
-  const re = new RegExp(`${base}/admin/#/${route}\\?token=[\\w-]+`, "g");
+const mailLink = async (route, query = /\?token=[\w-]+/) => {
+  const re = new RegExp(`${base}/admin/#/${route}${query.source}`, "g");
   for (let i = 0; i < 50; i++) {
     const all = out.match(re);
     if (all) return all[all.length - 1];
@@ -235,6 +235,33 @@ try {
   await page.getByText("Dieses Konto verwalten die Admins.").waitFor();
   await shot("09-groupadmin-self");
   step("group admin manages their group and its people, nothing else");
+
+  // ------------------------------------------------------------ invitation by e-mail
+  await page.goto(`${base}/admin/#/people?new=1`);
+  await dialog().getByLabel("Name", { exact: true }).fill("Ina Eingeladen");
+  await dialog().getByLabel("E-Mail").fill("ina@example.org");
+  await dialog().getByRole("checkbox", { name: "Jugendkreis", checked: true }).waitFor();
+  const inviteBox = dialog().getByLabel("Einladung per E-Mail senden");
+  if (!(await inviteBox.isChecked())) throw new Error("invitation not preselected");
+  await shot("10-invite");
+  await dialog().getByRole("button", { name: "Anlegen" }).click();
+  await page.getByTestId("access-invited").getByText("ina@example.org").waitFor();
+  const inaCode = await page.getByTestId("access-code").textContent();
+  await dialog().getByRole("button", { name: "Fertig" }).click();
+  const inviteUrl = (await mailLink("setup", /\?user=[\w.%-]+&code=[A-Z0-9-]+/)).replace(/&amp;/g, "&");
+  if (!inviteUrl.includes(`code=${inaCode}`)) throw new Error(`invitation link without the code: ${inviteUrl}`);
+
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await page.getByRole("heading", { name: "Anmelden" }).waitFor();
+  await page.goto(inviteUrl);
+  await page.getByRole("heading", { name: "Konto einrichten" }).waitFor();
+  if ((await page.getByLabel("Benutzername").inputValue()) !== "ina.eingeladen") throw new Error("user name not filled in");
+  if ((await page.getByLabel("Einrichtungscode").inputValue()) !== inaCode) throw new Error("code not filled in");
+  await page.getByLabel("Neues Passwort").fill("inas-passwort");
+  await page.getByLabel("Passwort wiederholen").fill("inas-passwort");
+  await page.getByRole("button", { name: "Konto einrichten" }).click();
+  await page.getByRole("heading", { name: "Mein Konto" }).waitFor();
+  step("invitation by e-mail: the link fills in user name and code");
 
   // ------------------------------------------------------------ self sign-up with e-mail confirmation
   await page.getByRole("button", { name: "Abmelden" }).click();

@@ -1,5 +1,5 @@
 import { cloneElement, useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
-import type { Access, GroupRole, Role, Status } from "./api";
+import { api, type Access, type GroupRole, type Role, type ServerInfo, type Status } from "./api";
 import { errorText, formatDate, useLang, useT } from "./i18n";
 
 type IconName = "home" | "people" | "groups" | "list" | "user" | "plus" | "back" | "close" | "search" | "copy" | "print" | "logout" | "key" | "chevron" | "check";
@@ -124,13 +124,29 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
 }
 
 /** "Are you sure?" with the action's own button text. */
-export function Confirm({ text, action, danger, onConfirm, onClose }: { text: string; action: string; danger?: boolean; onConfirm: () => Promise<void>; onClose: () => void }) {
+export function Confirm({
+  text,
+  action,
+  danger,
+  onConfirm,
+  onClose,
+  children,
+}: {
+  text: string;
+  action: string;
+  danger?: boolean;
+  onConfirm: () => Promise<void>;
+  onClose: () => void;
+  /** extra choices under the text (e.g. "send by e-mail") */
+  children?: ReactNode;
+}) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   return (
     <Dialog title={action} onClose={onClose}>
       <p>{text}</p>
+      {children}
       <ErrorNote error={error} />
       <div className="actions">
         <button className="btn secondary" onClick={onClose}>
@@ -175,7 +191,13 @@ export function AccessCard({ access, onDone }: { access: Access; onDone: () => v
   ].join("\n");
   return (
     <Dialog title={t("accessTitle", { name: access.user.displayName })} onClose={onDone}>
-      <p className="muted">{t("accessIntro")}</p>
+      {access.invitedTo ? (
+        <p className="note" role="status" data-testid="access-invited">
+          {t("invitedTo", { email: access.invitedTo })}
+        </p>
+      ) : (
+        <p className="muted">{t("accessIntro")}</p>
+      )}
       <div className="access-card print-area">
         <div className="print-only print-head">
           <Logo /> <strong>{t("printTitle")}</strong>
@@ -265,4 +287,20 @@ export function suggestUsername(name: string): string {
     .replace(/^[._-]+/, "")
     .replace(/\.{2,}/g, ".")
     .slice(0, 32);
+}
+
+/** What the server offers (sign-up, reset by e-mail); null while loading or offline. */
+export function useServerInfo(): ServerInfo | null {
+  const [info, setInfo] = useState<ServerInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.health().then(
+      (r) => live && setInfo(r),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return info;
 }

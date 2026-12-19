@@ -1,6 +1,5 @@
-import { AnkiImportError, type AnkiImportResult, AUTO_OPTIMIZE_EVERY, BIBLESERVER_TRANSLATIONS, DEFAULT_BIBLESERVER, MAX_RECITE_LINES, MIN_OPTIMIZE_REVIEWS, MIN_RECITE_LINES, parseFsrsParams, type TranslationInfo } from "@biblez/core";
+import { AnkiImportError, type AnkiImportResult, AUTO_OPTIMIZE_EVERY, BIBLESERVER_TRANSLATIONS, DEFAULT_BIBLESERVER, MAX_RECITE_LINES, MIN_OPTIMIZE_REVIEWS, MIN_RECITE_LINES, parseFsrsParams } from "@biblez/core";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { loadTranslations } from "../bible";
 import { useT } from "../i18n";
 import { actions, useApp, type FontSize, type Lang, type Theme } from "../store";
 import { remindersSupported, requestReminderPermission } from "../reminders";
@@ -95,8 +94,6 @@ export function SettingsScreen() {
     }
   }, [showToast]);
   const stamp = new Date().toISOString().slice(0, 10);
-  const [translations, setTranslations] = useState<TranslationInfo[]>([]);
-  useEffect(() => { loadTranslations().then(setTranslations).catch(() => {}); }, []);
 
   const [busy, setBusy] = useState(false);
   // the switch moves at once; asking Android for the permission and saving take a moment
@@ -237,7 +234,25 @@ export function SettingsScreen() {
             showToast(on ? t("allStagesOn") : t("allStagesOff"));
           }} />
         </Setting>
+        <Setting label={t("reminder")} info={t("infoReminder")}>
+          <Toggle on={reminderOn} label={t("reminder")} onClick={() => void toggleReminder()} disabled={!remindersSupported} />
+        </Setting>
+        {reminderOn && (
+          <label className="list-row">
+            {t("reminderTime")}
+            <input
+              type="time"
+              value={`${String(ui.reminder.hour).padStart(2, "0")}:${String(ui.reminder.minute).padStart(2, "0")}`}
+              onChange={(e) => {
+                const [h, m] = e.target.value.split(":").map(Number);
+                if (Number.isFinite(h) && Number.isFinite(m)) void actions.updateUi({ reminder: { ...ui.reminder, hour: h!, minute: m! } });
+              }}
+              style={{ border: "none", background: "transparent", fontWeight: 600, fontSize: "1rem", color: "var(--text)" }}
+            />
+          </label>
+        )}
       </div>
+      {!remindersSupported && <span className="tiny muted" style={{ marginTop: -8 }}>{t("reminderWebOnly")}</span>}
 
       {/* advanced: FSRS details, folded away so new users are not confused */}
       <div className="list">
@@ -283,27 +298,6 @@ export function SettingsScreen() {
         )}
       </div>
 
-      <div className="list">
-        <Setting label={t("reminder")} info={t("infoReminder")}>
-          <Toggle on={reminderOn} label={t("reminder")} onClick={() => void toggleReminder()} disabled={!remindersSupported} />
-        </Setting>
-        {reminderOn && (
-          <label className="list-row">
-            {t("reminderTime")}
-            <input
-              type="time"
-              value={`${String(ui.reminder.hour).padStart(2, "0")}:${String(ui.reminder.minute).padStart(2, "0")}`}
-              onChange={(e) => {
-                const [h, m] = e.target.value.split(":").map(Number);
-                if (Number.isFinite(h) && Number.isFinite(m)) void actions.updateUi({ reminder: { ...ui.reminder, hour: h!, minute: m! } });
-              }}
-              style={{ border: "none", background: "transparent", fontWeight: 600, fontSize: "1rem", color: "var(--text)" }}
-            />
-          </label>
-        )}
-      </div>
-      {!remindersSupported && <span className="tiny muted" style={{ marginTop: -8 }}>{t("reminderWebOnly")}</span>}
-
       <span className="label">{t("sAppearance")}</span>
       <div className="stack">
         <SegHead label={t("theme")} info={t("infoTheme")} />
@@ -312,6 +306,22 @@ export function SettingsScreen() {
         <Seg<FontSize> label={t("fontSize")} value={ui.fontSize} onChange={(fontSize) => actions.updateUi({ fontSize })} options={[["s", "A"], ["m", "A+"], ["l", "A++"]]} />
         <SegHead label={t("language")} info={t("infoLanguage")} />
         <Seg<Lang> label={t("language")} value={ui.lang} onChange={(lang) => actions.updateUi({ lang })} options={[["de", "Deutsch"], ["en", "English"]]} />
+      </div>
+
+      <span className="label">{t("sBibleserver")}</span>
+      <div className="list">
+        {(["de", "en"] as const).map((lang) => {
+          const label = t(lang === "de" ? "bibleserverDe" : "bibleserverEn");
+          return (
+            <Setting key={lang} label={label} info={t("infoBibleserver")}>
+              <select value={ui.bibleserver?.[lang] ?? DEFAULT_BIBLESERVER[lang]} aria-label={label}
+                onChange={(e) => void actions.updateUi({ bibleserver: { ...ui.bibleserver, [lang]: e.target.value } })}
+                style={{ border: "none", background: "transparent", fontWeight: 600, maxWidth: "55%" }}>
+                {BIBLESERVER_TRANSLATIONS.filter((x) => x.language === lang).map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}
+              </select>
+            </Setting>
+          );
+        })}
       </div>
 
       {unlock.reason !== "free" && (
@@ -383,39 +393,6 @@ export function SettingsScreen() {
       {/* outside the folded part: the import can also be started from elsewhere (and by the E2E) */}
       <input ref={ankiInput} type="file" accept=".apkg,.colpkg,application/octet-stream,application/zip" className="visually-hidden" aria-label={t("ankiImportButton")}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAnki(f); e.target.value = ""; }} />
-
-      <span className="label">{t("sBibleserver")}</span>
-      <div className="list">
-        {(["de", "en"] as const).map((lang) => {
-          const label = t(lang === "de" ? "bibleserverDe" : "bibleserverEn");
-          return (
-            <Setting key={lang} label={label} info={t("infoBibleserver")}>
-              <select value={ui.bibleserver?.[lang] ?? DEFAULT_BIBLESERVER[lang]} aria-label={label}
-                onChange={(e) => void actions.updateUi({ bibleserver: { ...ui.bibleserver, [lang]: e.target.value } })}
-                style={{ border: "none", background: "transparent", fontWeight: 600, maxWidth: "55%" }}>
-                {BIBLESERVER_TRANSLATIONS.filter((x) => x.language === lang).map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}
-              </select>
-            </Setting>
-          );
-        })}
-      </div>
-
-      {translations.length > 0 && (
-        <>
-          <span className="label">{t("sTexts")}</span>
-          <div className="list">
-            {translations.map((x) => (
-              <div key={x.id} className="list-row" style={{ alignItems: "flex-start", padding: "10px 16px" }}>
-                <span className="stack" style={{ gap: 2 }}>
-                  <span>{x.name}</span>
-                  {x.licenseNote && <span className="tiny muted" style={{ fontWeight: 400 }}>{x.licenseNote}</span>}
-                </span>
-                <span className="value tiny">{x.license === "Public Domain" ? t("publicDomain") : x.license}</span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
 
       <div className="row small muted" style={{ justifyContent: "center", gap: 8 }}>
         <Icon name="lock" size={16} />

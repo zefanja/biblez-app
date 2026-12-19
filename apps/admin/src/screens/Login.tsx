@@ -420,7 +420,7 @@ export function churchAddress(template: string, input: string): string | null {
 }
 
 /**
- * Deleting one's own account (#/delete-account, also /konto-loeschen): the address the app
+ * Deleting one's own account (/delete-account → #/delete-account): the address the app
  * stores link to. Username + password; on the main server of a multi-church setup it leads to
  * the church's own page first.
  */

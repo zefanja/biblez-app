@@ -140,7 +140,7 @@ try {
   step("unknown church: clear message, no database; the main server answers as before");
 
   // the page linked from the app stores sits on the main server and leads to the church's own
-  await page.goto(`http://localhost:${port}/konto-loeschen`);
+  await page.goto(`http://localhost:${port}/delete-account`);
   await page.getByRole("heading", { name: "BibleZ-Konto löschen" }).waitFor();
   await page.getByLabel("Adresse deiner Gemeinde").fill("nicht gültig!");
   await page.getByRole("button", { name: "Zur Seite meiner Gemeinde" }).click();

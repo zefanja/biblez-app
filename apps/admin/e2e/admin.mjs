@@ -364,7 +364,7 @@ try {
   const delCtx = await browser.newContext({ locale: "de-DE" });
   const del = await delCtx.newPage();
   del.on("pageerror", (e) => errors.push(String(e)));
-  await del.goto(`${base}/konto-loeschen`);
+  await del.goto(`${base}/delete-account`);
   await del.getByRole("heading", { name: "BibleZ-Konto löschen" }).waitFor();
   await del.getByLabel("Benutzername").fill("sarah.selbst");
   await del.getByLabel("Passwort").fill("falsches-passwort");
@@ -384,7 +384,7 @@ try {
   await page.getByLabel("Passwort").fill("sarahs-neues-passwort");
   await page.getByRole("button", { name: "Anmelden" }).click();
   await page.getByText("Benutzername oder Passwort stimmt nicht.").waitFor();
-  step("delete own account on the page for the app stores (/konto-loeschen)");
+  step("delete own account on the page for the app stores (/delete-account)");
 
   if (errors.length) throw new Error(`browser errors:\n${errors.join("\n")}`);
   console.log("admin e2e: all good");

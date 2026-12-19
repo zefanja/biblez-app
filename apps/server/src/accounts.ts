@@ -157,7 +157,7 @@ function status(u: UserRow): Status {
   return u.password_hash ? "active" : "pending";
 }
 
-function audit(db: Db, actor: Actor | null, action: string, target?: { type: string; id: string; name: string }, detail = "") {
+export function audit(db: Db, actor: Actor | null, action: string, target?: { type: string; id: string; name: string }, detail = "") {
   db.prepare(
     "INSERT INTO audit_log (at, actor_id, actor_name, action, target_type, target_id, target_name, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(Date.now(), actor?.id ?? null, actor?.username ?? null, action, target?.type ?? null, target?.id ?? null, target?.name ?? null, detail);
@@ -223,7 +223,7 @@ function issueSetupCode(db: Db, userId: string, now: number): { code: string; ex
   return { code, expiresAt };
 }
 
-function requireAdmin(actor: Actor) {
+export function requireAdmin(actor: Actor) {
   if (actor.role !== "admin") throw new AccountError("forbidden", 403);
 }
 

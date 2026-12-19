@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { refreshAccount } from "./account";
+import { refreshAccount, refreshImpulses } from "./account";
 import { startBackButton } from "./backButton";
 import { startReminderSync } from "./reminders";
 import { actions, getState, initStore } from "./store";
@@ -21,9 +21,13 @@ void initStore().then(() => {
   startSync();
   startWarmup();
   void refreshAccount();
+  void refreshImpulses();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void refreshAccount(6 * 60 * 60 * 1000);
+  if (document.visibilityState === "visible") {
+    void refreshAccount(6 * 60 * 60 * 1000);
+    void refreshImpulses(6 * 60 * 60 * 1000);
+  }
 });
 // Resolves once every change is written to IndexedDB (the E2E test waits for it before reloading).
 (window as unknown as { biblezFlush: () => Promise<void> }).biblezFlush = () => actions.flush();

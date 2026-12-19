@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { gunzipSync } from "node:zlib";
 import * as A from "./accounts";
 import type { Db } from "./db";
+import * as I from "./impulses";
 import { mailLang, mails, type Mail, type Mailer } from "./mail";
 import * as S from "./sync";
 
@@ -374,6 +375,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post("/api/sync", async (c) => c.json(S.sync(db, actor(c), await body(c))));
   app.get("/api/sync", (c) => c.json(S.syncStatus(db, actor(c))));
 
+  // impulses of the day of this church, for the app (?v=<version the app has>: list only when changed)
+  app.get("/api/impulses", (c) => {
+    const v = c.req.query("v");
+    return c.json(I.appImpulses(db, v === undefined || v === "" ? undefined : Number(v)));
+  });
+
   // ---------------------------------------------------------------- admin
 
 
@@ -386,6 +393,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.patch("/api/admin/settings", async (c) => {
     A.setSettings(db, actor(c), await body(c));
     return c.json(settingsView());
+  });
+
+  // impulses of the day: admins only
+  app.get("/api/admin/impulses", (c) => c.json({ impulses: I.listImpulses(db, actor(c)) }));
+  app.post("/api/admin/impulses", async (c) => c.json({ impulse: I.createImpulse(db, actor(c), await body(c)) }, 201));
+  app.patch("/api/admin/impulses/:id", async (c) => c.json({ impulse: I.updateImpulse(db, actor(c), c.req.param("id"), await body(c)) }));
+  app.delete("/api/admin/impulses/:id", (c) => {
+    I.deleteImpulse(db, actor(c), c.req.param("id"));
+    return c.json({ ok: true });
   });
 
   app.get("/api/admin/overview", (c) => c.json(A.overview(db, actor(c))));

@@ -38,6 +38,7 @@ Lernkonzept, das Datenmodell und den MVP-Umfang ab und listet die offenen Fragen
 | E25 | Konten | Admins legen Konten an; **optional Selbstregistrierung** mit E-Mail-Bestätigung (ab 16, pro Server einschaltbar, Standard aus; Stand 2026-12-19). Die App bleibt ohne Konto nutzbar (15) |
 | E26 | Verwaltung | **Dashboard wie in Gemeinden:** Personen, Gruppen mit Leitung/Mitglied, Admins; selbst gehostet (15) |
 | E28 | Mehrere Gemeinden | **Ein Server, eine Datenbank pro Gemeinde**, gewählt über die Adresse (`gemeinde-a.biblez.de`); jede Gemeinde hat ihr eigenes Dashboard und verwaltet sich selbst. Angelegt vom Betreiber per Befehl. Der Betreiber ist dann Auftragsverarbeiter (AV-Vertrag pro Gemeinde). Stand 2026-12-19 (15) |
+| E29 | Impulse für den Tag | **Mitgeliefert** und offline; dazu **eigene Impulse der Gemeinde** aus dem Dashboard, nur für Angemeldete, jeden dritten Tag einer davon. Stand 2026-12-19 (15) |
 | E27 | iOS-Geschäftsmodell | **Nur iOS:** kostenloser Download, **14 Tage Testzeit** ab dem von Apple signierten Download-Datum, danach **einmaliger In-App-Kauf „Vollversion“** (`de.biblez.app.full`, geplant 6,99 €; deckt die jährliche Apple-Gebühr). Gesperrt sind dann nur Lernen, Rezitieren, Einprägen, Abhören und neue Verse; Lesen, Fortschritt, Export und Sync bleiben frei. Fehler bei StoreKit sperren nie. Kein eigener Server, kein Abo. Umsetzung: ENTWICKLUNG.md, „iOS: Testzeit und Vollversion“ |
 
 ---
@@ -643,6 +644,19 @@ löschen) · Gruppen (anlegen, Mitglieder und Rollen) · Protokoll · Mein Konto
 - Haben Konto und Gerät bei der ersten Anmeldung beide schon Verse, wählt man:
   „Beides behalten“ oder „Nur die Daten aus dem Konto“.
 - Abmelden beendet den Abgleich; die Daten bleiben auf dem Gerät.
+
+**Impulse der Gemeinde (E29)**
+- Die App bringt ihre Impulse für den Tag mit (Bibelworte, Lerntipps, Ermutigungen) und
+  zeigt sie auch offline und ohne Konto.
+- Admins einer Gemeinde legen im Dashboard eigene Impulse an: Art, Text auf Deutsch
+  und/oder Englisch (eine Sprache reicht), bei Bibelworten die Stelle, optional ein
+  Zeitraum, ein- und ausblendbar. Bibelworte als Freitext: nur Übersetzungen, die
+  gemeinfrei sind oder die die Gemeinde verwenden darf (5.1); das Dashboard weist darauf hin.
+- **Nur mit Konto:** Die App holt sie vom Server der eigenen Gemeinde, beim Start und
+  nach der Anmeldung (sonst höchstens alle 6 Stunden), und nur, wenn sich etwas geändert
+  hat. Ohne Konto fragt sie nie danach (13). Nach dem Abmelden verschwinden sie.
+- An jedem dritten Tag zeigt die App einen Impuls der Gemeinde (sofern es einen in
+  ihrer Sprache für heute gibt), an den anderen Tagen die mitgelieferten.
 
 **Noch offen**
 - Was Gruppenleitungen sehen dürfen (z. B. Fortschritt ihrer Gruppe) – erst mit

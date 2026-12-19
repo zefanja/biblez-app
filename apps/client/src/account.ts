@@ -4,6 +4,7 @@
 // The app signs in with a bearer token (not the dashboard's cookie), so it also works
 // from the native apps, whose origin differs from the server's.
 import { Capacitor } from "@capacitor/core";
+import { cleanRemote } from "./impulses";
 import { actions, getState, type AccountUser } from "./store";
 import { pauseSync, syncNow } from "./sync";
 
@@ -102,6 +103,7 @@ async function store(server: string, r: SessionResponse) {
   const user: AccountUser = { id: r.user.id, username: r.user.username, displayName: r.user.displayName, role: r.user.role };
   await actions.setAccount({ ...getState().account, server, username: user.username, endedByServer: false, session: { token: r.token, user, signedInAt: now, checkedAt: now } });
   void syncNow();
+  void refreshImpulses();
   return user;
 }
 
@@ -173,12 +175,14 @@ export async function signOut(): Promise<void> {
   if (a.session) await call(a.server, "/auth/logout", { body: {}, token: a.session.token, timeoutMs: 5000 }).catch(() => {});
   pauseSync();
   await actions.setAccount({ ...getState().account, session: null, endedByServer: false });
+  await actions.setImpulses(null);
 }
 
 /** The server no longer accepts the session (access reset, account disabled). */
 export async function endSession(): Promise<void> {
   pauseSync();
   await actions.setAccount({ ...getState().account, session: null, endedByServer: true });
+  await actions.setImpulses(null);
 }
 
 /**
@@ -196,6 +200,31 @@ export async function refreshAccount(maxAgeMs = 0): Promise<void> {
     await actions.setAccount({ ...cur, username: user.username, session: { ...cur.session, user, checkedAt: Date.now() } });
   } catch (e) {
     if (e instanceof AccountError && e.code === "notSignedIn" && getState().account.session?.token === a.session.token) await endSession();
+  }
+}
+
+/**
+ * Fetches the church's impulses of the day (signed in only; without an account the app sends
+ * nothing anywhere). Sends the version it has, so the list comes only when it changed.
+ * Offline or on errors the stored ones stay.
+ */
+export async function refreshImpulses(maxAgeMs = 0): Promise<void> {
+  const a = getState().account;
+  const s = a.session;
+  if (!s) return;
+  const cur = getState().impulses;
+  const mine = cur && cur.server === a.server && cur.userId === s.user.id ? cur : null;
+  if (mine && Date.now() - mine.fetchedAt < maxAgeMs) return;
+  try {
+    const q = mine ? `?v=${mine.version}` : "";
+    const r = await call<{ version: number; impulses?: unknown }>(a.server, `/impulses${q}`, { token: s.token, timeoutMs: 10_000 });
+    // signed out or another account meanwhile
+    const now = getState().account;
+    if (now.session?.token !== s.token) return;
+    const items = r.impulses === undefined && mine ? mine.items : cleanRemote(r.impulses);
+    await actions.setImpulses({ server: a.server, userId: s.user.id, version: Number(r.version) || 0, fetchedAt: Date.now(), items });
+  } catch {
+    // an older server without impulses (404), offline: keep what there is
   }
 }
 

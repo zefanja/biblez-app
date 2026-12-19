@@ -153,6 +153,24 @@ export const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // 7: impulses of the day the admins add for their church (shown in the app to signed-in people,
+  // next to the ones the app ships with). One text per language; at least one of them is set.
+  `
+  CREATE TABLE impulse (
+    id         TEXT PRIMARY KEY,
+    kind       TEXT NOT NULL CHECK (kind IN ('word', 'tip', 'enc')),
+    text_de    TEXT NOT NULL DEFAULT '',
+    ref_de     TEXT NOT NULL DEFAULT '',  -- Bible reference (kind 'word')
+    text_en    TEXT NOT NULL DEFAULT '',
+    ref_en     TEXT NOT NULL DEFAULT '',
+    active     INTEGER NOT NULL DEFAULT 1,
+    starts_on  TEXT,                      -- YYYY-MM-DD, shown from this day on (app's local date)
+    ends_on    TEXT,                      -- YYYY-MM-DD, last day it is shown
+    created_at INTEGER NOT NULL,
+    created_by TEXT,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

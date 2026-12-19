@@ -4,6 +4,7 @@ import { setLang, useLang, useT } from "./i18n";
 import { Account } from "./screens/Account";
 import { Activity } from "./screens/Activity";
 import { GroupDetailScreen, Groups } from "./screens/Groups";
+import { Impulses } from "./screens/Impulses";
 import { ConfirmEmail, Forgot, Login, ResetPassword, Setup, SignUp } from "./screens/Login";
 import { Overview } from "./screens/Overview";
 import { People } from "./screens/People";
@@ -172,6 +173,7 @@ function Shell() {
   else if (section === "groups") screen = parts[1] ? <GroupDetailScreen id={parts[1]} /> : <Groups />;
   else if ((admin || groupAdmin) && section === "people") screen = parts[1] ? <PersonScreen id={parts[1]} /> : <People />;
   else if (admin && section === "activity") screen = <Activity />;
+  else if (admin && section === "impulses") screen = <Impulses />;
   else if (admin && section === "settings") screen = <Settings />;
   else if (admin) screen = <Overview />;
 
@@ -193,6 +195,7 @@ function Shell() {
           {(admin || groupAdmin) && link("people", "people", t("navPeople"), section === "people")}
           {(admin || groupAdmin || leads.length > 0) && link("groups", "groups", admin ? t("navGroups") : t("navMyGroups"), section === "groups")}
           {admin && link("activity", "list", t("navActivity"), section === "activity")}
+          {admin && link("impulses", "bulb", t("navImpulses"), section === "impulses")}
           {admin && link("settings", "settings", t("navSettings"), section === "settings")}
           {link("account", "user", t("navAccount"), section === "account")}
         </nav>

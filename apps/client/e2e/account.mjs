@@ -297,6 +297,47 @@ try {
   await ctxC.close();
   step("forgot password in the app: reset link mailed");
 
+  // ------------------------------------------------------------ the church's impulses of the day
+  // shown every third day (see src/impulses.ts): a device whose clock stands on such a day
+  await json("/admin/impulses", { kind: "enc", textDe: "Gott geht mit dir durch diese Woche.", textEn: "God goes with you this week." }, admin);
+  const churchDay = new Date();
+  churchDay.setHours(12, 0, 0, 0);
+  while (Math.floor(Date.UTC(churchDay.getFullYear(), churchDay.getMonth(), churchDay.getDate()) / 86_400_000) % 3 !== 0) churchDay.setDate(churchDay.getDate() + 1);
+  const ctxD = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE" });
+  const pageD = await ctxD.newPage();
+  await pageD.clock.setFixedTime(churchDay);
+  pageD.on("pageerror", (e) => errors.push("D: " + String(e)));
+  pageD.on("dialog", (d) => d.accept());
+  const impulseCalls = [];
+  pageD.on("request", (r) => r.url().includes("/api/impulses") && impulseCalls.push(r.url()));
+  await pageD.goto(`${appUrl}/#/account`);
+  await pageD.getByRole("button", { name: "Eigenen Server eintragen" }).click();
+  await pageD.waitForTimeout(500);
+  if (impulseCalls.length) throw new Error("impulses fetched without an account");
+  await pageD.getByLabel("Server").fill(api);
+  await pageD.getByLabel("Benutzername").fill("lena");
+  await pageD.getByLabel("Passwort").fill("lena-neu-123");
+  await pageD.getByRole("button", { name: "Anmelden" }).click();
+  await pageD.getByTestId("sync-status").getByText(/^Abgeglichen: /).waitFor();
+  await pageD.goto(`${appUrl}/#/`);
+  const impulseCard = pageD.getByTestId("impulse");
+  await impulseCard.getByText("Gott geht mit dir durch diese Woche.").waitFor();
+  await impulseCard.getByText("von deiner Gemeinde").waitFor();
+  if (shots) await impulseCard.screenshot({ path: `${shots}/a5-church-impulse.png` });
+  await pageD.evaluate(() => window.biblezFlush?.());
+  await pageD.reload();
+  await impulseCard.getByText("Gott geht mit dir durch diese Woche.").waitFor();
+  await pageD.waitForTimeout(500);
+  if (!impulseCalls.at(-1)?.includes("?v=")) throw new Error(`second fetch without the known version: ${impulseCalls.join(", ")}`);
+  await pageD.goto(`${appUrl}/#/settings`);
+  await pageD.locator(".account-card").getByRole("button", { name: "Abmelden" }).click();
+  await pageD.getByText("Abgemeldet. Deine Lerndaten sind noch da.").waitFor();
+  await pageD.goto(`${appUrl}/#/`);
+  await impulseCard.waitFor();
+  if (await impulseCard.getByText("von deiner Gemeinde").count()) throw new Error("church impulse still shown after signing out");
+  await ctxD.close();
+  step("church impulses: not fetched without an account; shown every third day when signed in; gone after signing out");
+
   if (errors.length) throw new Error("console errors:\n" + errors.join("\n"));
   console.log("\nACCOUNT E2E PASS");
 } catch (e) {

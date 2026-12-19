@@ -38,6 +38,8 @@ export interface AppOptions {
   privacyUrl?: string;
   /** this server is one church of a multi-church server (tenants.ts): its short name */
   tenant?: string;
+  /** the main server of a multi-church server: address template of the churches (BIBLEZ_TENANT_URL) */
+  churchUrl?: string;
   /**
    * header with the client's IP (rate limits): "x-real-ip" (default, docker/nginx.conf) or
    * "x-forwarded-for", of which the last entry counts (the one the proxy in front added)
@@ -258,6 +260,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       signup: signupOn(),
       passwordReset: mailOn,
       privacyUrl: signupOn() ? privacyUrl() : null,
+      // the main server of a multi-church setup: the address of each church
+      // ("https://{tenant}.biblez.de"), e.g. for the page that deletes an account
+      churchUrl: opts.churchUrl ?? null,
     }),
   );
 
@@ -334,6 +339,25 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post("/api/auth/setup", async (c) => {
     const b = await body(c);
     return guarded(c, b.username, "wrongSetupCode", wantsToken(b), () => A.completeSetup(db, b.username, b.code, b.password, deviceName(c, b)));
+  });
+
+  // deleting one's own account (app, and the page linked from the app stores): checked like a
+  // sign-in, so it is throttled the same way
+  app.post("/api/auth/delete-account", async (c) => {
+    const b = await body(c);
+    const key = clientKey(c, b.username);
+    if (throttle.blocked(key) || userThrottle.blocked(userKey(b.username))) throw new A.AccountError("tooManyAttempts", 429);
+    try {
+      await A.deleteOwnAccount(db, b.username, b.password);
+    } catch (e) {
+      if (e instanceof A.AccountError && e.code === "wrongCredentials") {
+        throttle.fail(key);
+        userThrottle.fail(userKey(b.username));
+      }
+      throw e;
+    }
+    throttle.clear(key);
+    return c.json({ ok: true });
   });
 
   app.post("/api/auth/logout", (c) => {

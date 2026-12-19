@@ -28,6 +28,8 @@ export function mountAdmin(app: Hono<any>, adminDir: string, opts: { redirectRoo
   const index = readFileSync(join(adminDir, "index.html"), "utf8");
   if (opts.redirectRoot) app.get("/", (c) => c.redirect("/admin/"));
   app.get("/admin", (c) => c.redirect("/admin/"));
+  // short addresses for the page that deletes an account (linked from the app stores)
+  for (const p of ["/delete-account", "/konto-loeschen"]) app.get(p, (c) => c.redirect("/admin/#/delete-account"));
   const unprefix = (p: string) => p.replace(/^\/admin/, "");
   app.use("/admin/assets/*", files(adminDir, { "Cache-Control": IMMUTABLE }, unprefix));
   // the app shell is never cached, so a new deployment shows up at once (hash routing:

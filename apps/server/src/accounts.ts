@@ -703,6 +703,26 @@ export async function login(db: Db, usernameInput: unknown, password: unknown, u
   return tx(db, () => startSession(db, u, userAgent, Date.now()));
 }
 
+/**
+ * Deletes one's own account with everything synced to it (username + password, no session
+ * needed: the app, and the page linked from the app stores, use it). Also for a disabled or
+ * unconfirmed account; never for the last active admin of the church.
+ */
+export async function deleteOwnAccount(db: Db, usernameInput: unknown, password: unknown): Promise<void> {
+  const username = typeof usernameInput === "string" ? usernameInput.trim().toLowerCase() : "";
+  const pw = typeof password === "string" ? password : "";
+  const u = db.prepare("SELECT * FROM user WHERE username = ?").get(username) as UserRow | undefined;
+  const ok = await verifyPassword(pw, u?.password_hash ?? (await dummyPasswordHash()));
+  if (!u || !u.password_hash || !ok) throw new AccountError("wrongCredentials", 401);
+  tx(db, () => {
+    const row = db.prepare("SELECT * FROM user WHERE id = ?").get(u.id) as UserRow | undefined;
+    if (!row) throw new AccountError("wrongCredentials", 401);
+    if (row.role === "admin" && !row.disabled_at && activeAdminCount(db, row.id) === 0) throw new AccountError("lastAdmin", 409);
+    db.prepare("DELETE FROM user WHERE id = ?").run(row.id);
+    audit(db, { id: row.id, username: row.username, role: row.role }, "user.deleteSelf", { type: "user", id: row.id, name: row.username });
+  });
+}
+
 /** First sign-in (or after a reset): username + one-time code → own password. */
 export async function completeSetup(db: Db, usernameInput: unknown, codeInput: unknown, password: unknown, userAgent = ""): Promise<Session> {
   const username = typeof usernameInput === "string" ? usernameInput.trim().toLowerCase() : "";

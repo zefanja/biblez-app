@@ -11,7 +11,7 @@ export function ActivityList({ entries }: { entries: AuditEntry[] }) {
       {entries.map((e) => {
         const key = `act.${e.action}` as TKey;
         const target =
-          e.targetType === "user" && e.action !== "user.delete" ? (
+          e.targetType === "user" && !e.action.startsWith("user.delete") ? (
             <a href={`#/people/${e.targetId}`}>{e.targetName}</a>
           ) : e.targetType === "group" && e.action !== "group.delete" ? (
             <a href={`#/groups/${e.targetId}`}>{e.targetName}</a>

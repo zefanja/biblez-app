@@ -129,6 +129,8 @@ export interface ServerInfo {
   signup: boolean;
   passwordReset: boolean;
   privacyUrl: string | null;
+  /** main server of a multi-church server: "https://{tenant}.biblez.de", null otherwise */
+  churchUrl: string | null;
 }
 
 /** Settings of this server / church (admins). */
@@ -177,6 +179,7 @@ export const api = {
   confirmEmail: (token: string) => call<{ user: { username: string; displayName: string } }>("POST", "/auth/confirm", { token }),
   forgot: (login: string, lang: string) => call<{ ok: true }>("POST", "/auth/forgot", { login, lang }),
   resetPassword: (token: string, password: string) => call<{ user: User }>("POST", "/auth/reset", { token, password }),
+  deleteAccount: (username: string, password: string) => call<{ ok: true }>("POST", "/auth/delete-account", { username, password }),
   me: () => call<{ user: User; leads: Group[] }>("GET", "/me"),
   login: (username: string, password: string) => call<{ user: User }>("POST", "/auth/login", { username, password }),
   setup: (username: string, code: string, password: string) => call<{ user: User }>("POST", "/auth/setup", { username, code, password }),

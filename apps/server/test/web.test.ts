@@ -55,6 +55,14 @@ describe("web app served by the server", () => {
     expect(res.headers.get("cache-control")).toBe("no-cache");
   });
 
+  it("has short addresses for the page that deletes an account (app stores)", async () => {
+    for (const path of ["/konto-loeschen", "/delete-account"]) {
+      const res = await app.request(path);
+      expect(res.status, path).toBe(302);
+      expect(res.headers.get("location")).toBe("/admin/#/delete-account");
+    }
+  });
+
   it("leaves /api and /admin to the server", async () => {
     const health = await app.request("/api/health");
     expect(health.status).toBe(200);

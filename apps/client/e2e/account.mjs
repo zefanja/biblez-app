@@ -294,8 +294,26 @@ try {
   await pageC.getByRole("button", { name: "Link senden" }).click();
   await pageC.getByRole("heading", { name: "Schau in dein Postfach" }).waitFor();
   await mailLink("reset");
-  await ctxC.close();
   step("forgot password in the app: reset link mailed");
+
+  // deleting the account in the app: password again, then signed out; the server has no tom
+  await pageC.getByRole("button", { name: "Zur Anmeldung" }).click();
+  await pageC.getByLabel("Benutzername").fill("tom");
+  await pageC.getByLabel("Passwort").fill("toms-passwort");
+  await pageC.getByRole("button", { name: "Anmelden" }).click();
+  await pageC.getByText("Angemeldet als Tom Neu").first().waitFor();
+  const cardC = pageC.locator(".account-card");
+  await cardC.getByRole("button", { name: "Konto löschen" }).click();
+  await cardC.getByLabel("Passwort").fill("falsches-passwort");
+  await cardC.getByRole("button", { name: "Endgültig löschen" }).click();
+  await cardC.getByText("Benutzername oder Passwort stimmt nicht.").waitFor();
+  await cardC.getByLabel("Passwort").fill("toms-passwort");
+  if (shots) await pageC.screenshot({ path: `${shots}/a5-delete-account.png` });
+  await cardC.getByRole("button", { name: "Endgültig löschen" }).click();
+  await cardC.getByRole("link", { name: "Anmelden" }).waitFor();
+  if ((await json("/auth/login", { username: "tom", password: "toms-passwort", client: "app" })).error !== "wrongCredentials") throw new Error("account still there");
+  await ctxC.close();
+  step("delete account in the app: password again, signed out, gone on the server");
 
   // ------------------------------------------------------------ the church's impulses of the day
   // shown every third day (see src/impulses.ts): a device whose clock stands on such a day

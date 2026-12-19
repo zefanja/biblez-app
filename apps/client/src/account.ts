@@ -178,6 +178,19 @@ export async function signOut(): Promise<void> {
   await actions.setImpulses(null);
 }
 
+/**
+ * Deletes the signed-in account on the server, with everything synced to it (the password is
+ * asked again). The learning data stays on this device; the app goes on without an account.
+ */
+export async function deleteAccount(password: string): Promise<void> {
+  const a = getState().account;
+  if (!a.session) return;
+  await call(a.server, "/auth/delete-account", { body: { username: a.session.user.username, password } });
+  pauseSync();
+  await actions.setAccount({ ...getState().account, session: null, endedByServer: false });
+  await actions.setImpulses(null);
+}
+
 /** The server no longer accepts the session (access reset, account disabled). */
 export async function endSession(): Promise<void> {
   pauseSync();

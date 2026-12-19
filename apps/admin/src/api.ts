@@ -131,6 +131,8 @@ export interface ServerInfo {
   privacyUrl: string | null;
   /** main server of a multi-church server: "https://{tenant}.biblez.de", null otherwise */
   churchUrl: string | null;
+  /** terms of use of the operator; sign-up then needs them accepted */
+  termsUrl: string | null;
 }
 
 /** Settings of this server / church (admins). */
@@ -170,6 +172,7 @@ export interface SignUp {
   password: string;
   adult: boolean;
   consent: boolean;
+  terms: boolean;
   lang: string;
 }
 

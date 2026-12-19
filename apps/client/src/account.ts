@@ -127,6 +127,8 @@ export interface ServerInfo {
   signup: boolean;
   passwordReset: boolean;
   privacyUrl: string | null;
+  /** terms of use of the server's operator: sign-up needs them accepted */
+  termsUrl: string | null;
 }
 
 export async function serverInfo(serverInput: string, timeoutMs = 4000): Promise<ServerInfo | null> {
@@ -135,7 +137,12 @@ export async function serverInfo(serverInput: string, timeoutMs = 4000): Promise
   try {
     const r = await call<Partial<ServerInfo> & { service?: string }>(server, "/health", { timeoutMs });
     if (r.service !== "biblez") return null;
-    return { signup: r.signup === true, passwordReset: r.passwordReset === true, privacyUrl: typeof r.privacyUrl === "string" ? r.privacyUrl : null };
+    return {
+      signup: r.signup === true,
+      passwordReset: r.passwordReset === true,
+      privacyUrl: typeof r.privacyUrl === "string" ? r.privacyUrl : null,
+      termsUrl: typeof r.termsUrl === "string" && /^https?:\/\//.test(r.termsUrl) ? r.termsUrl : null,
+    };
   } catch {
     return null;
   }
@@ -147,7 +154,7 @@ export async function serverInfo(serverInput: string, timeoutMs = 4000): Promise
  */
 export async function signUp(
   serverInput: string,
-  data: { username: string; displayName: string; email: string; password: string; adult: boolean; consent: boolean; lang: string },
+  data: { username: string; displayName: string; email: string; password: string; adult: boolean; consent: boolean; terms: boolean; lang: string },
 ): Promise<void> {
   const server = normalizeServer(serverInput);
   await requireServer(server);

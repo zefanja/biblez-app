@@ -27,7 +27,8 @@ const base = `http://localhost:${port}`;
 const server = spawn("node", ["--no-warnings", join(root, "apps/server/dist/main.js")], {
   env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", BIBLEZ_DB: join(dataDir, "biblez.db"), BIBLEZ_ADMIN_DIR: join(root, "apps/admin/dist"),
     // self sign-up on; e-mails go to the log, where the test picks up the links
-    BIBLEZ_SIGNUP: "on", BIBLEZ_SMTP_URL: "log", BIBLEZ_PUBLIC_URL: base },
+    BIBLEZ_SIGNUP: "on", BIBLEZ_SMTP_URL: "log", BIBLEZ_PUBLIC_URL: base,
+    BIBLEZ_TERMS_URL: "https://biblez.example/nutzungsbedingungen/" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let out = "";
@@ -74,6 +75,7 @@ try {
   await page.getByLabel("Einrichtungscode").fill(adminCode.toLowerCase().replace(/-/g, ""));
   await page.getByLabel("Neues Passwort").fill("admin-passwort");
   await page.getByLabel("Passwort wiederholen").fill("admin-passwort");
+  await page.getByText("Mit dem Einrichten akzeptierst du die Nutzungsbedingungen.").waitFor();
   await shot("02-setup");
   await page.getByRole("button", { name: "Konto einrichten" }).click();
   await page.getByRole("heading", { name: "Übersicht" }).waitFor();
@@ -300,7 +302,10 @@ try {
   await page.getByLabel("E-Mail").fill("sarah@example.org");
   await page.getByLabel("Passwort", { exact: true }).fill("sarahs-passwort");
   await page.getByLabel("Passwort wiederholen").fill("sarahs-passwort");
-  await page.getByLabel("Ich bin mindestens 16 Jahre alt.").check();
+  // with terms of use on the server: one box for the age and the terms, linked
+  const termsLink = page.getByRole("link", { name: "Nutzungsbedingungen" });
+  if ((await termsLink.getAttribute("href")) !== "https://biblez.example/nutzungsbedingungen/") throw new Error("no link to the terms");
+  await page.getByLabel("Ich bin mindestens 16 Jahre alt und akzeptiere").check();
   await page.getByLabel("Ich willige ein").check();
   await shot("11-signup");
   await page.getByRole("button", { name: "Konto erstellen" }).click();

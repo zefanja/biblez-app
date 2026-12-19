@@ -31,7 +31,7 @@ IndexedDB). Der Server speichert nur Konten, Gruppen und das Änderungsprotokoll
    - `BIBLEZ_APP_ORIGINS` – weitere Origins, die sich anmelden dürfen (kommagetrennt), z. B. eine
      Web-App unter einer anderen Domain. Die Android- und iOS-App sind schon erlaubt.
    - E-Mail und Selbstregistrierung (siehe „Selbstregistrierung und E-Mails“ unten):
-     `BIBLEZ_PUBLIC_URL`, `BIBLEZ_SMTP_URL`, `BIBLEZ_MAIL_FROM`, `BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`
+     `BIBLEZ_PUBLIC_URL`, `BIBLEZ_SMTP_URL`, `BIBLEZ_MAIL_FROM`, `BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`, `BIBLEZ_TERMS_URL`
 5. **Deploy the stack.** Portainer klont das Repository und baut beide Images
    (erstes Mal ca. 1–2 Minuten, danach dank Cache schneller).
 
@@ -99,6 +99,7 @@ E-Mails verschicken:
 | `BIBLEZ_MAIL_FROM` | `BibleZ <biblez@meine-gemeinde.de>` | Absender; muss zum SMTP-Konto passen |
 | `BIBLEZ_SIGNUP` | `on` | Selbstregistrierung einschalten (Standard `off`) |
 | `BIBLEZ_PRIVACY_URL` | `https://meine-gemeinde.de/datenschutz` | Link zur Datenschutzerklärung im Registrierungsformular (empfohlen) |
+| `BIBLEZ_TERMS_URL` | `https://biblez.de/nutzungsbedingungen/` | Nutzungsbedingungen des Betreibers (für alle Gemeinden gleich): Registrierung nur mit Häkchen, beim Einrichten eines Kontos ein Hinweis |
 
 Fehlt `BIBLEZ_SMTP_URL` oder `BIBLEZ_PUBLIC_URL`, bleibt die Registrierung aus (der Server
 schreibt dann eine Warnung ins Log). Die Antworten verraten nicht, ob es zu einer Adresse

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api";
 import { go, TOAST_KEY, useRoute } from "../App";
 import { useLang, useT } from "../i18n";
-import { ErrorNote, Field, suggestUsername, useServerInfo } from "../ui";
+import { ErrorNote, Field, suggestUsername, useServerInfo, WithTermsLink } from "../ui";
 
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();
@@ -107,7 +107,7 @@ export function SignUp() {
     setBusy(true);
     setError(null);
     try {
-      await api.signup({ username, displayName, email, password, adult, consent, lang });
+      await api.signup({ username, displayName, email, password, adult, consent, terms: adult && !!info?.termsUrl, lang });
       setSentTo(email.trim());
     } catch (err) {
       setError(err);
@@ -184,7 +184,7 @@ export function SignUp() {
       {differ && <p className="error">{t("passwordsDiffer")}</p>}
       <label className="check">
         <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required />
-        <span>{t("signUpAdult")}</span>
+        <span>{info?.termsUrl ? <WithTermsLink text={t("signUpAdultTerms")} url={info.termsUrl} label={t("termsOfUse")} /> : t("signUpAdult")}</span>
       </label>
       <label className="check">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
@@ -349,6 +349,7 @@ export function ResetPassword({ onDone }: { onDone: () => Promise<void> }) {
 
 export function Setup({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();
+  const info = useServerInfo();
   const { query } = useRoute();
   const [username, setUsername] = useState(query.get("user") ?? "");
   // the link in an invitation mail fills in user name and code
@@ -402,6 +403,11 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
         <input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" required aria-invalid={differ} />
       </label>
       {differ && <p className="error">{t("passwordsDiffer")}</p>}
+      {info?.termsUrl && (
+        <p className="small muted">
+          <WithTermsLink text={t("setupTerms")} url={info.termsUrl} label={t("termsOfUse")} />
+        </p>
+      )}
       <ErrorNote error={error} />
       <button className="btn primary lg" disabled={busy || differ}>
         {t("setupSubmit")}

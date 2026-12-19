@@ -3,7 +3,7 @@
 // text itself (licensing), so BibleZ only links: the person reads and copies by hand.
 
 import { BOOK_BY_USFM } from "./books";
-import type { Reference } from "./reference";
+import { isReference, parseReference, type Reference } from "./reference";
 
 export interface BibleserverTranslation {
   /** Bibleserver's code, as used in the URL ("LUT", "NeÜ") */
@@ -47,4 +47,21 @@ export function bibleserverUrl(ref: Reference, code: string): string {
     else if (ref.endVerse !== null && ref.endVerse !== ref.startVerse) place += `-${ref.endVerse}`;
   }
   return `https://www.bibleserver.com/${encodeURIComponent(code)}/${encodeURIComponent(name + place).replace(/%2C/g, ",")}`;
+}
+
+/**
+ * The reference inside a free title such as "Römer 8,28–39 (NeÜ)" or "NeÜ: Joh 3,16":
+ * the longest run of words that parses as a reference, or null.
+ */
+export function findReference(input: string): Reference | null {
+  const words = input.split(/\s+/).map((w) => w.replace(/^[(\[„"“]+|[)\]"“”:;!?]+$/g, "")).filter(Boolean).slice(0, 12);
+  for (let len = words.length; len > 0; len--) {
+    for (let start = 0; start + len <= words.length; start++) {
+      const run = words.slice(start, start + len);
+      if (!run.some((w) => /\d/.test(w))) continue;
+      const parsed = parseReference(run.join(" "));
+      if (isReference(parsed)) return parsed;
+    }
+  }
+  return null;
 }

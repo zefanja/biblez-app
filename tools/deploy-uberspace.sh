@@ -14,6 +14,7 @@
 #   biblez.env                 settings (see deploy/uberspace/biblez.env.example)
 set -euo pipefail
 
+trap 'echo "deploy: stopped at line $LINENO: $BASH_COMMAND" >&2' ERR
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 MODE="deploy"
@@ -48,9 +49,10 @@ restart_remote() {
   # shellcheck disable=SC2087
   ssh "$UBERSPACE_HOST" bash -s <<EOF
 set -euo pipefail
+trap 'echo "deploy: failed on the Uberspace (line \$LINENO: \$BASH_COMMAND)" >&2' ERR
 cd ~/"$UBERSPACE_DIR"
 if [ -n "$UBERSPACE_RESTART" ]; then
-  $UBERSPACE_RESTART
+  $UBERSPACE_RESTART || { echo "restart failed: is the service set up? (docs/UBERSPACE.md, step 5)" >&2; exit 1; }
 else
   echo "UBERSPACE_RESTART is not set: restart the service yourself." >&2
   exit 0
@@ -72,9 +74,10 @@ if [ "$MODE" = "rollback" ]; then
   # shellcheck disable=SC2087
   ssh "$UBERSPACE_HOST" bash -s <<EOF
 set -euo pipefail
+trap 'echo "deploy: failed on the Uberspace (line \$LINENO: \$BASH_COMMAND)" >&2' ERR
 cd ~/"$UBERSPACE_DIR"
 cur="\$(basename "\$(readlink current)")"
-prev="\$(ls -1 releases | sort | grep -B1 -x "\$cur" | head -n1)"
+prev="\$(ls -1 releases | sort | { grep -B1 -x "\$cur" || true; } | head -n1)"
 if [ -z "\$prev" ] || [ "\$prev" = "\$cur" ]; then echo "no earlier release than \$cur" >&2; exit 1; fi
 ln -sfn "releases/\$prev" current.new && mv -T current.new current
 echo "switched back: \$cur -> \$prev"
@@ -116,6 +119,7 @@ REMOTE="$UBERSPACE_DIR/releases/$NAME"
 # shellcheck disable=SC2087
 ssh "$UBERSPACE_HOST" bash -s <<EOF
 set -euo pipefail
+trap 'echo "deploy: failed on the Uberspace (line \$LINENO: \$BASH_COMMAND)" >&2' ERR
 v="\$(node -p 'process.versions.node' 2>/dev/null || echo 0)"
 major="\${v%%.*}"; minor="\$(echo "\$v" | cut -d. -f2)"
 if [ "\$major" -lt 22 ] || { [ "\$major" -eq 22 ] && [ "\$minor" -lt 5 ]; }; then
@@ -133,10 +137,12 @@ rsync -az --delete ${PREV:+--link-dest="../$(basename "$PREV")"} "$OUT/" "$UBERS
 # shellcheck disable=SC2087
 ssh "$UBERSPACE_HOST" bash -s <<EOF
 set -euo pipefail
+trap 'echo "deploy: failed on the Uberspace (line \$LINENO: \$BASH_COMMAND)" >&2' ERR
 cd ~/"$UBERSPACE_DIR"
 # copy of the database before the new release can migrate it (consistent while it runs)
 BIBLEZ_HOME=~/"$UBERSPACE_DIR" "releases/$NAME/backup.sh" "before-$NAME"
-ls -1t data/backups/before-*.db 2>/dev/null | tail -n +$((UBERSPACE_KEEP + 1)) | xargs -r rm --
+# (no copies yet on the first deployment: ls finds nothing, which is fine)
+{ ls -1t data/backups/before-*.db 2>/dev/null || true; } | tail -n +$((UBERSPACE_KEEP + 1)) | xargs -r rm --
 ln -sfn "releases/$NAME" current.new && mv -T current.new current
 ls -1 releases | sort | head -n -"$UBERSPACE_KEEP" | while read -r old; do rm -rf "releases/\$old"; done
 echo "switched to $NAME"

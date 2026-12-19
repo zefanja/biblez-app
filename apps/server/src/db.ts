@@ -141,6 +141,10 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX email_token_user ON email_token(user_id);
   `,
+  // 5: invitation mails: the address a setup code was mailed to (setting up with it confirms the address)
+  `
+  ALTER TABLE setup_code ADD COLUMN sent_to TEXT;
+  `,
 ];
 
 export function openDb(path: string): Db {

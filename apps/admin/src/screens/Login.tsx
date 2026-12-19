@@ -1,24 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, type ServerInfo } from "../api";
+import { api, ApiError } from "../api";
 import { go, TOAST_KEY, useRoute } from "../App";
 import { useLang, useT } from "../i18n";
-import { ErrorNote, Field, suggestUsername } from "../ui";
-
-/** What the server offers (sign-up, reset by e-mail); null while loading or offline. */
-function useServerInfo(): ServerInfo | null {
-  const [info, setInfo] = useState<ServerInfo | null>(null);
-  useEffect(() => {
-    let live = true;
-    api.health().then(
-      (r) => live && setInfo(r),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return info;
-}
+import { ErrorNote, Field, suggestUsername, useServerInfo } from "../ui";
 
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();
@@ -359,7 +343,8 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();
   const { query } = useRoute();
   const [username, setUsername] = useState(query.get("user") ?? "");
-  const [code, setCode] = useState("");
+  // the link in an invitation mail fills in user name and code
+  const [code, setCode] = useState(query.get("code") ?? "");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
@@ -398,7 +383,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
           autoCapitalize="characters"
           spellCheck={false}
           required
-          autoFocus={!!username}
+          autoFocus={!!username && !code}
         />
       </label>
       <Field label={t("newPassword")} hint={t("passwordHint")}>

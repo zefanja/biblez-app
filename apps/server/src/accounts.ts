@@ -293,8 +293,28 @@ export function getUser(db: Db, actor: Actor, id: string): User {
   return toUser(db, u);
 }
 
-/** Creates a person (status "pending") and returns the one-time setup code. Only admins; there is no self sign-up. */
-export function createUser(db: Db, actor: Actor | null, input: UserInput): { user: User; setupCode: string; setupExpiresAt: number } {
+/** A new one-time code; invitedTo: the address it is mailed to (invitation), or null. */
+export interface Access {
+  user: User;
+  setupCode: string;
+  setupExpiresAt: number;
+  invitedTo: string | null;
+}
+
+/** Notes that the code goes out by mail (the caller sends it); needs an address. */
+function markInvited(db: Db, actor: Actor | null, u: UserRow): string {
+  if (!u.email) throw new AccountError("emailRequired");
+  db.prepare("UPDATE setup_code SET sent_to = ? WHERE user_id = ?").run(u.email, u.id);
+  audit(db, actor, "user.invite", { type: "user", id: u.id, name: u.username });
+  return u.email;
+}
+
+/**
+ * Creates a person (status "pending") and returns the one-time setup code. Staff only
+ * (people can also sign up themselves where the server allows it, see signUp).
+ * invite: the code is mailed to the person's address (the caller sends the mail).
+ */
+export function createUser(db: Db, actor: Actor | null, input: UserInput, invite = false): Access {
   if (actor) requireStaff(actor);
   const username = cleanUsername(input.username);
   const displayName = cleanText(input.displayName, 80, "invalidDisplayName", true);
@@ -322,7 +342,8 @@ export function createUser(db: Db, actor: Actor | null, input: UserInput): { use
     for (const g of groups) addMembershipRow(db, g.id, id, g.role, now);
     const { code, expiresAt } = issueSetupCode(db, id, now);
     audit(db, actor, "user.create", { type: "user", id, name: username }, role === "member" ? "" : role);
-    return { user: toUser(db, getRow(db, id)), setupCode: code, setupExpiresAt: expiresAt };
+    const invitedTo = invite ? markInvited(db, actor, getRow(db, id)) : null;
+    return { user: toUser(db, getRow(db, id)), setupCode: code, setupExpiresAt: expiresAt, invitedTo };
   });
 }
 
@@ -386,8 +407,8 @@ export function updateUser(db: Db, actor: Actor, id: string, input: UserInput): 
   });
 }
 
-/** New one-time code; the old password and all sessions stop working. */
-export function resetAccess(db: Db, actor: Actor | null, id: string): { user: User; setupCode: string; setupExpiresAt: number } {
+/** New one-time code; the old password and all sessions stop working. invite: as in createUser. */
+export function resetAccess(db: Db, actor: Actor | null, id: string, invite = false): Access {
   if (actor) requireStaff(actor);
   const now = Date.now();
   return tx(db, () => {
@@ -396,9 +417,11 @@ export function resetAccess(db: Db, actor: Actor | null, id: string): { user: Us
     db.prepare("UPDATE user SET password_hash = NULL, signup = CASE WHEN signup IS NULL THEN NULL ELSE 'done' END, updated_at = ? WHERE id = ?").run(now, id);
     db.prepare("DELETE FROM session WHERE user_id = ?").run(id);
     db.prepare("DELETE FROM email_token WHERE user_id = ?").run(id);
+    if (invite && !u.email) throw new AccountError("emailRequired");
     const { code, expiresAt } = issueSetupCode(db, id, now);
     audit(db, actor, "user.reset", { type: "user", id, name: u.username });
-    return { user: toUser(db, getRow(db, id)), setupCode: code, setupExpiresAt: expiresAt };
+    const invitedTo = invite ? markInvited(db, actor, getRow(db, id)) : null;
+    return { user: toUser(db, getRow(db, id)), setupCode: code, setupExpiresAt: expiresAt, invitedTo };
   });
 }
 
@@ -687,8 +710,8 @@ export async function completeSetup(db: Db, usernameInput: unknown, codeInput: u
   const pw = checkPassword(password);
   const now = Date.now();
   const row = db
-    .prepare("SELECT u.*, s.code_hash, s.expires_at AS code_expires FROM user u JOIN setup_code s ON s.user_id = u.id WHERE u.username = ?")
-    .get(username) as (UserRow & { code_hash: string; code_expires: number }) | undefined;
+    .prepare("SELECT u.*, s.code_hash, s.expires_at AS code_expires, s.sent_to FROM user u JOIN setup_code s ON s.user_id = u.id WHERE u.username = ?")
+    .get(username) as (UserRow & { code_hash: string; code_expires: number; sent_to: string | null }) | undefined;
   if (!row || row.code_hash !== sha256(code)) throw new AccountError("wrongSetupCode", 401);
   if (row.code_expires < now) throw new AccountError("setupCodeExpired", 401);
   if (row.disabled_at) throw new AccountError("accountDisabled", 403);
@@ -697,7 +720,15 @@ export async function completeSetup(db: Db, usernameInput: unknown, codeInput: u
     // the code may have been used or replaced while hashing
     const still = db.prepare("SELECT 1 FROM setup_code WHERE user_id = ? AND code_hash = ?").get(row.id, row.code_hash);
     if (!still) throw new AccountError("wrongSetupCode", 401);
-    db.prepare("UPDATE user SET password_hash = ?, updated_at = ? WHERE id = ?").run(hash, now, row.id);
+    // a code that came by mail to the current address confirms it
+    const confirmed = !!row.sent_to && row.sent_to.toLowerCase() === row.email?.toLowerCase();
+    db.prepare("UPDATE user SET password_hash = ?, email_verified_at = CASE WHEN ? THEN ? ELSE email_verified_at END, updated_at = ? WHERE id = ?").run(
+      hash,
+      confirmed ? 1 : 0,
+      now,
+      now,
+      row.id,
+    );
     db.prepare("DELETE FROM setup_code WHERE user_id = ?").run(row.id);
     audit(db, { id: row.id, username: row.username, role: row.role }, "user.setup", { type: "user", id: row.id, name: row.username });
     return startSession(db, getRow(db, row.id), userAgent, now);

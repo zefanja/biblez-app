@@ -81,6 +81,8 @@ export interface Access {
   user: User;
   setupCode: string;
   setupExpiresAt: number;
+  /** the code was mailed to this address (invitation) */
+  invitedTo: string | null;
 }
 
 /** Error with the server's code (e.g. "usernameTaken"); i18n has a text for each. */
@@ -157,7 +159,8 @@ export const api = {
   user: (id: string) => call<{ user: User }>("GET", `/admin/users/${id}`),
   createUser: (data: Record<string, unknown>) => call<Access>("POST", "/admin/users", data),
   updateUser: (id: string, data: Record<string, unknown>) => call<{ user: User }>("PATCH", `/admin/users/${id}`, data),
-  resetAccess: (id: string) => call<Access>("POST", `/admin/users/${id}/reset`),
+  /** invite: mail the new code to the person (lang: language of the mail) */
+  resetAccess: (id: string, invite = false, lang = "de") => call<Access>("POST", `/admin/users/${id}/reset`, invite ? { invite, lang } : {}),
   disable: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/disable`),
   confirmSignup: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/confirm`),
   enable: (id: string) => call<{ user: User }>("POST", `/admin/users/${id}/enable`),

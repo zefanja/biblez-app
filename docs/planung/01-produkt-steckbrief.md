@@ -571,7 +571,11 @@ Erster Baustein für Gruppen (E2) und Sync (E7). Stand 2026-12-12.
   Benutzername, E-Mail, Passwort → Bestätigungslink (48 h) → erst dann Anmeldung.
   Unbestätigte Registrierungen verfallen. Neue Konten sind Mitglieder ohne Gruppe;
   Admins sehen sie als „unbestätigt“ und können sie von Hand bestätigen.
-  Einladungs-Mails für von Admins angelegte Konten gibt es (noch) nicht.
+  **Einladungs-Mails:** Legt ein Admin oder Gruppenadmin ein Konto mit E-Mail-Adresse
+  an (oder erzeugt einen neuen Code), kann er den Einrichtungscode per E-Mail
+  schicken; der Link darin füllt Benutzername und Code aus. Wer sich damit
+  einrichtet, hat seine Adresse zugleich bestätigt. Der Code bleibt für den Admin
+  sichtbar (drucken/weitergeben geht weiterhin).
 - Der Admin sieht nie ein Passwort. Er bekommt einen **Einrichtungscode**
   (z. B. `K7QM-4XPA-R2VD`, 14 Tage gültig, einmal nutzbar), gibt ihn weiter
   (kopieren oder als Zugangskarte drucken), und die Person wählt damit ihr

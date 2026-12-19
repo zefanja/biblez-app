@@ -72,7 +72,26 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
 
           <section className="panel">
             <h2>{t("access")}</h2>
-            <p className="small muted">{t("created", { date: formatDate(lang, user.createdAt) })}</p>
+            <p className="small muted">
+              {user.selfSignup ? t("signedUpOn", { date: formatDate(lang, user.createdAt) }) : t("created", { date: formatDate(lang, user.createdAt) })}
+            </p>
+            {user.email && user.emailVerifiedAt && <p className="small muted">{t("emailConfirmedOn", { date: formatDate(lang, user.emailVerifiedAt) })}</p>}
+            {user.status === "unconfirmed" && (
+              <>
+                <p className="small warn-text">{t("unconfirmedHint")}</p>
+                {admin && (
+                  <button
+                    className="btn secondary"
+                    onClick={async () => {
+                      onChange((await api.confirmSignup(user.id)).user);
+                      toast(t("confirmedByAdmin"));
+                    }}
+                  >
+                    {t("confirmByHand")}
+                  </button>
+                )}
+              </>
+            )}
             {user.status === "pending" && user.setupExpiresAt && (
               <p className={`small ${user.setupExpiresAt < Date.now() ? "warn-text" : "muted"}`}>
                 {user.setupExpiresAt < Date.now()
@@ -80,7 +99,7 @@ function PersonBody({ user, onChange }: { user: User; onChange: (u: User) => voi
                   : t("pendingSince", { date: formatDate(lang, user.setupExpiresAt) })}
               </p>
             )}
-            {user.status !== "pending" && (
+            {user.status !== "pending" && user.status !== "unconfirmed" && (
               <p className="small muted">{t("lastLogin", { date: user.lastLoginAt ? formatDate(lang, user.lastLoginAt, true) : t("never") })}</p>
             )}
             {user.minor && user.parentalConsentAt && <p className="small muted">{t("consentGiven", { date: formatDate(lang, user.parentalConsentAt) })}</p>}

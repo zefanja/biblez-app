@@ -59,9 +59,11 @@ describe("first start", () => {
     expect(bootstrapAdmin(db)).toBeNull();
   });
 
-  it("has no way to sign up: only admins create accounts", async () => {
+  it("has no sign-up unless it is switched on: only admins create accounts", async () => {
     const c = client();
-    expect((await c.post("/api/auth/register", { username: "x", password: "12345678" })).status).toBe(401);
+    expect((await c.post("/api/auth/signup", { username: "x", displayName: "X", email: "x@example.org", password: "12345678", adult: true })).json.error).toBe(
+      "signupDisabled",
+    );
     expect((await c.post("/api/admin/users", { username: "x", displayName: "X" })).status).toBe(401);
   });
 });

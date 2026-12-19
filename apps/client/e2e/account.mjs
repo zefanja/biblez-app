@@ -28,7 +28,9 @@ const api = `http://localhost:${apiPort}`;
 const dataDir = mkdtempSync(join(tmpdir(), "biblez-account-e2e-"));
 
 const server = spawn("node", ["--no-warnings", join(root, "apps/server/dist/main.js")], {
-  env: { ...process.env, PORT: String(apiPort), HOST: "127.0.0.1", BIBLEZ_DB: join(dataDir, "biblez.db"), BIBLEZ_APP_ORIGINS: appUrl, BIBLEZ_ADMIN_DIR: "" },
+  env: { ...process.env, PORT: String(apiPort), HOST: "127.0.0.1", BIBLEZ_DB: join(dataDir, "biblez.db"), BIBLEZ_APP_ORIGINS: appUrl, BIBLEZ_ADMIN_DIR: "",
+    // self sign-up on; e-mails go to the log, where the test picks up the links
+    BIBLEZ_SIGNUP: "on", BIBLEZ_SMTP_URL: "log", BIBLEZ_PUBLIC_URL: api },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let out = "";
@@ -69,8 +71,8 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, lo
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-// expected: the wrong-password answer (401) and the probe of the app's own origin
-page.on("console", (m) => m.type() === "error" && !/status of (401|404)/.test(m.text()) && errors.push(m.text()));
+// expected: the wrong-password answer (401), "not confirmed yet" (403) and the probe of the app's own origin
+page.on("console", (m) => m.type() === "error" && !/status of (401|403|404)/.test(m.text()) && errors.push(m.text()));
 page.on("dialog", (d) => d.accept());
 const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const step = (msg) => console.log("✓", msg);
@@ -230,6 +232,62 @@ try {
   await page.getByRole("button", { name: "Anmelden" }).click();
   await card().getByTestId("account-name").waitFor();
   step("sign in with user name and password");
+
+  // a third device: someone without an account signs up in the app
+  const ctxC = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE" });
+  const pageC = await ctxC.newPage();
+  pageC.on("pageerror", (e) => errors.push(String(e)));
+  pageC.on("dialog", (d) => d.accept());
+  pageC.on("console", (m) => m.type() === "error" && !/status of (401|403|404)/.test(m.text()) && errors.push(m.text()));
+  const mailLink = async (route) => {
+    const re = new RegExp(`${api}/admin/#/${route}\\?token=([\\w-]+)`, "g");
+    for (let i = 0; i < 50; i++) {
+      const all = [...out.matchAll(re)];
+      if (all.length) return all[all.length - 1][1];
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`no ${route} link in the server log`);
+  };
+  await pageC.goto(`${appUrl}/#/account`);
+  await pageC.getByLabel("Server").fill(api);
+  await pageC.getByRole("button", { name: "Neues Konto erstellen" }).click();
+  await pageC.getByRole("heading", { name: "Konto erstellen" }).waitFor();
+  await pageC.getByLabel(/^Name/).fill("Tom Neu");
+  await pageC.getByLabel("Benutzername").fill("tom");
+  await pageC.getByLabel("E-Mail").fill("tom@example.org");
+  await pageC.getByLabel(/^Passwort(?! wiederholen)/).fill("toms-passwort");
+  await pageC.getByLabel("Passwort wiederholen").fill("toms-passwort");
+  await pageC.getByLabel("Ich bin mindestens 16 Jahre alt.").check();
+  if (shots) await pageC.screenshot({ path: `${shots}/a4-signup.png` });
+  await pageC.getByRole("button", { name: "Konto erstellen" }).click();
+  await pageC.getByTestId("acc-check-mail").getByText("tom@example.org").waitFor();
+  const token = await mailLink("confirm");
+  step("sign-up in the app (cross-origin): confirmation mail sent");
+
+  await pageC.getByRole("button", { name: "Zur Anmeldung" }).click();
+  await pageC.getByLabel("Benutzername").fill("tom");
+  await pageC.getByLabel("Passwort").fill("toms-passwort");
+  await pageC.getByRole("button", { name: "Anmelden" }).click();
+  await pageC.getByText("Bitte bestätige zuerst deine E-Mail-Adresse").waitFor();
+  await pageC.getByRole("button", { name: "Bestätigungs-E-Mail noch einmal senden" }).click();
+  await pageC.getByText("Wir haben dir eine neue E-Mail geschickt.").waitFor();
+  // the link opens the server's page in the browser; here the API call it makes
+  const token2 = await mailLink("confirm");
+  if (token2 === token) throw new Error("no new confirmation link");
+  if ((await json("/auth/confirm", { token: token2 })).user?.username !== "tom") throw new Error("confirmation failed");
+  await pageC.getByRole("button", { name: "Anmelden" }).click();
+  await pageC.getByText("Angemeldet als Tom Neu").first().waitFor();
+  step("not before the address is confirmed; resend, confirm, signed in");
+
+  await pageC.locator(".account-card").getByRole("button", { name: "Abmelden" }).click();
+  await pageC.locator(".account-card").getByRole("link", { name: "Anmelden" }).click();
+  await pageC.getByRole("button", { name: "Passwort vergessen?" }).click();
+  await pageC.getByLabel("Benutzername oder E-Mail").fill("tom@example.org");
+  await pageC.getByRole("button", { name: "Link senden" }).click();
+  await pageC.getByRole("heading", { name: "Schau in dein Postfach" }).waitFor();
+  await mailLink("reset");
+  await ctxC.close();
+  step("forgot password in the app: reset link mailed");
 
   if (errors.length) throw new Error("console errors:\n" + errors.join("\n"));
   console.log("\nACCOUNT E2E PASS");

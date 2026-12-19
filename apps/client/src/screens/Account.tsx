@@ -1,5 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AccountError, dismissAccountNotice, isBiblezServer, manageUrl, normalizeServer, setUp, signIn, signOut, suggestedServer } from "../account";
+import {
+  AccountError,
+  dismissAccountNotice,
+  isBiblezServer,
+  manageUrl,
+  normalizeServer,
+  requestPasswordReset,
+  resendConfirmation,
+  serverInfo,
+  setUp,
+  signIn,
+  signOut,
+  signUp,
+  suggestedServer,
+  type ServerInfo,
+} from "../account";
 import { go } from "../App";
 import { useT, type Key, type T } from "../i18n";
 import { useApp } from "../store";
@@ -144,21 +159,28 @@ function SyncPanel() {
   );
 }
 
-/** Sign in, or set up the account with the one-time code (route #/account). */
+type Mode = "password" | "code" | "signup" | "forgot";
+
+/** Sign in, set up the account with the one-time code, sign up or ask for a new password (route #/account). */
 export function AccountScreen() {
   const t = useT();
-  const { account } = useApp();
+  const { account, ui } = useApp();
   const suggested = suggestedServer();
-  const [mode, setMode] = useState<"password" | "code">("password");
+  const [mode, setModeState] = useState<Mode>("password");
   const [server, setServer] = useState(account.server || suggested);
   // the server field is shown when there is no known BibleZ server at the suggested address
   const [showServer, setShowServer] = useState(!account.server && !suggested);
+  const [info, setInfo] = useState<ServerInfo | null>(null);
   const [username, setUsername] = useState(account.username);
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [adult, setAdult] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; code: string } | null>(null);
+  const [done, setDone] = useState<null | { kind: "signup"; email: string } | { kind: "forgot" } | { kind: "resent" }>(null);
 
   useEffect(() => {
     if (account.server || !suggested) return;
@@ -169,38 +191,108 @@ export function AccountScreen() {
     };
   }, [account.server, suggested]);
 
+  // what the server offers (sign-up, reset by e-mail), checked shortly after the address changes
+  useEffect(() => {
+    let live = true;
+    setInfo(null);
+    const id = setTimeout(() => void serverInfo(server).then((r) => live && setInfo(r)), 400);
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+  }, [server]);
+
   // already signed in (e.g. back button after signing in)
   useEffect(() => {
     if (account.session) go("settings", true);
   }, [account.session]);
 
-  const differ = mode === "code" && repeat.length > 0 && repeat !== password;
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    setError(null);
+    setDone(null);
+    setPassword("");
+    setRepeat("");
+  };
+  const newPassword = mode === "code" || mode === "signup";
+  const differ = newPassword && repeat.length > 0 && repeat !== password;
+  const fail = (err: unknown) => {
+    setError({ text: errorText(t, err), code: err instanceof AccountError ? err.code : "internal" });
+    if (err instanceof AccountError && (err.code === "offline" || err.code === "notBiblez")) setShowServer(true);
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (differ) return;
     setBusy(true);
     setError(null);
     try {
-      const user = mode === "code" ? await setUp(server, username, code, password) : await signIn(server, username, password);
-      sessionStorage.setItem("biblez-toast", t("accSignedInToast", { name: user.displayName }));
-      go("settings", true);
+      if (mode === "signup") {
+        await signUp(server, { username, displayName, email, password, adult, lang: ui.lang });
+        setDone({ kind: "signup", email: email.trim() });
+      } else if (mode === "forgot") {
+        await requestPasswordReset(server, username, ui.lang);
+        setDone({ kind: "forgot" });
+      } else {
+        const user = mode === "code" ? await setUp(server, username, code, password) : await signIn(server, username, password);
+        sessionStorage.setItem("biblez-toast", t("accSignedInToast", { name: user.displayName }));
+        go("settings", true);
+        return;
+      }
     } catch (err) {
-      setError(errorText(t, err));
-      if (err instanceof AccountError && (err.code === "offline" || err.code === "notBiblez")) setShowServer(true);
-      setBusy(false);
+      fail(err);
     }
+    setBusy(false);
   };
+  const resend = async () => {
+    setBusy(true);
+    try {
+      await resendConfirmation(server, username, password, ui.lang);
+      setError(null);
+      setDone({ kind: "resent" });
+    } catch (err) {
+      fail(err);
+    }
+    setBusy(false);
+  };
+
+  const back = (
+    <div className="row">
+      <button type="button" className="icon-btn" onClick={() => history.back()} aria-label={t("back")} style={{ marginLeft: -10 }}>
+        <Icon name="back" />
+      </button>
+    </div>
+  );
+
+  if (done && done.kind !== "resent")
+    return (
+      <div className="stack" style={{ gap: 18 }}>
+        {back}
+        <div className="stack" style={{ gap: 8 }}>
+          <h1>{t("accCheckMailTitle")}</h1>
+          <span style={{ lineHeight: 1.5 }} data-testid="acc-check-mail">
+            {done.kind === "signup" ? t("accCheckMailText", { email: done.email }) : t("accForgotSent")}
+          </span>
+          {done.kind === "signup" && <span className="small muted" style={{ lineHeight: 1.5 }}>{t("accCheckMailHint")}</span>}
+        </div>
+        <button type="button" className="btn primary lg" onClick={() => setMode("password")}>{t("accToSignIn")}</button>
+      </div>
+    );
+
+  const title = { password: t("accSignInTitle"), code: t("accSetupTitle"), signup: t("accSignUpTitle"), forgot: t("accForgotTitle") }[mode];
+  const intro = {
+    password: info?.signup ? t("accSignInIntroOpen") : t("accSignInIntro"),
+    code: t("accSetupIntro"),
+    signup: t("accSignUpIntro"),
+    forgot: t("accForgotIntro"),
+  }[mode];
+  const submitLabel = { password: t("accSignIn"), code: t("accSetupSubmit"), signup: t("accSignUpSubmit"), forgot: t("accForgotSubmit") }[mode];
 
   return (
     <form className="stack" style={{ gap: 18 }} onSubmit={submit}>
-      <div className="row">
-        <button type="button" className="icon-btn" onClick={() => history.back()} aria-label={t("back")} style={{ marginLeft: -10 }}>
-          <Icon name="back" />
-        </button>
-      </div>
+      {back}
       <div className="stack" style={{ gap: 8 }}>
-        <h1>{mode === "code" ? t("accSetupTitle") : t("accSignInTitle")}</h1>
-        <span className="muted" style={{ lineHeight: 1.5 }}>{mode === "code" ? t("accSetupIntro") : t("accSignInIntro")}</span>
+        <h1>{title}</h1>
+        <span className="muted" style={{ lineHeight: 1.5 }}>{intro}</span>
       </div>
 
       {showServer ? (
@@ -228,43 +320,91 @@ export function AccountScreen() {
         </div>
       )}
 
+      {mode === "signup" && (
+        <label className="field">
+          {t("accDisplayName")}
+          <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} autoComplete="name" maxLength={80} required aria-describedby="acc-name-hint" />
+          <span id="acc-name-hint" className="tiny muted" style={{ fontWeight: 400 }}>{t("accDisplayNameHint")}</span>
+        </label>
+      )}
       <label className="field">
-        {t("accUsername")}
-        <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+        {mode === "forgot" ? t("accForgotLogin") : t("accUsername")}
+        <input
+          value={username}
+          onChange={(e) => setUsername(mode === "signup" ? e.target.value.toLowerCase() : e.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+          {...(mode === "signup" ? { minLength: 2, maxLength: 32, pattern: "[a-zA-Z0-9][a-zA-Z0-9._\\-]{1,31}", "aria-describedby": "acc-user-hint" } : {})}
+        />
+        {mode === "signup" && <span id="acc-user-hint" className="tiny muted" style={{ fontWeight: 400 }}>{t("accUsernameHint")}</span>}
       </label>
+      {mode === "signup" && (
+        <label className="field">
+          {t("accEmail")}
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required aria-describedby="acc-email-hint" />
+          <span id="acc-email-hint" className="tiny muted" style={{ fontWeight: 400 }}>{t("accEmailHint")}</span>
+        </label>
+      )}
       {mode === "code" && (
         <label className="field">
           {t("accSetupCode")}
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="XXXX-XXXX-XXXX" autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} required style={{ fontFamily: "ui-monospace, monospace", letterSpacing: 1 }} />
         </label>
       )}
-      <label className="field">
-        {mode === "code" ? t("accNewPassword") : t("accPassword")}
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "code" ? "new-password" : "current-password"} minLength={mode === "code" ? 8 : undefined} required aria-describedby={mode === "code" ? "acc-pw-hint" : undefined} />
-        {mode === "code" && <span id="acc-pw-hint" className="tiny muted" style={{ fontWeight: 400 }}>{t("accPasswordHint")}</span>}
-      </label>
-      {mode === "code" && (
+      {mode !== "forgot" && (
+        <label className="field">
+          {mode === "code" ? t("accNewPassword") : t("accPassword")}
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={newPassword ? "new-password" : "current-password"} minLength={newPassword ? 8 : undefined} required aria-describedby={newPassword ? "acc-pw-hint" : undefined} />
+          {newPassword && <span id="acc-pw-hint" className="tiny muted" style={{ fontWeight: 400 }}>{t("accPasswordHint")}</span>}
+        </label>
+      )}
+      {newPassword && (
         <label className="field">
           {t("accRepeatPassword")}
           <input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" required aria-invalid={differ} />
         </label>
       )}
       {differ && <span className="small" style={{ color: "var(--warn-text)" }}>{t("accPasswordsDiffer")}</span>}
-      {error && <div className="warn" role="alert"><Icon name="info" size={18} /><span>{error}</span></div>}
+      {mode === "signup" && (
+        <>
+          <label className="row" style={{ gap: 10, alignItems: "flex-start", lineHeight: 1.5 }}>
+            <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: "var(--accent)" }} />
+            <span>{t("accAdult")}</span>
+          </label>
+          <span className="small muted" style={{ lineHeight: 1.5 }}>
+            {t("accSignUpPrivacy")}
+            {info?.privacyUrl && (
+              <>
+                {" "}
+                <a href={info.privacyUrl} target="_blank" rel="noopener noreferrer">{t("accPrivacyPolicy")}</a>
+              </>
+            )}
+          </span>
+        </>
+      )}
+      {error && <div className="warn" role="alert"><Icon name="info" size={18} /><span>{error.text}</span></div>}
+      {mode === "password" && error?.code === "emailNotConfirmed" && (
+        <button type="button" className="btn secondary" disabled={busy} onClick={() => void resend()}>{t("accResend")}</button>
+      )}
+      {done?.kind === "resent" && <div className="tip" role="status"><Icon name="info" size={20} /><span>{t("accResent")}</span></div>}
 
-      <button className="btn primary lg" disabled={busy || differ}>{mode === "code" ? t("accSetupSubmit") : t("accSignIn")}</button>
-      <button
-        type="button"
-        className="btn ghost"
-        onClick={() => {
-          setMode(mode === "code" ? "password" : "code");
-          setError(null);
-          setPassword("");
-          setRepeat("");
-        }}
-      >
-        {mode === "code" ? t("accHavePassword") : t("accHaveCode")}
-      </button>
+      <button className="btn primary lg" disabled={busy || differ}>{submitLabel}</button>
+      {mode === "password" && info?.passwordReset && (
+        <button type="button" className="btn ghost" onClick={() => setMode("forgot")}>{t("accForgot")}</button>
+      )}
+      {mode === "password" || mode === "code" ? (
+        <button type="button" className="btn ghost" onClick={() => setMode(mode === "code" ? "password" : "code")}>
+          {mode === "code" ? t("accHavePassword") : t("accHaveCode")}
+        </button>
+      ) : (
+        <button type="button" className="btn ghost" onClick={() => setMode("password")}>{t("accHaveAccount")}</button>
+      )}
+      {mode === "password" && info?.signup && (
+        <button type="button" className="btn secondary" onClick={() => setMode("signup")}>{t("accSignUp")}</button>
+      )}
       <span className="small muted center" style={{ lineHeight: 1.5 }}>{t("accNoAccount")}</span>
     </form>
   );

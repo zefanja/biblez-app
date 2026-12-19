@@ -8,6 +8,7 @@ const FILTERS = [
   ["", "filterAll"],
   ["active", "filterActive"],
   ["pending", "filterPending"],
+  ["unconfirmed", "filterUnconfirmed"],
   ["disabled", "filterDisabled"],
   ["admin", "filterAdmins"],
 ] as const;

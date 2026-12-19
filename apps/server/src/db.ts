@@ -124,6 +124,23 @@ export const MIGRATIONS: string[] = [
   DROP TABLE user;
   ALTER TABLE user_new RENAME TO user;
   `,
+  // 4: self sign-up with e-mail confirmation, password reset by e-mail.
+  // signup: NULL = created by an admin, 'pending' = registered, address not confirmed yet,
+  // 'done' = registered and confirmed. email_verified_at: when the current address was confirmed.
+  `
+  ALTER TABLE user ADD COLUMN signup TEXT CHECK (signup IN ('pending', 'done'));
+  ALTER TABLE user ADD COLUMN email_verified_at INTEGER;
+  -- links sent by e-mail; only the SHA-256 of the token is stored
+  CREATE TABLE email_token (
+    token_hash TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+    purpose    TEXT NOT NULL CHECK (purpose IN ('verify', 'reset')),
+    email      TEXT NOT NULL,   -- the address the link went to
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX email_token_user ON email_token(user_id);
+  `,
 ];
 
 export function openDb(path: string): Db {

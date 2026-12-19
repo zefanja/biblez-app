@@ -77,8 +77,8 @@ Verlauf, ausgesetzte Stufen, Duplikate bei erneutem Import.
 ## Konten und Verwaltung
 
 Die App selbst braucht weiterhin kein Konto. Der Kontoserver ist die Grundlage
-für den Sync der Lerndaten und für Gruppen. Konten entstehen **nur manuell** durch
-Admins im Dashboard; eine Selbstregistrierung gibt es nicht.
+für den Sync der Lerndaten und für Gruppen. Konten legen Admins im Dashboard an;
+optional können sich Personen selbst registrieren (mit E-Mail-Bestätigung, siehe unten).
 
 Lokal starten (zwei Terminals):
 
@@ -114,6 +114,23 @@ Ablauf und Modell:
 - Schutz: Der letzte aktive Admin kann nicht entfernt werden, niemand kann sich
   selbst sperren, löschen oder die eigene Rolle ändern.
 - **Protokoll**: Jede Änderung wird mit Person und Zeitpunkt festgehalten.
+- **Selbstregistrierung** (optional, `BIBLEZ_SIGNUP=on` + SMTP, siehe DEPLOY.md):
+  `POST /api/auth/signup` legt ein Mitglied mit Status **unbestätigt** an
+  (`user.signup = 'pending'`) und mailt einen Link `/admin/#/confirm?token=…`
+  (48 Stunden). Das Dashboard schickt das Token an `POST /api/auth/confirm`; erst
+  danach klappt die Anmeldung (`emailNotConfirmed` vorher, `POST /api/auth/resend`
+  mit Passwort für eine neue Mail). Unbestätigte Registrierungen werden beim
+  nächsten Sign-up nach 48 Stunden gelöscht. Pflicht: „mindestens 16“ (`adult`).
+  Eine schon benutzte Adresse bekommt eine Hinweis-Mail statt eines Fehlers.
+- **Passwort vergessen** (sobald SMTP eingerichtet ist): `POST /api/auth/forgot`
+  (Benutzername oder Adresse, Antwort immer gleich) mailt `/admin/#/reset?token=…`
+  (2 Stunden, einmal); `POST /api/auth/reset` setzt das Passwort, bestätigt die
+  Adresse, meldet alle Geräte ab und startet eine neue Sitzung.
+- Links per E-Mail: Token nur als SHA-256 in `email_token`, mit der Adresse, an die
+  er ging (ändert ein Admin die Adresse, gilt er nicht mehr). `GET /api/health`
+  meldet `signup`, `passwordReset` und `privacyUrl`; App und Dashboard zeigen die
+  Knöpfe nur dann. Lokal: `BIBLEZ_SMTP_URL=log BIBLEZ_PUBLIC_URL=http://localhost:5174
+  BIBLEZ_SIGNUP=on pnpm dev:server` schreibt die Mails ins Terminal.
 
 Technik:
 

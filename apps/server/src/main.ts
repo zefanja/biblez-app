@@ -8,9 +8,21 @@ import { bootstrapAdmin } from "./accounts";
 import { APP_ORIGINS, createApp } from "./app";
 import { config } from "./config";
 import { openDb } from "./db";
+import { createMailer } from "./mail";
 
 const db = openDb(config.db);
-const app = createApp(db, { secureCookies: config.secureCookies, appOrigins: [...APP_ORIGINS, ...config.appOrigins] });
+const mailer = createMailer(config.smtpUrl, config.mailFrom || "BibleZ <biblez@localhost>");
+if (config.signup && (!mailer || !config.publicUrl))
+  console.warn("BIBLEZ_SIGNUP is on, but sign-up needs BIBLEZ_SMTP_URL and BIBLEZ_PUBLIC_URL: sign-up stays off.");
+if (mailer && !config.publicUrl) console.warn("BIBLEZ_SMTP_URL is set, but BIBLEZ_PUBLIC_URL is missing: no e-mails with links (sign-up, password reset).");
+const app = createApp(db, {
+  secureCookies: config.secureCookies,
+  appOrigins: [...APP_ORIGINS, ...config.appOrigins],
+  mailer,
+  publicUrl: config.publicUrl,
+  signup: config.signup,
+  privacyUrl: config.privacyUrl,
+});
 
 if (config.adminDir) {
   const index = readFileSync(join(config.adminDir, "index.html"), "utf8");

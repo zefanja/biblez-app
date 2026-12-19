@@ -6,7 +6,8 @@ import { tx, type Db } from "./db";
 /** admin: everything; groupadmin: the groups they lead and their members; member: own account. */
 export type Role = "admin" | "groupadmin" | "member";
 export type GroupRole = "leader" | "member";
-export type Status = "pending" | "active" | "disabled";
+/** pending: waits for the setup code; unconfirmed: registered themselves, e-mail not confirmed yet. */
+export type Status = "pending" | "unconfirmed" | "active" | "disabled";
 
 export interface UserRow {
   id: string;
@@ -25,6 +26,8 @@ export interface UserRow {
   created_by: string | null;
   updated_at: number;
   last_active_at: number | null;
+  signup: "pending" | "done" | null;
+  email_verified_at: number | null;
 }
 
 /** Learning data a person keeps on the server (synced rows). */
@@ -41,6 +44,10 @@ export interface User {
   username: string;
   displayName: string;
   email: string | null;
+  /** when the current address was confirmed (link in an e-mail) */
+  emailVerifiedAt: number | null;
+  /** registered themselves (not created by an admin) */
+  selfSignup: boolean;
   role: Role;
   status: Status;
   minor: boolean;
@@ -99,6 +106,9 @@ export class AccountError extends Error {
 }
 
 export const SETUP_CODE_DAYS = 14;
+/** A sign-up that is not confirmed within this time is deleted (the user name is free again). */
+export const VERIFY_HOURS = 48;
+export const RESET_HOURS = 2;
 export const SESSION_DAYS = 30;
 export const MIN_PASSWORD = 8;
 const DAY = 86_400_000;
@@ -143,6 +153,7 @@ export function checkPassword(v: unknown): string {
 
 function status(u: UserRow): Status {
   if (u.disabled_at) return "disabled";
+  if (u.signup === "pending") return "unconfirmed";
   return u.password_hash ? "active" : "pending";
 }
 
@@ -179,6 +190,8 @@ function toUser(db: Db, u: UserRow): User {
     username: u.username,
     displayName: u.display_name,
     email: u.email,
+    emailVerifiedAt: u.email_verified_at,
+    selfSignup: u.signup !== null,
     role: u.role,
     status: st,
     minor: !!u.minor,
@@ -353,10 +366,13 @@ export function updateUser(db: Db, actor: Actor, id: string, input: UserInput): 
     }
     if (username !== u.username && db.prepare("SELECT 1 FROM user WHERE username = ? AND id != ?").get(username, id))
       throw new AccountError("usernameTaken", 409);
+    const verifiedAt = email === u.email ? u.email_verified_at : null;
     db.prepare(
-      `UPDATE user SET username = ?, display_name = ?, email = ?, role = ?, minor = ?, parental_consent_at = ?, parental_consent_by = ?, note = ?, updated_at = ?
+      `UPDATE user SET username = ?, display_name = ?, email = ?, email_verified_at = ?, role = ?, minor = ?, parental_consent_at = ?, parental_consent_by = ?, note = ?, updated_at = ?
        WHERE id = ?`,
-    ).run(username, displayName, email, role, minor ? 1 : 0, consentAt, consentBy, note, now, id);
+    ).run(username, displayName, email, verifiedAt, role, minor ? 1 : 0, consentAt, consentBy, note, now, id);
+    // links sent to the old address stop working
+    if (email !== u.email) db.prepare("DELETE FROM email_token WHERE user_id = ?").run(id);
     const changes = [
       username !== u.username && "username",
       displayName !== u.display_name && "name",
@@ -377,8 +393,9 @@ export function resetAccess(db: Db, actor: Actor | null, id: string): { user: Us
   return tx(db, () => {
     const u = getRow(db, id);
     if (actor) requireManage(db, actor, u);
-    db.prepare("UPDATE user SET password_hash = NULL, updated_at = ? WHERE id = ?").run(now, id);
+    db.prepare("UPDATE user SET password_hash = NULL, signup = CASE WHEN signup IS NULL THEN NULL ELSE 'done' END, updated_at = ? WHERE id = ?").run(now, id);
     db.prepare("DELETE FROM session WHERE user_id = ?").run(id);
+    db.prepare("DELETE FROM email_token WHERE user_id = ?").run(id);
     const { code, expiresAt } = issueSetupCode(db, id, now);
     audit(db, actor, "user.reset", { type: "user", id, name: u.username });
     return { user: toUser(db, getRow(db, id)), setupCode: code, setupExpiresAt: expiresAt };
@@ -562,6 +579,8 @@ export interface Overview {
   people: number;
   active: number;
   pending: number;
+  /** registered themselves, e-mail not confirmed yet */
+  unconfirmed: number;
   disabled: number;
   admins: number;
   groupadmins: number;
@@ -592,8 +611,9 @@ export function overview(db: Db, actor: Actor): Overview {
   const n = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
   return {
     people: n("SELECT COUNT(*) AS n FROM user"),
-    active: n("SELECT COUNT(*) AS n FROM user WHERE disabled_at IS NULL AND password_hash IS NOT NULL"),
+    active: n("SELECT COUNT(*) AS n FROM user WHERE disabled_at IS NULL AND password_hash IS NOT NULL AND signup IS NOT 'pending'"),
     pending: n("SELECT COUNT(*) AS n FROM user WHERE disabled_at IS NULL AND password_hash IS NULL"),
+    unconfirmed: n("SELECT COUNT(*) AS n FROM user WHERE disabled_at IS NULL AND signup = 'pending'"),
     disabled: n("SELECT COUNT(*) AS n FROM user WHERE disabled_at IS NOT NULL"),
     admins: n("SELECT COUNT(*) AS n FROM user WHERE role = 'admin' AND disabled_at IS NULL"),
     groupadmins: n("SELECT COUNT(*) AS n FROM user WHERE role = 'groupadmin' AND disabled_at IS NULL"),
@@ -656,6 +676,7 @@ export async function login(db: Db, usernameInput: unknown, password: unknown, u
   const ok = await verifyPassword(pw, u?.password_hash ?? (await dummyPasswordHash()));
   if (!u || !u.password_hash || !ok) throw new AccountError("wrongCredentials", 401);
   if (u.disabled_at) throw new AccountError("accountDisabled", 403);
+  if (u.signup === "pending") throw new AccountError("emailNotConfirmed", 403);
   return tx(db, () => startSession(db, u, userAgent, Date.now()));
 }
 
@@ -691,7 +712,7 @@ export function sessionUser(db: Db, token: string | undefined): { actor: Actor; 
   const row = db
     .prepare("SELECT u.*, s.expires_at AS session_expires, s.last_seen_at FROM session s JOIN user u ON u.id = s.user_id WHERE s.token_hash = ?")
     .get(hash) as (UserRow & { session_expires: number; last_seen_at: number }) | undefined;
-  if (!row || row.session_expires < now || row.disabled_at || !row.password_hash) return null;
+  if (!row || row.session_expires < now || row.disabled_at || !row.password_hash || row.signup === "pending") return null;
   if (now - row.last_seen_at > 60 * 60 * 1000)
     db.prepare("UPDATE session SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?").run(now, now + SESSION_DAYS * DAY, hash);
   // last activity, to the minute (one write per person and minute at most)
@@ -726,4 +747,190 @@ export function bootstrapAdmin(db: Db, username = "admin"): { username: string; 
   if (n > 0) return null;
   const r = createUser(db, null, { username, displayName: "Administrator", role: "admin" });
   return { username: r.user.username, setupCode: r.setupCode, setupExpiresAt: r.setupExpiresAt };
+}
+
+// ------------------------------------------------------------------ self sign-up, e-mail links
+
+/** Link for an e-mail; the token is returned in clear text once and stored as SHA-256. */
+export interface EmailLink {
+  user: User;
+  /** the address the link goes to */
+  email: string;
+  token: string;
+  expiresAt: number;
+}
+
+function issueEmailToken(db: Db, u: UserRow, purpose: "verify" | "reset", now: number): EmailLink {
+  const token = newToken();
+  const expiresAt = now + (purpose === "verify" ? VERIFY_HOURS : RESET_HOURS) * 3_600_000;
+  // one valid link per purpose: an older one stops working
+  db.prepare("DELETE FROM email_token WHERE user_id = ? AND purpose = ?").run(u.id, purpose);
+  db.prepare("INSERT INTO email_token (token_hash, user_id, purpose, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+    sha256(token),
+    u.id,
+    purpose,
+    u.email!,
+    expiresAt,
+    now,
+  );
+  return { user: toUser(db, getRow(db, u.id)), email: u.email!, token, expiresAt };
+}
+
+/** Sign-ups that were never confirmed free their user name again. */
+export function purgeUnconfirmed(db: Db, now = Date.now()): number {
+  return Number(db.prepare("DELETE FROM user WHERE signup = 'pending' AND created_at < ?").run(now - VERIFY_HOURS * 3_600_000).changes);
+}
+
+export interface SignUpInput {
+  username?: unknown;
+  displayName?: unknown;
+  email?: unknown;
+  password?: unknown;
+  /** confirms the person is at least 16 (younger people need their parents' consent, brief §13) */
+  adult?: unknown;
+}
+
+/**
+ * What the sign-up leads to. The answer to the client is the same in every case ("check your
+ * mail"), so nobody learns through the form which addresses have an account.
+ *   created  – new account, confirmation link for the address
+ *   resent   – same user name and address as a sign-up not confirmed yet: a new link
+ *   exists   – the address already belongs to an account: a note to that address instead
+ */
+export type SignUpResult = { kind: "created" | "resent"; link: EmailLink } | { kind: "exists"; email: string; users: User[]; resend: EmailLink[] };
+
+/** Self sign-up: the account stays "unconfirmed" until the link in the e-mail is opened. */
+export async function signUp(db: Db, input: SignUpInput): Promise<SignUpResult> {
+  const username = cleanUsername(input.username);
+  const displayName = cleanText(input.displayName, 80, "invalidDisplayName", true);
+  const email = cleanEmail(input.email);
+  if (!email) throw new AccountError("invalidEmail");
+  const pw = checkPassword(input.password);
+  if (input.adult !== true) throw new AccountError("adultRequired");
+  const hash = await hashPassword(pw);
+  const now = Date.now();
+  return tx(db, () => {
+    purgeUnconfirmed(db, now);
+    const same = db.prepare("SELECT * FROM user WHERE username = ?").get(username) as UserRow | undefined;
+    if (same) {
+      // registered before and the mail got lost: a fresh link, the password stays
+      if (same.signup === "pending" && same.email?.toLowerCase() === email.toLowerCase() && !same.disabled_at)
+        return { kind: "resent" as const, link: issueEmailToken(db, same, "verify", now) };
+      throw new AccountError("usernameTaken", 409);
+    }
+    const owners = db.prepare("SELECT * FROM user WHERE email = ? COLLATE NOCASE AND disabled_at IS NULL").all(email) as unknown as UserRow[];
+    if (owners.length) {
+      const resend = owners.filter((o) => o.signup === "pending").map((o) => issueEmailToken(db, o, "verify", now));
+      return { kind: "exists" as const, email, users: owners.map((o) => toUser(db, o)), resend };
+    }
+    const id = newId();
+    db.prepare(
+      `INSERT INTO user (id, username, display_name, email, role, password_hash, signup, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'member', ?, 'pending', ?, ?)`,
+    ).run(id, username, displayName, email, hash, now, now);
+    const row = getRow(db, id);
+    audit(db, { id, username, role: "member" }, "user.signup", { type: "user", id, name: username });
+    return { kind: "created" as const, link: issueEmailToken(db, row, "verify", now) };
+  });
+}
+
+/** A new confirmation link, for someone who knows the password of their unconfirmed sign-up. */
+export async function resendConfirmation(db: Db, usernameInput: unknown, password: unknown): Promise<EmailLink | null> {
+  const username = typeof usernameInput === "string" ? usernameInput.trim().toLowerCase() : "";
+  const u = db.prepare("SELECT * FROM user WHERE username = ?").get(username) as UserRow | undefined;
+  const ok = await verifyPassword(typeof password === "string" ? password : "", u?.password_hash ?? (await dummyPasswordHash()));
+  if (!u || !u.password_hash || !ok) throw new AccountError("wrongCredentials", 401);
+  if (u.disabled_at) throw new AccountError("accountDisabled", 403);
+  if (u.signup !== "pending" || !u.email) return null;
+  return tx(db, () => issueEmailToken(db, getRow(db, u.id), "verify", Date.now()));
+}
+
+interface TokenRow {
+  token_hash: string;
+  user_id: string;
+  purpose: "verify" | "reset";
+  email: string;
+  expires_at: number;
+}
+
+function emailToken(db: Db, token: unknown, purpose: "verify" | "reset", now: number): { t: TokenRow; u: UserRow } {
+  const raw = typeof token === "string" ? token.trim() : "";
+  const t = raw ? (db.prepare("SELECT * FROM email_token WHERE token_hash = ? AND purpose = ?").get(sha256(raw), purpose) as TokenRow | undefined) : undefined;
+  if (!t) throw new AccountError("invalidLink");
+  if (t.expires_at < now) throw new AccountError("linkExpired");
+  const u = getRow(db, t.user_id);
+  // the address was changed after the link was sent
+  if (u.email?.toLowerCase() !== t.email.toLowerCase()) throw new AccountError("invalidLink");
+  if (u.disabled_at) throw new AccountError("accountDisabled", 403);
+  return { t, u };
+}
+
+/** The link from the confirmation mail: the address is confirmed, the account can sign in. */
+export function confirmEmail(db: Db, token: unknown): User {
+  const now = Date.now();
+  return tx(db, () => {
+    const { u } = emailToken(db, token, "verify", now);
+    db.prepare("UPDATE user SET email_verified_at = ?, signup = CASE WHEN signup = 'pending' THEN 'done' ELSE signup END, updated_at = ? WHERE id = ?").run(
+      now,
+      now,
+      u.id,
+    );
+    db.prepare("DELETE FROM email_token WHERE user_id = ? AND purpose = 'verify'").run(u.id);
+    audit(db, { id: u.id, username: u.username, role: u.role }, "user.confirm", { type: "user", id: u.id, name: u.username });
+    return toUser(db, getRow(db, u.id));
+  });
+}
+
+/** An admin confirms a sign-up by hand (e.g. the mail never arrived). */
+export function confirmSignup(db: Db, actor: Actor, id: string): User {
+  requireAdmin(actor);
+  const now = Date.now();
+  return tx(db, () => {
+    const u = getRow(db, id);
+    if (u.signup !== "pending") throw new AccountError("notUnconfirmed", 409);
+    db.prepare("UPDATE user SET signup = 'done', updated_at = ? WHERE id = ?").run(now, id);
+    db.prepare("DELETE FROM email_token WHERE user_id = ? AND purpose = 'verify'").run(id);
+    audit(db, actor, "user.confirmByAdmin", { type: "user", id, name: u.username });
+    return toUser(db, getRow(db, id));
+  });
+}
+
+/**
+ * "Forgot password": a reset link to the address of the account, found by user name or
+ * e-mail (an address can belong to several accounts, e.g. a family: one link each).
+ * Returns nothing to tell the client: the answer is always the same.
+ */
+export function requestPasswordReset(db: Db, login: unknown): EmailLink[] {
+  const s = typeof login === "string" ? login.trim() : "";
+  if (!s || s.length > 200) return [];
+  const now = Date.now();
+  return tx(db, () => {
+    const rows = (
+      s.includes("@")
+        ? db.prepare("SELECT * FROM user WHERE email = ? COLLATE NOCASE").all(s)
+        : db.prepare("SELECT * FROM user WHERE username = ?").all(s.toLowerCase())
+    ) as unknown as UserRow[];
+    return rows.filter((u) => u.email && !u.disabled_at).map((u) => issueEmailToken(db, u, "reset", now));
+  });
+}
+
+/** The link from the reset mail: new password, every device signed out, then a new session. */
+export async function resetPassword(db: Db, token: unknown, password: unknown, userAgent = ""): Promise<Session> {
+  const pw = checkPassword(password);
+  emailToken(db, token, "reset", Date.now());
+  const hash = await hashPassword(pw);
+  const now = Date.now();
+  return tx(db, () => {
+    // checked again: the link may have been used while hashing
+    const { u } = emailToken(db, token, "reset", now);
+    // the link reached the address: it is confirmed too
+    db.prepare(
+      "UPDATE user SET password_hash = ?, email_verified_at = ?, signup = CASE WHEN signup = 'pending' THEN 'done' ELSE signup END, updated_at = ? WHERE id = ?",
+    ).run(hash, now, now, u.id);
+    db.prepare("DELETE FROM session WHERE user_id = ?").run(u.id);
+    db.prepare("DELETE FROM setup_code WHERE user_id = ?").run(u.id);
+    db.prepare("DELETE FROM email_token WHERE user_id = ?").run(u.id);
+    audit(db, { id: u.id, username: u.username, role: u.role }, "user.passwordReset", { type: "user", id: u.id, name: u.username });
+    return startSession(db, getRow(db, u.id), userAgent, now);
+  });
 }

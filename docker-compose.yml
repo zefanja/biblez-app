@@ -35,6 +35,12 @@ services:
       BIBLEZ_SECURE_COOKIES: "${BIBLEZ_SECURE_COOKIES:-auto}"
       # further origins that may sign in with a token (the Android/iOS apps are always allowed)
       BIBLEZ_APP_ORIGINS: "${BIBLEZ_APP_ORIGINS:-}"
+      # e-mails (password reset; self sign-up with BIBLEZ_SIGNUP=on), see docs/DEPLOY.md
+      BIBLEZ_PUBLIC_URL: "${BIBLEZ_PUBLIC_URL:-}"
+      BIBLEZ_SMTP_URL: "${BIBLEZ_SMTP_URL:-}"
+      BIBLEZ_MAIL_FROM: "${BIBLEZ_MAIL_FROM:-}"
+      BIBLEZ_SIGNUP: "${BIBLEZ_SIGNUP:-off}"
+      BIBLEZ_PRIVACY_URL: "${BIBLEZ_PRIVACY_URL:-}"
     volumes:
       - biblez-data:/data
 

@@ -28,6 +28,8 @@ IndexedDB). Der Server speichert nur Konten, Gruppen und das Änderungsprotokoll
    - `BIBLEZ_SECURE_COOKIES` = `auto` – `always`, wenn BibleZ nur über HTTPS erreichbar ist
    - `BIBLEZ_APP_ORIGINS` – weitere Origins, die sich anmelden dürfen (kommagetrennt), z. B. eine
      Web-App unter einer anderen Domain. Die Android- und iOS-App sind schon erlaubt.
+   - E-Mail und Selbstregistrierung (siehe „Selbstregistrierung und E-Mails“ unten):
+     `BIBLEZ_PUBLIC_URL`, `BIBLEZ_SMTP_URL`, `BIBLEZ_MAIL_FROM`, `BIBLEZ_SIGNUP`, `BIBLEZ_PRIVACY_URL`
 5. **Deploy the stack.** Portainer klont das Repository und baut beide Images
    (erstes Mal ca. 1–2 Minuten, danach dank Cache schneller).
 
@@ -55,7 +57,7 @@ Dann `http://<server>:8080/admin/` öffnen → **„Ich habe einen Einrichtungsc
 → Benutzername und Code eingeben → eigenes Passwort wählen. Danach legst du im
 Dashboard Gruppen und Personen an. Jede neue Person bekommt ebenfalls einen
 Einrichtungscode, den du ihr weitergibst (kopieren oder als Karte drucken).
-Eine Selbstregistrierung gibt es nicht.
+Eine Selbstregistrierung gibt es nur, wenn du sie einschaltest (siehe unten).
 
 Code abgelaufen oder alle Admins ausgesperrt? In Portainer unter *Containers →
 biblez-server → Console* (oder per `docker exec`):
@@ -65,6 +67,42 @@ docker exec biblez-server node cli.js list
 docker exec biblez-server node cli.js reset admin            # neuer Code für ein Konto
 docker exec biblez-server node cli.js create-admin anna "Anna Beispiel"
 ```
+
+## Selbstregistrierung und E-Mails
+
+Standardmäßig legen nur Admins Konten an. Mit einem SMTP-Server kann BibleZ zusätzlich
+E-Mails verschicken:
+
+- **„Passwort vergessen?“** (sobald SMTP eingerichtet ist): Wer zu seinem Konto eine
+  E-Mail-Adresse hat, bekommt einen Link für ein neues Passwort (2 Stunden gültig,
+  einmal nutzbar; danach sind alle Geräte abgemeldet). Ohne Adresse setzt weiterhin ein
+  Admin den Zugang zurück.
+- **Selbstregistrierung** (zusätzlich `BIBLEZ_SIGNUP=on`): In der App und unter
+  `/admin/` gibt es „Neues Konto erstellen“. Name, Benutzername, E-Mail, Passwort und die
+  Bestätigung „mindestens 16 Jahre“ (Jüngere brauchen die Einwilligung der Eltern und
+  bekommen ihr Konto weiterhin über einen Admin). Der Server schickt einen
+  Bestätigungslink; anmelden kann man sich erst danach. Unbestätigte Registrierungen
+  werden nach 48 Stunden gelöscht. Neue Konten sind normale Mitglieder ohne Gruppe;
+  Admins sehen sie unter *Personen → Unbestätigt* und können sie dort auch von Hand
+  bestätigen oder wie jedes Konto deaktivieren.
+
+| Variable | Beispiel | Bedeutung |
+|----------|----------|-----------|
+| `BIBLEZ_PUBLIC_URL` | `https://biblez.meine-gemeinde.de` | Adresse, unter der die Leute BibleZ öffnen (für die Links in den E-Mails). **Pflicht** für E-Mails |
+| `BIBLEZ_SMTP_URL` | `smtps://biblez%40meine-gemeinde.de:geheim@mail.meine-gemeinde.de:465` | SMTP-Server (`smtps://` = TLS auf Port 465, `smtp://` = STARTTLS, meist Port 587). Sonderzeichen im Benutzernamen/Passwort URL-kodieren (`@` → `%40`). `log` schreibt die E-Mails nur ins Log (zum Testen) |
+| `BIBLEZ_MAIL_FROM` | `BibleZ <biblez@meine-gemeinde.de>` | Absender; muss zum SMTP-Konto passen |
+| `BIBLEZ_SIGNUP` | `on` | Selbstregistrierung einschalten (Standard `off`) |
+| `BIBLEZ_PRIVACY_URL` | `https://meine-gemeinde.de/datenschutz` | Link zur Datenschutzerklärung im Registrierungsformular (empfohlen) |
+
+Fehlt `BIBLEZ_SMTP_URL` oder `BIBLEZ_PUBLIC_URL`, bleibt die Registrierung aus (der Server
+schreibt dann eine Warnung ins Log). Die Antworten verraten nicht, ob es zu einer Adresse
+ein Konto gibt: Wer sich mit einer schon benutzten Adresse registriert, bekommt keine
+Fehlermeldung, sondern an diese Adresse einen Hinweis. Registrierung und „Passwort
+vergessen“ sind pro Adresse und Stunde begrenzt.
+
+Hinweis Datenschutz: Mit offener Registrierung verarbeitet der Server Daten von Personen,
+die die Gemeinde nicht selbst angelegt hat. Verantwortlich bleibt der Betreiber des Servers;
+eine Datenschutzerklärung (`BIBLEZ_PRIVACY_URL`) sollte das abdecken.
 
 ## Anmelden in der App
 

@@ -628,6 +628,18 @@ Quellen sind auf einen Commit festgelegt und per SHA-256 geprüft
 Eintrag in `SOURCES`, sofern ihr Format (OSIS, USFX, scrollmapper-JSON)
 schon unterstützt wird. Die erzeugten Dateien werden nicht eingecheckt.
 
+## Datenschutzerklärung in der App
+
+Die App zeigt ihre Datenschutzerklärung selbst (Einstellungen → „Datenschutzerklärung“,
+`#/privacy`, Texte `priv*` in `apps/client/src/i18n-strings.ts`). Name, Anschrift, E-Mail und
+Hosting-Anbieter stehen nie im Repository: `apps/client/vite.config.ts` liest sie beim Bauen aus
+denselben Variablen wie die Website (`BIBLEZ_OPERATOR_NAME`, `…_STREET`, `…_CITY`, `…_COUNTRY`,
+`BIBLEZ_EMAIL`, `BIBLEZ_HOSTING_PROVIDER`) – aus der Umgebung, aus `BIBLEZ_ENV_FILE`, aus `.env`
+im Repo (git-ignoriert) oder aus `../biblez-website/.env`. Liegt das Website-Repo daneben, braucht
+es also nichts weiter. Ohne die Angaben (z. B. in CI) verweist die App für Name und Anschrift auf
+biblez.de/datenschutz. Release-Builds (Uberspace, Android, iOS) deshalb dort bauen, wo die
+`.env` liegt.
+
 ## Wichtige Regeln im Code
 
 - **Jede geplante Karte = eine Anki-Karte.** Neue Übungsformen sind

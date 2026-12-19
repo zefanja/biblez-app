@@ -10,6 +10,7 @@ import { Partner } from "./screens/Partner";
 import { Progress } from "./screens/Progress";
 import { Recite } from "./screens/Recite";
 import { Similar } from "./screens/Similar";
+import { PrivacyScreen } from "./screens/Privacy";
 import { SettingsScreen } from "./screens/Settings";
 import { Study } from "./screens/Study";
 import { Today } from "./screens/Today";
@@ -222,6 +223,10 @@ export function App() {
       break;
     case "unlock":
       content = <UnlockScreen />;
+      break;
+    case "privacy":
+      content = <PrivacyScreen />;
+      section = "settings";
       break;
     default:
       if (firstRun) {

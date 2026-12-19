@@ -398,6 +398,7 @@ export function SettingsScreen() {
         <Icon name="lock" size={16} />
         {account.session ? t("privacySignedIn") : t("privacy")}
       </div>
+      <a className="small center" href="#/privacy" style={{ marginTop: -8 }}>{t("privLink")}</a>
       {dbKind === "native" && <span className="tiny muted center" style={{ marginTop: -10 }}>{t("storageNative")}</span>}
       <span className="tiny muted center">{t("version", { v: APP_VERSION })}</span>
       {pendingImport && <AnkiImportSheet result={pendingImport} onCancel={() => setPendingImport(null)} onConfirm={commitImport} />}

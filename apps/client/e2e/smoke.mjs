@@ -158,6 +158,16 @@ try {
   await page.getByText("Erinnerungen gibt es in der App für Android und iOS.").waitFor();
   if (!(await page.getByRole("button", { name: /Tägliche Erinnerung/ }).isDisabled())) throw new Error("reminder toggle should be disabled on the web");
   step("web: reminder toggle disabled with hint");
+  // the privacy policy is in the app (works offline); without BIBLEZ_* at build time it points
+  // to the website for name and address
+  await page.getByRole("link", { name: "Datenschutzerklärung" }).click();
+  await page.getByRole("heading", { name: "Datenschutzerklärung", level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Mit Konto" }).waitFor();
+  if (!(await page.getByTestId("privacy-operator").count()) && !(await page.getByRole("link", { name: "biblez.de/datenschutz" }).count()))
+    throw new Error("privacy policy names no controller");
+  await page.goBack();
+  await page.getByText("Erinnerungen gibt es in der App für Android und iOS.").waitFor();
+  step("privacy policy in the app, linked from the settings");
   // every setting explains itself behind its "i"
   const retentionRow = page.locator(".setting", { hasText: "Ziel: behalten" });
   await retentionRow.getByRole("button", { name: "Erklärung anzeigen" }).click();

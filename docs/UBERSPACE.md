@@ -261,9 +261,10 @@ node cli.js --tenant gemeinde-a reset admin       # neuer Code, wenn sich dort n
 - Gemeinde entfernen: Dienst stoppen, `data/tenants/<kurzname>.db` (samt `-wal`/`-shm`) wegräumen,
   Dienst starten, dann Web-Backend und Domain der Gemeinde wieder entfernen (siehe
   `uberspace web backend --help` und `uberspace web domain --help`).
-- Datenschutz: Für die Gemeinden bist du dann **Auftragsverarbeiter** (Art. 28 DSGVO). Mit jeder
-  Gemeinde einen AV-Vertrag schließen; ihre Daten liegen getrennt und lassen sich einzeln
-  herausgeben oder löschen (eine Datei).
+- Datenschutz: Der Betreiber ist allein **Verantwortlicher** (Datenschutzerklärung in der App,
+  `#/privacy`); die Admins einer Gemeinde arbeiten in seinem Auftrag (Art. 29 DSGVO). Mit jeder
+  Gemeinde eine Vereinbarung über die Kontoverwaltung schließen (Vertraulichkeit der Admins,
+  keine eigenen Zwecke). Ihre Daten liegen getrennt und lassen sich einzeln löschen (eine Datei).
 
 ## Sicherung
 

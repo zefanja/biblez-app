@@ -14,12 +14,13 @@ export class AccountError extends Error {
   }
 }
 
-/** Server the app suggests: set at build time (VITE_BIBLEZ_SERVER) or, on the web, the page's own origin. */
-export function suggestedServer(): string {
+/** The BibleZ server everyone uses unless they enter their own (in the app and on the web). */
+export const DEFAULT_SERVER = "https://app.biblez.de";
+
+/** Server the sign-in starts with: DEFAULT_SERVER, or another one set at build time (VITE_BIBLEZ_SERVER). */
+export function defaultServer(): string {
   const env = (import.meta.env.VITE_BIBLEZ_SERVER as string | undefined)?.trim();
-  if (env) return normalizeServer(env);
-  if (!Capacitor.isNativePlatform() && typeof location !== "undefined" && /^https?:$/.test(location.protocol)) return location.origin;
-  return "";
+  return env ? normalizeServer(env) : DEFAULT_SERVER;
 }
 
 /** "biblez.gemeinde.de" → "https://biblez.gemeinde.de"; drops a trailing "/" or "/admin". */
@@ -81,17 +82,6 @@ export async function callApi<T>(server: string, path: string, init: CallInit = 
   return json;
 }
 const call = callApi;
-
-/** True if a BibleZ server answers at this address. */
-export async function isBiblezServer(server: string, timeoutMs = 4000): Promise<boolean> {
-  if (!server) return false;
-  try {
-    const r = await call<{ service?: string }>(server, "/health", { timeoutMs });
-    return r.service === "biblez";
-  } catch {
-    return false;
-  }
-}
 
 async function requireServer(server: string) {
   const r = await call<{ service?: string }>(server, "/health").catch((e: unknown) => {

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   AccountError,
+  defaultServer,
   dismissAccountNotice,
-  isBiblezServer,
   manageUrl,
   normalizeServer,
   requestPasswordReset,
@@ -12,7 +12,6 @@ import {
   signIn,
   signOut,
   signUp,
-  suggestedServer,
   type ServerInfo,
 } from "../account";
 import { go } from "../App";
@@ -165,11 +164,11 @@ type Mode = "password" | "code" | "signup" | "forgot";
 export function AccountScreen() {
   const t = useT();
   const { account, ui } = useApp();
-  const suggested = suggestedServer();
+  const standard = defaultServer();
   const [mode, setModeState] = useState<Mode>("password");
-  const [server, setServer] = useState(account.server || suggested);
-  // the server field is shown when there is no known BibleZ server at the suggested address
-  const [showServer, setShowServer] = useState(!account.server && !suggested);
+  // the server of the last sign-in, else the default one; the field only for a server of one's own
+  const [server, setServer] = useState(account.server || standard);
+  const [showServer, setShowServer] = useState(false);
   const [info, setInfo] = useState<ServerInfo | null>(null);
   const [username, setUsername] = useState(account.username);
   const [displayName, setDisplayName] = useState("");
@@ -181,15 +180,6 @@ export function AccountScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; code: string } | null>(null);
   const [done, setDone] = useState<null | { kind: "signup"; email: string } | { kind: "forgot" } | { kind: "resent" }>(null);
-
-  useEffect(() => {
-    if (account.server || !suggested) return;
-    let live = true;
-    void isBiblezServer(suggested).then((ok) => live && !ok && setShowServer(true));
-    return () => {
-      live = false;
-    };
-  }, [account.server, suggested]);
 
   // what the server offers (sign-up, reset by e-mail), checked shortly after the address changes
   useEffect(() => {
@@ -218,7 +208,8 @@ export function AccountScreen() {
   const differ = newPassword && repeat.length > 0 && repeat !== password;
   const fail = (err: unknown) => {
     setError({ text: errorText(t, err), code: err instanceof AccountError ? err.code : "internal" });
-    if (err instanceof AccountError && (err.code === "offline" || err.code === "notBiblez")) setShowServer(true);
+    // a server of one's own that does not answer: show its address so it can be corrected
+    if (err instanceof AccountError && (err.code === "offline" || err.code === "notBiblez") && server !== standard) setShowServer(true);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -312,11 +303,39 @@ export function AccountScreen() {
             aria-describedby="acc-server-hint"
           />
           <span id="acc-server-hint" className="tiny muted" style={{ fontWeight: 400 }}>{t("accServerHint")}</span>
+          <button
+            type="button"
+            className="btn ghost"
+            style={{ minHeight: 36, padding: 0, alignSelf: "flex-start" }}
+            onClick={() => {
+              setServer(standard);
+              setShowServer(false);
+            }}
+          >
+            {t("accServerDefault", { host: host(standard) })}
+          </button>
         </label>
       ) : (
-        <div className="row between small muted">
-          <span>{t("accServer")}: <strong>{host(server)}</strong></span>
-          <button type="button" className="btn ghost" style={{ minHeight: 36, padding: 0 }} onClick={() => setShowServer(true)}>{t("accServerOther")}</button>
+        <div className="stack" style={{ gap: 2 }}>
+          <div className="row between small muted">
+            <span>{t("accServer")}: <strong>{host(server)}</strong></span>
+            <button
+              type="button"
+              className="btn ghost"
+              style={{ minHeight: 36, padding: 0 }}
+              onClick={() => {
+                if (server === standard) setServer("");
+                setShowServer(true);
+              }}
+            >
+              {t("accServerOther")}
+            </button>
+          </div>
+          {server !== standard && (
+            <button type="button" className="btn ghost small" style={{ minHeight: 36, padding: 0, alignSelf: "flex-start" }} onClick={() => setServer(standard)}>
+              {t("accServerDefault", { host: host(standard) })}
+            </button>
+          )}
         </div>
       )}
 

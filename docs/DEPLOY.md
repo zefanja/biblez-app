@@ -114,8 +114,9 @@ eine Datenschutzerklärung (`BIBLEZ_PRIVACY_URL`) sollte das abdecken.
 
 Die App funktioniert ohne Konto. Wer eins hat, meldet sich unter
 **Einstellungen → Konto** an (oder richtet es dort mit dem Einrichtungscode ein).
-In der Web-App unter derselben Adresse ist der Server schon eingetragen; in der
-Android-/iOS-App gibt man die Adresse ein, z. B. `biblez.meine-gemeinde.de`.
+Voreingestellt ist der Server `app.biblez.de`. Für den eigenen Server tippt man
+dort auf **„Eigenen Server eintragen“** und gibt die Adresse ein, z. B.
+`biblez.meine-gemeinde.de` (auch in der Web-App unter dieser Adresse).
 Dafür muss der Server über **HTTPS** erreichbar sein.
 
 Angemeldet gleicht die App die **Lerndaten** (Sammlungen, Abschnitte, Lernstand,

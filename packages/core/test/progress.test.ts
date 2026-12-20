@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyReview, buildQueue, cardFace, completedDueDays, createCollection, dayStart, DEFAULT_SETTINGS, emptySnapshot, overview,
-  progressHistory, effectiveRetirement, SAMPLES, warmProgressHistory, weekRecap, secondsPerCard, minutesFor, DEFAULT_SECONDS_PER_CARD, type Snapshot,
+  progressHistory, effectiveRetirement, SAMPLES, warmProgressHistory, weekRecap, cardStatus, isReferenceCard, nextDayStart, secondsPerCard, minutesFor, DEFAULT_SECONDS_PER_CARD, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -260,5 +260,33 @@ describe("secondsPerCard", () => {
     expect(minutesFor(0, 10)).toBe(1);
     expect(minutesFor(30, 4)).toBe(2);
     expect(minutesFor(45, 12)).toBe(9);
+  });
+});
+
+describe("the reference card waiting for a free day", () => {
+  // It is only offered on a day without its collection's chunks (buildQueue), so while it
+  // waits it neither makes a day incomplete nor shows up in today's forecast.
+  it("does not count as due on days its collection is studied", () => {
+    const snap = setup();
+    // the reference card already answered once: from now on it is due now and then
+    const ref = snap.cards.find(isReferenceCard)!;
+    ref.unlockedAt = T0 - 3 * DAY;
+    cardFace(snap, ref);
+    applyReview(snap, ref.id, "good", T0 - 3 * DAY, 4_000);
+    let waited = 0;
+    for (let d = 0; d < 60; d++) {
+      const done = T0 + d * DAY + 3 * 3_600_000;
+      studyDay(snap, T0 + d * DAY);
+      const st = cardStatus(snap, ref, done);
+      if (st.active && !st.isNew && st.due < nextDayStart(done, DEFAULT_SETTINGS.dayStartHour)) waited++;
+      expect(buildQueue(snap, done).now).toEqual([]);
+      if (!st.isNew && st.due < done) expect(buildQueue(snap, done).now.some((x) => x.card.id === ref.id)).toBe(false);
+      expect(overview(snap, done).forecast[0]).toBe(0);
+    }
+    expect(waited).toBeGreaterThan(0);
+    const h = progressHistory(snap, T0 + 59 * DAY + 3 * 3_600_000);
+    const r = completedDueDays(h.days, 60);
+    expect(r.due).toBeGreaterThan(5);
+    expect(r.complete).toBe(r.due);
   });
 });

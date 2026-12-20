@@ -678,7 +678,10 @@ export function collectionProgress(
 export interface Overview {
   safeVerses: number;
   learningVerses: number;
-  /** Number of cards due on each of the next 7 learning days (index 0 = today). */
+  /**
+   * Number of cards due on each of the next 7 learning days (index 0 = today: what the
+   * queue still offers; a reference card that waits for a free day is left out).
+   */
   forecast: number[];
 }
 
@@ -693,11 +696,18 @@ export function overview(snapshot: Snapshot, now: number = Date.now(), settings:
   }
   const forecast = new Array<number>(7).fill(0);
   const todayStart = dayStart(now, settings.dayStartHour);
+  // today: only what the queue offers (a reference card waits for a day without its chunks)
+  const queue = buildQueue(snapshot, now, settings);
+  const offered = new Set([...queue.now, ...queue.later].map((s) => s.card.id));
   for (const card of snapshot.cards) {
     if (card.unlockedAt === null || card.retiredAt !== null) continue;
     const st = cardStatus(snapshot, card, now, settings);
     if (st.isNew) continue;
-    const idx = Math.max(0, Math.floor((dayStart(st.due, settings.dayStartHour) - todayStart) / 86_400_000));
+    let idx = Math.max(0, Math.floor((dayStart(st.due, settings.dayStartHour) - todayStart) / 86_400_000));
+    if (idx === 0 && !offered.has(card.id)) {
+      if (isReferenceCard(card)) continue; // its day is not known yet
+      idx = 1;
+    }
     if (idx < 7) forecast[idx]!++;
   }
   return { safeVerses, learningVerses, forecast };

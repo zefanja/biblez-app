@@ -81,8 +81,7 @@ function SegHead({ label, info }: { label: string; info: string }) {
 
 export function SettingsScreen() {
   const t = useT();
-  const { settings, ui, snapshot, dbKind, account, profiles } = useApp();
-  const several = (profiles?.profiles.length ?? 1) > 1;
+  const { settings, ui, snapshot, dbKind, account } = useApp();
   const fileInput = useRef<HTMLInputElement>(null);
   const ankiInput = useRef<HTMLInputElement>(null);
   const [toast, showToast, hideToast] = useToast();
@@ -202,9 +201,6 @@ export function SettingsScreen() {
   return (
     <>
       <h1 style={{ paddingTop: 16 }}>{t("settings")}</h1>
-
-      {/* with several profiles they come first; otherwise further down, out of the way */}
-      {several && <ProfilesSection />}
 
       <span className="label">{t("sLearning")}</span>
       <div className="list">
@@ -343,8 +339,6 @@ export function SettingsScreen() {
         </>
       )}
 
-      {!several && <ProfilesSection />}
-
       <span className="label">{t("accTitle")}</span>
       <AccountCard onToast={showToast} />
 
@@ -400,6 +394,9 @@ export function SettingsScreen() {
       {/* outside the folded part: the import can also be started from elsewhere (and by the E2E) */}
       <input ref={ankiInput} type="file" accept=".apkg,.colpkg,application/octet-stream,application/zip" className="visually-hidden" aria-label={t("ankiImportButton")}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAnki(f); e.target.value = ""; }} />
+
+      {/* profiles last: most people use the app alone */}
+      <ProfilesSection />
 
       <div className="row small muted" style={{ justifyContent: "center", gap: 8 }}>
         <Icon name="lock" size={16} />

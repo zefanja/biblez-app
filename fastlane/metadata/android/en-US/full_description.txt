@@ -17,9 +17,9 @@
 <li>Export to Anki (.apkg) with your full review history – Anki picks up exactly where you left off.</li>
 <li>Import from Anki, e.g. from the “Bible Memorizer” add-on, including your progress.</li>
 <li>Backup to a file.</li>
-<li>Optional: an account on your church's server to sync between devices. The server is free software too and self-hosted.</li>
+<li>Optional: an account on the BibleZ server to sync between devices. The server is free software too and self-hosted.</li>
 </ul>
 
-<p>Also: daily reminder, dark mode, adjustable font size, English and German.</p>
+<p>Also: several profiles on one device (e.g. for children in a family), daily reminder, dark mode, adjustable font size, English and German.</p>
 
 <p>BibleZ is free software (MIT license).</p>

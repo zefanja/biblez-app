@@ -17,9 +17,9 @@
 <li>Export nach Anki (.apkg) mit dem ganzen Lernverlauf – in Anki geht es genau dort weiter, wo du aufgehört hast.</li>
 <li>Import aus Anki, z. B. aus dem Add-on „Bible Memorizer“, mit Lernstand.</li>
 <li>Backup als Datei.</li>
-<li>Optional: ein Konto auf dem Server deiner Gemeinde, um zwischen Geräten abzugleichen. Der Server ist ebenfalls freie Software und selbst gehostet.</li>
+<li>Optional: ein Konto auf dem BibleZ-Server, um zwischen Geräten abzugleichen. Der Server ist ebenfalls freie Software und selbst gehostet.</li>
 </ul>
 
-<p>Außerdem: tägliche Erinnerung, Dunkelmodus, einstellbare Schriftgröße, Deutsch und Englisch.</p>
+<p>Außerdem: mehrere Profile auf einem Gerät (z. B. für Kinder einer Familie), tägliche Erinnerung, Dunkelmodus, einstellbare Schriftgröße, Deutsch und Englisch.</p>
 
 <p>BibleZ ist freie Software (MIT-Lizenz).</p>

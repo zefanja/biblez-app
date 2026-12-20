@@ -13,8 +13,8 @@ const copy = {
     steps: [
       { title: "Ein Konto ist optional", text: "BibleZ funktioniert ohne Anmeldung. Ein Konto brauchst du nur, um zwischen Geräten abzugleichen.",
         voice: "Zuerst: Ein Konto ist freiwillig. BibleZ funktioniert auch ohne, und deine Daten bleiben dann nur auf deinem Gerät. Die Anmeldung findest du in den Einstellungen." },
-      { title: "Konto einrichten", text: "Von deiner Gemeinde bekommst du Benutzernamen und Einrichtungscode. Dein Passwort wählst du selbst.",
-        voice: "Konten vergibt in der Regel deine Gemeinde. Du bekommst einen Benutzernamen und einen einmaligen Einrichtungscode. Tippe auf „Ich habe einen Einrichtungscode“, gib beides ein und wähle dein eigenes Passwort." },
+      { title: "Konto einrichten", text: "Von den Administratoren bekommst du Benutzernamen und Einrichtungscode. Dein Passwort wählst du selbst.",
+        voice: "Konten vergeben die Administratoren des Servers. Du bekommst einen Benutzernamen und einen einmaligen Einrichtungscode. Tippe auf „Ich habe einen Einrichtungscode“, gib beides ein und wähle dein eigenes Passwort." },
       { title: "Angemeldet", text: "Deine Verse und dein Lernstand werden jetzt mit dem Server abgeglichen.",
         voice: "Fertig – du bist angemeldet. Deine Verse und dein Lernstand werden ab jetzt mit dem Server abgeglichen." },
       { title: "Zweites Gerät", text: "Auf dem zweiten Gerät meldest du dich mit Benutzername und Passwort an – deine Verse kommen mit.",
@@ -33,8 +33,8 @@ const copy = {
     steps: [
       { title: "An account is optional", text: "BibleZ works without signing in. You only need an account to sync between devices.",
         voice: "First of all: an account is optional. BibleZ works without one, and your data then stays on your device only. You’ll find the sign-in in the settings." },
-      { title: "Set up your account", text: "Your church gives you a user name and a setup code. You choose your password yourself.",
-        voice: "Accounts are usually handed out by your church. You get a user name and a one-time setup code. Tap “I have a setup code”, enter both and choose your own password." },
+      { title: "Set up your account", text: "The admins give you a user name and a setup code. You choose your password yourself.",
+        voice: "Accounts are handed out by the server's admins. You get a user name and a one-time setup code. Tap “I have a setup code”, enter both and choose your own password." },
       { title: "Signed in", text: "Your verses and your progress are now synced with the server.",
         voice: "Done – you’re signed in. From now on your verses and your progress are synced with the server." },
       { title: "A second device", text: "On the second device you sign in with user name and password – your verses come along.",

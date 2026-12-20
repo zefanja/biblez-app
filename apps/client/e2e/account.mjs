@@ -341,7 +341,7 @@ try {
   await pageD.goto(`${appUrl}/#/`);
   const impulseCard = pageD.getByTestId("impulse");
   await impulseCard.getByText("Gott geht mit dir durch diese Woche.").waitFor();
-  await impulseCard.getByText("von deiner Gemeinde").waitFor();
+  await impulseCard.getByText("von BibleZ").waitFor();
   if (shots) await impulseCard.screenshot({ path: `${shots}/a5-church-impulse.png` });
   await pageD.evaluate(() => window.biblezFlush?.());
   await pageD.reload();
@@ -353,7 +353,7 @@ try {
   await pageD.getByText("Abgemeldet. Deine Lerndaten sind noch da.").waitFor();
   await pageD.goto(`${appUrl}/#/`);
   await impulseCard.waitFor();
-  if (await impulseCard.getByText("von deiner Gemeinde").count()) throw new Error("church impulse still shown after signing out");
+  if (await impulseCard.getByText("von BibleZ").count()) throw new Error("church impulse still shown after signing out");
   await ctxD.close();
   step("church impulses: not fetched without an account; shown every third day when signed in; gone after signing out");
 

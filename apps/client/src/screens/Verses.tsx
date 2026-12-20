@@ -157,6 +157,13 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
     return st.active && st.due >= tomorrow ? card : null;
   };
 
+  const reset = async () => {
+    if (window.confirm(t("resetConfirm", { title: collection.title }))) {
+      await actions.resetCollection(collectionId);
+      showToast(t("resetDone", { title: collection.title }));
+    }
+  };
+
   const remove = async () => {
     if (window.confirm(t("deleteConfirm", { title: collection.title }))) {
       await actions.deleteCollection(collectionId);
@@ -205,6 +212,10 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
             <Stepper label={t("reciteLines")} value={reciteLinesOf(collection)} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={(n) => void actions.setReciteLines(collectionId, n)} />
           </div>
         )}
+        <button className="list-row" onClick={() => void reset()}>
+          {t("resetButton")}
+          <Icon name="undo" size={18} />
+        </button>
       </div>
       <div className="list">
         {progress.verses.map((v) => {

@@ -7,7 +7,7 @@ import {
   type CollectionOrder,
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
-  saveReview, saveSettings, changeSettings, optimizeFsrs, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
+  saveReview, saveSettings, changeSettings, optimizeFsrs, resetCollection, scheduledReviews, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import type { RemoteImpulses } from "./impulses";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
@@ -336,6 +336,19 @@ export const actions = {
     emit({ snapshot });
   },
 
+  /** Starts a collection over (like Anki's "Forget"): reviews stay, the schedule starts anew. */
+  async resetCollection(id: string) {
+    const snapshot = cloneSnapshot(state.snapshot);
+    const changed = resetCollection(snapshot, id, Date.now(), state.settings);
+    try {
+      await saveCards(db(), changed);
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+    emit({ snapshot });
+  },
+
   async deleteCollection(id: string) {
     await deleteCollection(db(), id);
     await reload();
@@ -386,9 +399,10 @@ export const actions = {
     if (optimizing) throw new Error("already optimizing");
     optimizing = true;
     try {
-      const reviews = state.snapshot.reviews;
+      // reviews from before a reset do not belong to the card's current history
+      const reviews = scheduledReviews(state.snapshot);
       const result = await optimizeInWorker({ reviews, current: state.settings.fsrsParams }, onProgress);
-      const patch: Partial<Settings> = { fsrsOptimizedReviews: reviews.length };
+      const patch: Partial<Settings> = { fsrsOptimizedReviews: state.snapshot.reviews.length };
       if (result.improved && result.params) patch.fsrsParams = result.params;
       await actions.updateSettings(patch);
       return result;

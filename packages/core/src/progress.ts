@@ -2,7 +2,7 @@
 // memorized verses grew. Everything is derived from the append-only review log
 // (replayed through FSRS), so nothing new has to be stored.
 
-import { indexedReviews, type Snapshot } from "./engine";
+import { countsForSchedule, indexedReviews, type Snapshot } from "./engine";
 import { DEFAULT_SETTINGS, isReferenceCard, type Card, type Review, type Settings } from "./model";
 import { dayStart, nextDayStart } from "./scheduler/day";
 import { replayScheduled, schedulingKey } from "./scheduler/fsrs";
@@ -77,6 +77,7 @@ export function effectiveRetirement(snapshot: Snapshot): Map<string, number> {
   const firstReview = new Map<string, number>();
   const lastReview = new Map<string, number>();
   for (const r of snapshot.reviews) {
+    if (!countsForSchedule(snapshot, r)) continue; // from before a reset
     const f = firstReview.get(r.cardId);
     if (f === undefined || r.reviewedAt < f) firstReview.set(r.cardId, r.reviewedAt);
     if (r.reviewedAt > (lastReview.get(r.cardId) ?? -Infinity)) lastReview.set(r.cardId, r.reviewedAt);
@@ -316,7 +317,8 @@ export function weekRecap(snapshot: Snapshot, now: number = Date.now(), settings
   for (const r of snapshot.reviews) {
     if (r.reviewedAt > now) continue;
     const f = firstReview.get(r.cardId);
-    if (f === undefined || r.reviewedAt < f) firstReview.set(r.cardId, r.reviewedAt);
+    // a reset collection starts its chunks anew
+    if ((f === undefined || r.reviewedAt < f) && countsForSchedule(snapshot, r)) firstReview.set(r.cardId, r.reviewedAt);
     if (r.reviewedAt < from) continue;
     reviews++;
     durationMs += r.durationMs;

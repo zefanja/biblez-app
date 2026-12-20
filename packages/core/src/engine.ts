@@ -235,8 +235,27 @@ export function referenceCardOf(snapshot: Snapshot, collectionId: string): Card 
 
 const NO_REVIEWS: readonly Review[] = [];
 /** A card's reviews in log order, from the snapshot's index (do not modify). */
-export const indexedReviews = (snapshot: Snapshot, cardId: string): readonly Review[] =>
-  snapshotIndex(snapshot).reviewsByCard.get(cardId) ?? NO_REVIEWS;
+/**
+ * The reviews that shape a card's schedule: all of them, or those after the card was
+ * reset (Card.resetAt). Statistics count every review; scheduling only these.
+ */
+export function indexedReviews(snapshot: Snapshot, cardId: string): readonly Review[] {
+  const idx = snapshotIndex(snapshot);
+  const all = idx.reviewsByCard.get(cardId) ?? NO_REVIEWS;
+  const resetAt = idx.cardById.get(cardId)?.resetAt;
+  return resetAt == null ? all : all.filter((r) => r.reviewedAt > resetAt);
+}
+
+/** True when a review still counts for its card's schedule (it is not from before a reset). */
+export function countsForSchedule(snapshot: Snapshot, review: Review): boolean {
+  const resetAt = snapshotIndex(snapshot).cardById.get(review.cardId)?.resetAt;
+  return resetAt == null || review.reviewedAt > resetAt;
+}
+
+/** Every review that shapes a schedule (for the FSRS optimizer): without those from before a reset. */
+export function scheduledReviews(snapshot: Snapshot): Review[] {
+  return snapshot.reviews.filter((r) => countsForSchedule(snapshot, r));
+}
 
 export function reviewsOf(snapshot: Snapshot, cardId: string): Review[] {
   return [...indexedReviews(snapshot, cardId)];
@@ -360,6 +379,23 @@ export function undoReview(snapshot: Snapshot, reviewId: string, previous: reado
 }
 
 /**
+ * Starts a collection over (like Anki's "Forget"): every card gets `resetAt = now` and
+ * the state of a new collection (stage 1 active, the rest locked). No review is
+ * deleted; those before the reset stay in the statistics but no longer schedule.
+ * Anki ids stay. Returns the changed cards (to be stored with saveCards).
+ */
+export function resetCollection(snapshot: Snapshot, collectionId: string, now: number = Date.now(), settings: Settings = DEFAULT_SETTINGS): Card[] {
+  const cards = cardsOfCollection(snapshot, collectionId);
+  for (const card of cards) {
+    card.resetAt = now;
+    card.unlockedAt = settings.allStagesAtOnce || card.stage === 1 ? now : null;
+    card.retiredAt = null;
+    card.helpSince = null;
+  }
+  return cards;
+}
+
+/**
  * After two "again" in a row on stage 2 or 3, the app offers to bring back
  * the previous stage as help. Returns that resting card, if any.
  */
@@ -395,7 +431,7 @@ export function applyStageMode(snapshot: Snapshot, settings: Settings, now: numb
   for (const segmentCards of idx.cardsBySegment.values()) {
     const cards = segmentCards.filter((c) => !isReferenceCard(c));
     references.push(...segmentCards.filter(isReferenceCard));
-    const reviewed = (c: Card) => (idx.reviewsByCard.get(c.id)?.length ?? 0) > 0;
+    const reviewed = (c: Card) => indexedReviews(snapshot, c.id).length > 0;
     const studied = cards.filter(reviewed).sort((a, b) => b.stage - a.stage)[0];
     let active = (studied?.stage ?? 1) as Stage;
     if (studied && active < 3) {
@@ -404,7 +440,7 @@ export function applyStageMode(snapshot: Snapshot, settings: Settings, now: numb
     }
     for (const card of cards) {
       const before = [card.unlockedAt, card.retiredAt, card.helpSince ?? null].join();
-      const first = idx.reviewsByCard.get(card.id)?.reduce((m, r) => Math.min(m, r.reviewedAt), Infinity);
+      const first = indexedReviews(snapshot, card.id).reduce((m, r) => Math.min(m, r.reviewedAt), Infinity);
       const started = first !== undefined && Number.isFinite(first) ? first : null;
       if (settings.allStagesAtOnce) {
         card.unlockedAt ??= now;
@@ -428,7 +464,7 @@ export function applyStageMode(snapshot: Snapshot, settings: Settings, now: numb
   for (const ref of references) {
     const before = [ref.unlockedAt, ref.retiredAt].join();
     const collectionId = collectionOfCard(snapshot, ref);
-    const first = idx.reviewsByCard.get(ref.id)?.reduce((m, r) => Math.min(m, r.reviewedAt), Infinity);
+    const first = indexedReviews(snapshot, ref.id).reduce((m, r) => Math.min(m, r.reviewedAt), Infinity);
     ref.retiredAt = null;
     ref.helpSince = null;
     if (settings.allStagesAtOnce) ref.unlockedAt ??= now;
@@ -473,6 +509,7 @@ export function buildQueue(snapshot: Snapshot, now: number = Date.now(), setting
   // New stage-1 segments already introduced today count against the daily limit.
   const firstReview = new Map<string, number>();
   for (const r of snapshot.reviews) {
+    if (!countsForSchedule(snapshot, r)) continue;
     const prev = firstReview.get(r.cardId);
     if (prev === undefined || r.reviewedAt < prev) firstReview.set(r.cardId, r.reviewedAt);
   }
@@ -541,7 +578,7 @@ export function buildQueue(snapshot: Snapshot, now: number = Date.now(), setting
   // At most one card per segment per day (no siblings), lower stage first.
   const seen = new Set<string>();
   const cardById = snapshotIndex(snapshot).cardById;
-  const todaysCards = snapshot.reviews.filter((r) => r.reviewedAt >= todayStart).map((r) => cardById.get(r.cardId)).filter((c): c is Card => !!c);
+  const todaysCards = snapshot.reviews.filter((r) => r.reviewedAt >= todayStart && countsForSchedule(snapshot, r)).map((r) => cardById.get(r.cardId)).filter((c): c is Card => !!c);
   const reviewedToday = new Set(todaysCards.filter((c) => !isReferenceCard(c)).map((c) => c.segmentId));
   const pick = (list: CardStatus[], allowReviewedToday: boolean) =>
     list.filter((s) => {

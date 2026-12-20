@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { actions, useApp, type FontSize, type Lang, type Theme } from "../store";
 import { remindersSupported, requestReminderPermission } from "../reminders";
+import { ProfilesSection } from "./Profiles";
 import { shareFile } from "../share";
 import { Icon, Stepper, Switch, Toast, useToast } from "../ui";
 import { AccountCard } from "./Account";
@@ -393,6 +394,9 @@ export function SettingsScreen() {
       {/* outside the folded part: the import can also be started from elsewhere (and by the E2E) */}
       <input ref={ankiInput} type="file" accept=".apkg,.colpkg,application/octet-stream,application/zip" className="visually-hidden" aria-label={t("ankiImportButton")}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAnki(f); e.target.value = ""; }} />
+
+      {/* profiles last: most people use the app alone */}
+      <ProfilesSection />
 
       <div className="row small muted" style={{ justifyContent: "center", gap: 8 }}>
         <Icon name="lock" size={16} />

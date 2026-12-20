@@ -339,6 +339,15 @@ Wiederholung + Stufenwechsel oder eine ganze neue Sammlung (ein Bridge-Aufruf).
 Daten aus einer früheren App-Version (IndexedDB im WebView) werden beim
 ersten Start einmalig in die native Datenbank übernommen.
 
+**Profile** (mehrere Personen auf einem Gerät, `apps/client/src/profiles.ts`): Jedes
+Profil hat eine **eigene Datenbank** (nativ `biblez` für das erste Profil „main“,
+`biblezp<n>` für weitere; im Web je ein IndexedDB-Eintrag). Sammlungen, Lernstand,
+Einstellungen, Erinnerung und Konto bleiben so getrennt, das Datenmodell bleibt
+gleich. Nur die Profilliste liegt außerhalb (nativ `biblezprofiles`, im Web
+`profiles.json`). Mit mehr als einem Profil fragt die App beim Start „Wer lernt?“;
+ein Wechsel lädt die App mit dem anderen Profil neu (`sessionStorage` merkt sich
+die Wahl für den laufenden Start). Die Freischaltung (iOS) gilt für das Gerät.
+
 Die Biometrie-Berechtigungen des SQLite-Plugins werden im Manifest entfernt
 (`tools:node="remove"`), weil BibleZ keine verschlüsselte Datenbank nutzt.
 
@@ -350,6 +359,10 @@ Uhrzeit, jeweils mit dem, was an dem Tag ansteht – Tage ohne Fälliges bleiben
 still. Nach jeder Änderung (Wiederholung, neue Sammlung, Einstellungen) wird
 neu geplant (`apps/client/src/reminders.ts`). Kanal „Tägliche Erinnerung“,
 Statusleisten-Icon `ic_stat_biblez` (aus `design/icon/icon-notification.svg`).
+Pro Profil eigene Erinnerung: Benachrichtigungs-IDs `7100 + Slot·100 + Tag`, mit
+mehreren Profilen steht der Name im Titel. Die Erinnerungen der anderen Profile
+werden bei jedem Start aus deren Datenbanken neu geplant; Antippen öffnet die App
+mit dem Profil der Erinnerung.
 
 ## Große Bildschirme
 

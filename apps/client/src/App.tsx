@@ -11,6 +11,7 @@ import { Progress } from "./screens/Progress";
 import { Recite } from "./screens/Recite";
 import { Similar } from "./screens/Similar";
 import { PrivacyScreen } from "./screens/Privacy";
+import { ProfilePicker } from "./screens/Profiles";
 import { SettingsScreen } from "./screens/Settings";
 import { Study } from "./screens/Study";
 import { Today } from "./screens/Today";
@@ -148,6 +149,8 @@ export function App() {
   }, [app.ready]);
 
   if (!app.ready) return null;
+  // several profiles and none chosen yet: "Who is learning?"
+  if (app.choosingProfile) return <div className="screen"><ProfilePicker atStart /></div>;
   if (app.error) {
     return (
       <div className="screen">
@@ -169,6 +172,9 @@ export function App() {
   // screen as tall as the window: only its scrollable part scrolls, buttons stay at the bottom
   let fixed = false;
   switch (page) {
+    case "profiles":
+      content = <ProfilePicker atStart={false} />;
+      break;
     case "welcome":
       content = <Welcome />;
       break;

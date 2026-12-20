@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyReview, buildQueue, cardFace, completedDueDays, createCollection, dayStart, DEFAULT_SETTINGS, emptySnapshot, overview,
-  progressHistory, effectiveRetirement, SAMPLES, warmProgressHistory, weekRecap, type Snapshot,
+  progressHistory, effectiveRetirement, SAMPLES, warmProgressHistory, weekRecap, secondsPerCard, minutesFor, DEFAULT_SECONDS_PER_CARD, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -226,5 +226,39 @@ describe("weekRecap", () => {
   it("is empty without reviews", () => {
     const w = weekRecap(setup(), T0);
     expect(w).toMatchObject({ reviews: 0, durationMs: 0, newChunks: 0, stepUps: 0 });
+  });
+});
+
+describe("secondsPerCard", () => {
+  const withReviews = (times: number[], at = T0) => {
+    const snap = setup();
+    const card = snap.cards[0]!.id;
+    times.forEach((ms, i) => snap.reviews.push({ id: `r${i}`, cardId: card, reviewedAt: at - i * 60_000, rating: "good", durationMs: ms, answerMode: "reveal" }));
+    return snap;
+  };
+
+  it("uses the default until there are 20 timed reviews", () => {
+    expect(secondsPerCard(setup(), T0)).toBe(DEFAULT_SECONDS_PER_CARD);
+    expect(secondsPerCard(withReviews(Array(19).fill(4_000)), T0)).toBe(DEFAULT_SECONDS_PER_CARD);
+    expect(secondsPerCard(withReviews(Array(20).fill(4_000)), T0)).toBe(4);
+  });
+
+  it("averages the recent answer times, each capped at a minute", () => {
+    expect(secondsPerCard(withReviews([...Array(19).fill(6_000), 10 * 60_000]), T0)).toBeCloseTo((19 * 6 + 60) / 20, 5);
+    // untimed reviews (0 ms) do not count
+    expect(secondsPerCard(withReviews([...Array(20).fill(5_000), ...Array(30).fill(0)]), T0)).toBe(5);
+  });
+
+  it("looks at the last four weeks and the newest 500 reviews only", () => {
+    const snap = withReviews(Array(30).fill(20_000), T0 - 40 * DAY); // old and slow
+    const card = snap.cards[0]!.id;
+    for (let i = 0; i < 600; i++) snap.reviews.push({ id: `n${i}`, cardId: card, reviewedAt: T0 - i * 60_000, rating: "good", durationMs: i < 500 ? 3_000 : 30_000, answerMode: "reveal" });
+    expect(secondsPerCard(snap, T0)).toBe(3);
+  });
+
+  it("gives whole minutes, at least one", () => {
+    expect(minutesFor(0, 10)).toBe(1);
+    expect(minutesFor(30, 4)).toBe(2);
+    expect(minutesFor(45, 12)).toBe(9);
   });
 });

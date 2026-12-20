@@ -1,4 +1,4 @@
-import { buildQueue, overview, queueBreakdown, weekRecap } from "@biblez/core";
+import { buildQueue, minutesFor, overview, queueBreakdown, secondsPerCard, weekRecap } from "@biblez/core";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { impulseOfTheDay, type ImpulseKind } from "../impulses";
@@ -6,8 +6,6 @@ import type { Key } from "../i18n-strings";
 import { useApp } from "../store";
 import { duration, Icon, level } from "../ui";
 import { useUnlock } from "../unlock";
-
-const SECONDS_PER_CARD = 10;
 
 export function Today() {
   const t = useT();
@@ -18,7 +16,8 @@ export function Today() {
   const reviews = queue.now.filter((s) => !s.isNew).length;
   const fresh = queue.now.length - reviews;
   const parts = queueBreakdown(queue, settings);
-  const minutes = Math.max(1, Math.round((queue.now.length * SECONDS_PER_CARD) / 60));
+  // the learner's own pace of the last weeks (10 s per card until there is enough history)
+  const minutes = minutesFor(queue.now.length, secondsPerCard(snapshot, now));
   const ov = overview(snapshot, now, settings);
   const maxForecast = Math.max(1, ...ov.forecast);
   const locale = ui.lang === "de" ? "de-DE" : "en-US";

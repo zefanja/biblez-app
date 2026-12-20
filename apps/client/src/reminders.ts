@@ -5,7 +5,7 @@
 
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { planReminders, REMINDER_DAYS } from "@biblez/core";
+import { minutesFor, planReminders, REMINDER_DAYS, secondsPerCard } from "@biblez/core";
 import { translate } from "./i18n";
 import { whenIdle } from "./idle";
 import { getState, onDataChange, type AppState } from "./store";
@@ -14,7 +14,6 @@ export const remindersSupported = Capacitor.isNativePlatform();
 
 const CHANNEL = "daily-reminder";
 const BASE_ID = 7100; // ids 7100 … 7100+REMINDER_DAYS-1 belong to us
-const SECONDS_PER_CARD = 10;
 
 export type PermissionResult = "granted" | "denied";
 
@@ -44,9 +43,10 @@ export async function syncReminders(state: AppState): Promise<void> {
   const t = translate(lang);
   const plan = planReminders(state.snapshot, { hour: reminder.hour, minute: reminder.minute }, Date.now(), state.settings);
   if (!plan.length) return;
+  const pace = secondsPerCard(state.snapshot);
   await LocalNotifications.schedule({
     notifications: plan.map((p) => {
-      const minutes = Math.max(1, Math.round(((p.reviews + p.fresh) * SECONDS_PER_CARD) / 60));
+      const minutes = minutesFor(p.reviews + p.fresh, pace);
       const body =
         p.reviews > 0
           ? t(p.reviews === 1 ? "reminderBodyOne" : "reminderBody", { n: p.reviews, m: minutes }) + (p.fresh ? ` ${t("reminderPlusNew", { n: p.fresh })}` : "")

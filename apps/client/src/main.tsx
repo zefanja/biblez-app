@@ -1,13 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { bootstrap } from "./boot";
 import { refreshAccount, refreshImpulses } from "./account";
 import { startBackButton } from "./backButton";
 import { startReminderSync } from "./reminders";
-import { actions, getState, initStore } from "./store";
-import { startSync } from "./sync";
+import { actions } from "./store";
 import { startUnlock } from "./unlock";
-import { startWarmup } from "./warmup";
 import "./styles.css";
 
 startReminderSync();
@@ -15,14 +14,9 @@ startReminderSync();
 startBackButton();
 // iOS only: trial and full version (web and Android are free, no plugin call)
 startUnlock();
-// the optional account is checked in the background; offline nothing changes
-void initStore().then(() => {
-  if (getState().error) return;
-  startSync();
-  startWarmup();
-  void refreshAccount();
-  void refreshImpulses();
-});
+// opens the profile (asks "who is learning?" first when there are several);
+// the optional account is checked in the background, offline nothing changes
+void bootstrap();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     void refreshAccount(6 * 60 * 60 * 1000);

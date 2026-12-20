@@ -11,6 +11,7 @@ import {
 } from "@biblez/core";
 import type { RemoteImpulses } from "./impulses";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
+import type { ProfileList } from "./profiles";
 import type { AnkiExportRequest, AnkiExportResponse } from "./ankiExport.worker";
 import type { OptimizeRequest, OptimizeResponse } from "./fsrsOptimize.worker";
 
@@ -129,6 +130,11 @@ export interface AppState {
   sync: SyncUi;
   /** impulses of the day from the church's server (only with an account; meta table, not in backups) */
   impulses: RemoteImpulses | null;
+  /** The profiles on this device (profiles.ts) and the one open; null = not chosen yet. */
+  profiles: ProfileList | null;
+  profileId: string | null;
+  /** More than one profile and none chosen yet: the app asks "Who is learning?". */
+  choosingProfile: boolean;
   /** Bumped on every change so React re-renders. */
   version: number;
 }
@@ -157,6 +163,9 @@ let state: AppState = {
   account: NO_ACCOUNT,
   sync: SYNC_OFF,
   impulses: null,
+  profiles: null,
+  profileId: null,
+  choosingProfile: false,
   version: 0,
 };
 
@@ -199,9 +208,15 @@ export function database(): SqlDriver {
 }
 export const reloadData = () => reload();
 
-export async function initStore(): Promise<void> {
+/** Before a profile is opened: the list, and whether to ask who is learning. */
+export function showProfiles(profiles: ProfileList, choosing: boolean) {
+  emit({ profiles, choosingProfile: choosing, ready: choosing ? true : state.ready }, false);
+}
+
+export async function initStore(profileId?: string): Promise<void> {
   try {
-    const opened = await openDatabase();
+    emit({ choosingProfile: false, ready: false, profileId: profileId ?? null }, false);
+    const opened = await openDatabase(profileId);
     driver = opened.driver;
     flushDb = opened.flush;
     const stored = await loadMeta<Partial<UiPrefs>>(driver, "ui", {});
@@ -409,6 +424,11 @@ export const actions = {
     } finally {
       optimizing = false;
     }
+  },
+
+  /** After a profile was added, renamed or removed (profiles.ts stores it). */
+  setProfiles(profiles: ProfileList) {
+    emit({ profiles }); // hooks: the reminder title names the profile once there are several
   },
 
   setSync(patch: Partial<SyncUi>) {

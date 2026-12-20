@@ -510,6 +510,51 @@ try {
   step("purchase unlocks for good");
   await simulate(null);
 
+  // profiles: several people on one device, each with their own data
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("heading", { name: "Meine Verse" }).waitFor();
+  const mainCollections = await page.locator('a[href^="#/verse/"]').count();
+  await page.goto(`${base}/#/settings`);
+  await page.getByRole("button", { name: "Profil hinzufügen" }).click();
+  await page.getByLabel("Name").fill("Lena");
+  await page.getByRole("button", { name: "Anlegen" }).click();
+  await page.getByRole("button", { name: "Wechseln: Lena" }).click();
+  await page.waitForLoadState("load");
+  await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).click(); // a new profile starts empty
+  await page.getByText("Lies den Vers in Ruhe").waitFor();
+  await page.evaluate(() => window.biblezFlush?.());
+  await page.goto(`${base}/#/`);
+  await page.getByRole("link", { name: "Profil wechseln (Lena)" }).waitFor();
+  await shot("24-profile-today");
+  // a fresh start asks who is learning
+  const fresh = await ctx.newPage();
+  await fresh.goto(`${base}/`);
+  await fresh.getByRole("heading", { name: "Wer lernt?" }).waitFor();
+  await fresh.getByRole("button", { name: /Profil 1/ }).click();
+  await fresh.goto(`${base}/#/verses`);
+  await fresh.getByRole("heading", { name: "Meine Verse" }).waitFor();
+  await fresh.waitForTimeout(200);
+  if ((await fresh.locator('a[href^="#/verse/"]').count()) !== mainCollections) throw new Error("profile 1 does not have its own collections");
+  await fresh.close();
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("heading", { name: "Meine Verse" }).waitFor();
+  await page.waitForTimeout(200);
+  if ((await page.locator('a[href^="#/verse/"]').count()) !== 1) throw new Error("profile Lena does not have its own collection");
+  // back to profile 1 and delete Lena: a single profile starts without asking again
+  await page.goto(`${base}/#/profiles`);
+  await page.getByRole("button", { name: /Profil 1/ }).click();
+  await page.waitForLoadState("load");
+  await page.getByRole("heading", { name: "Heute" }).waitFor();
+  await page.goto(`${base}/#/settings`);
+  await page.getByRole("button", { name: "Lena", exact: true }).click();
+  await page.getByRole("button", { name: "Profil löschen: Lena" }).click();
+  await page.getByRole("button", { name: "Lena", exact: true }).waitFor({ state: "detached" });
+  const single = await ctx.newPage();
+  await single.goto(`${base}/`);
+  await single.getByRole("heading", { name: "Heute" }).waitFor();
+  await single.close();
+  step("profiles: own data per profile, chosen at start, switched and deleted");
+
   if (errors.length) throw new Error("console errors:\n" + errors.join("\n"));
   console.log("\nE2E PASS");
 } catch (e) {

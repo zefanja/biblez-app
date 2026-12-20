@@ -3,6 +3,7 @@ import { go } from "../App";
 import { useT } from "../i18n";
 import { impulseOfTheDay, type ImpulseKind } from "../impulses";
 import type { Key } from "../i18n-strings";
+import { profileName } from "../profiles";
 import { useApp } from "../store";
 import { duration, Icon, level } from "../ui";
 import { useUnlock } from "../unlock";
@@ -29,6 +30,8 @@ export function Today() {
         <span className="muted">{new Date(now).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}</span>
         <h1>{t("today")}</h1>
       </div>
+
+      <ProfileChip />
 
       {(unlock.hint || unlock.locked) && (
         <a className="trial-hint" href="#/unlock">
@@ -205,5 +208,21 @@ function WeekRecapCard({ now }: { now: number }) {
         {facts.map((f) => <li key={f}>{f}</li>)}
       </ul>
     </section>
+  );
+}
+
+/** Whose turn it is, when several people learn on this device; tap to switch. */
+function ProfileChip() {
+  const t = useT();
+  const { profiles, profileId } = useApp();
+  const profile = profiles?.profiles.find((p) => p.id === profileId);
+  if (!profiles || profiles.profiles.length < 2 || !profile) return null;
+  const name = profileName(profile, t);
+  return (
+    <a className="profile-chip" href="#/profiles" aria-label={`${t("profileSwitchLabel")} (${name})`}>
+      <span className="avatar" aria-hidden="true">{[...name.trim()][0]?.toUpperCase() ?? "?"}</span>
+      {name}
+      <Icon name="chevron" size={14} />
+    </a>
   );
 }

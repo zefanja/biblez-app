@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { actions, useApp, type FontSize, type Lang, type Theme } from "../store";
 import { remindersSupported, requestReminderPermission } from "../reminders";
+import { ProfilesSection } from "./Profiles";
 import { shareFile } from "../share";
 import { Icon, Stepper, Switch, Toast, useToast } from "../ui";
 import { AccountCard } from "./Account";
@@ -80,7 +81,8 @@ function SegHead({ label, info }: { label: string; info: string }) {
 
 export function SettingsScreen() {
   const t = useT();
-  const { settings, ui, snapshot, dbKind, account } = useApp();
+  const { settings, ui, snapshot, dbKind, account, profiles } = useApp();
+  const several = (profiles?.profiles.length ?? 1) > 1;
   const fileInput = useRef<HTMLInputElement>(null);
   const ankiInput = useRef<HTMLInputElement>(null);
   const [toast, showToast, hideToast] = useToast();
@@ -200,6 +202,9 @@ export function SettingsScreen() {
   return (
     <>
       <h1 style={{ paddingTop: 16 }}>{t("settings")}</h1>
+
+      {/* with several profiles they come first; otherwise further down, out of the way */}
+      {several && <ProfilesSection />}
 
       <span className="label">{t("sLearning")}</span>
       <div className="list">
@@ -337,6 +342,8 @@ export function SettingsScreen() {
           {unlock.developer && <DeveloperSwitch onDone={showToast} />}
         </>
       )}
+
+      {!several && <ProfilesSection />}
 
       <span className="label">{t("accTitle")}</span>
       <AccountCard onToast={showToast} />

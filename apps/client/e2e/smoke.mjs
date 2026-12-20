@@ -231,10 +231,17 @@ try {
   await shot("10b-imported");
   await page.goto(`${base}/#/settings`);
 
+  // start a collection over (confirmed by the dialog handler above)
+  await page.goto(`${base}/#/verses`);
+  await page.getByRole("link", { name: /^Johannes 3,16/ }).click();
+  await page.getByRole("button", { name: "Von vorne anfangen" }).click();
+  await page.getByText("Zurückgesetzt. Du lernst „Johannes 3,16“ jetzt von vorne.").waitFor();
+  step("collection reset");
+
   // Longer texts: listen (partner), memorize and chain, similar passages
   await page.goto(`${base}/#/verses`);
   await page.getByRole("link", { name: /^Psalm 23 & mehr/ }).click();
-  await page.getByRole("link", { name: "Abhören" }).click();
+  await page.getByRole("button", { name: "Abhören" }).click();
   await page.getByText("Du hörst ab").waitFor();
   const marks = page.locator("button.mark");
   const markCount = await marks.count();

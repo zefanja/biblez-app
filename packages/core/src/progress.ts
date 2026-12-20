@@ -2,7 +2,7 @@
 // memorized verses grew. Everything is derived from the append-only review log
 // (replayed through FSRS), so nothing new has to be stored.
 
-import { indexedReviews, type Snapshot } from "./engine";
+import { countsForSchedule, indexedReviews, type Snapshot } from "./engine";
 import { DEFAULT_SETTINGS, isReferenceCard, type Card, type Review, type Settings } from "./model";
 import { dayStart, nextDayStart } from "./scheduler/day";
 import { replayScheduled, schedulingKey } from "./scheduler/fsrs";
@@ -77,6 +77,7 @@ export function effectiveRetirement(snapshot: Snapshot): Map<string, number> {
   const firstReview = new Map<string, number>();
   const lastReview = new Map<string, number>();
   for (const r of snapshot.reviews) {
+    if (!countsForSchedule(snapshot, r)) continue; // from before a reset
     const f = firstReview.get(r.cardId);
     if (f === undefined || r.reviewedAt < f) firstReview.set(r.cardId, r.reviewedAt);
     if (r.reviewedAt > (lastReview.get(r.cardId) ?? -Infinity)) lastReview.set(r.cardId, r.reviewedAt);
@@ -316,7 +317,8 @@ export function weekRecap(snapshot: Snapshot, now: number = Date.now(), settings
   for (const r of snapshot.reviews) {
     if (r.reviewedAt > now) continue;
     const f = firstReview.get(r.cardId);
-    if (f === undefined || r.reviewedAt < f) firstReview.set(r.cardId, r.reviewedAt);
+    // a reset collection starts its chunks anew
+    if ((f === undefined || r.reviewedAt < f) && countsForSchedule(snapshot, r)) firstReview.set(r.cardId, r.reviewedAt);
     if (r.reviewedAt < from) continue;
     reviews++;
     durationMs += r.durationMs;
@@ -334,4 +336,36 @@ export function weekRecap(snapshot: Snapshot, now: number = Date.now(), settings
     else stepUps++;
   }
   return { days, reviews, durationMs, newChunks, stepUps };
+}
+
+/** Estimate before there is enough history of one's own. */
+export const DEFAULT_SECONDS_PER_CARD = 10;
+/** Reviews needed before the own pace is used. */
+const PACE_MIN_REVIEWS = 20;
+/** At most this many recent reviews, from at most this many days back. */
+const PACE_MAX_REVIEWS = 500;
+const PACE_DAYS = 28;
+/** A single answer counts with at most this long (a card left open is not the pace; Anki caps at 60 s too). */
+const PACE_CAP_MS = 60_000;
+
+/**
+ * How long one card takes this learner: the average answer time of the recent
+ * reviews (last 4 weeks, at most 500), each capped at a minute. Falls back to
+ * DEFAULT_SECONDS_PER_CARD while there are fewer than 20 such reviews.
+ */
+export function secondsPerCard(snapshot: Snapshot, now: number = Date.now()): number {
+  const from = now - PACE_DAYS * 86_400_000;
+  // the newest ones (an import can add older reviews to the end of the list)
+  const recent = snapshot.reviews
+    .filter((r) => r.reviewedAt >= from && r.reviewedAt <= now && r.durationMs > 0) // 0: no time recorded
+    .sort((a, b) => b.reviewedAt - a.reviewedAt)
+    .slice(0, PACE_MAX_REVIEWS);
+  if (recent.length < PACE_MIN_REVIEWS) return DEFAULT_SECONDS_PER_CARD;
+  const total = recent.reduce((sum, r) => sum + Math.min(PACE_CAP_MS, r.durationMs), 0);
+  return Math.max(2, total / recent.length / 1000);
+}
+
+/** Minutes for `cards` cards at this pace, at least 1. */
+export function minutesFor(cards: number, seconds: number): number {
+  return Math.max(1, Math.round((cards * seconds) / 60));
 }

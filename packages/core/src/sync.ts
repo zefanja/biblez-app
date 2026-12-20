@@ -15,7 +15,7 @@
 // (card, collection, settings, …) the newest change wins (`m`, time of the change).
 //
 // Wire format rules: columns are only ever appended to a table's list (older apps ignore
-// extra values, newer ones fill missing values with null); tables are never renamed.
+// extra values; newer ones fill missing values with null on insert and keep their own on update); tables are never renamed.
 
 import { gzipSync, strToU8 } from "fflate";
 import type { SqlDriver, SqlValue, Statement } from "./store";
@@ -59,7 +59,7 @@ export const SYNC_TABLES = {
   },
   card: {
     key: "id",
-    cols: ["segment_id", "stage", "anki_card_id", "unlocked_at", "retired_at", "help_since"],
+    cols: ["segment_id", "stage", "anki_card_id", "unlocked_at", "retired_at", "help_since", "reset_at"],
     scope: "(SELECT collection_id FROM segment WHERE id = x.segment_id)",
     parents: [["segment_id", "segment"]],
   },
@@ -309,8 +309,9 @@ function rowStatements(remote: SyncChange[]): Statement[] {
     }
     const sp = spec(t);
     const cols = [sp.key, ...sp.cols];
-    // v: the rows as a table (k = key, c0… = synced columns, then time, scope, raw data)
-    const names = ["k", ...sp.cols.map((_, n) => `c${n}`), "m", "s", "data"];
+    // v: the rows as a table (k = key, c0… = synced columns, then time, scope, raw data,
+    // n = how many columns the sender knew: an older app sends fewer)
+    const names = ["k", ...sp.cols.map((_, n) => `c${n}`), "m", "s", "data", "n"];
     const colOf = (col: string) => (col === sp.key ? "v.k" : `v.c${sp.cols.indexOf(col)}`);
     // not changed here meanwhile (still in the outbox: goes out with the next push and wins there by time)
     const guard = `NOT EXISTS (SELECT 1 FROM sync_outbox o WHERE o.tbl = '${t}' AND o.row_id = CAST(v.k AS TEXT))`;
@@ -326,6 +327,7 @@ function rowStatements(remote: SyncChange[]): Statement[] {
         c.m,
         c.s ?? null,
         parents ? JSON.stringify(c.d) : null,
+        c.d!.length,
       ]);
       const v = `WITH v(${names.join(", ")}) AS (VALUES ${part.map(() => `(${names.map(() => "?").join(", ")})`).join(", ")}) `;
       if (parents) {
@@ -336,7 +338,8 @@ function rowStatements(remote: SyncChange[]): Statement[] {
       }
       statements.push(
         st(
-          `${v}UPDATE ${t} SET ${sp.cols.map((col, n) => `${col} = (SELECT v.c${n} FROM v WHERE v.k = ${t}.${sp.key})`).join(", ")} WHERE ${sp.key} IN (SELECT v.k FROM v WHERE ${cond})`,
+          // a column the sender did not know keeps its value here (an older app must not clear it)
+          `${v}UPDATE ${t} SET ${sp.cols.map((col, n) => `${col} = (SELECT CASE WHEN v.n > ${n} THEN v.c${n} ELSE ${t}.${col} END FROM v WHERE v.k = ${t}.${sp.key})`).join(", ")} WHERE ${sp.key} IN (SELECT v.k FROM v WHERE ${cond})`,
           params,
         ),
         st(`${v}INSERT OR IGNORE INTO ${t} (${cols.join(", ")}) SELECT ${cols.map(colOf).join(", ")} FROM v WHERE ${cond}`, params),

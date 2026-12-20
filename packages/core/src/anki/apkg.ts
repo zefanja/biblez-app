@@ -9,7 +9,7 @@
 
 import { zipSync, strToU8 } from "fflate";
 import type { Database, SqlJsStatic } from "sql.js";
-import { helpIsPending, type Snapshot } from "../engine";
+import { helpIsPending, indexedReviews, type Snapshot } from "../engine";
 import { DEFAULT_SETTINGS, isReferenceCard, reciteLinesOf, type AnkiNotetypeLayout, type Card, type Collection, type Segment, type Settings } from "../model";
 import { collectionText, reciteWindow, segmentsOf } from "../render";
 import { dayStart, daysBetween } from "../scheduler/day";
@@ -213,11 +213,19 @@ export function buildAnkiCollection(SQL: SqlJsStatic, snapshot: Snapshot, option
   let newPosition = 0;
   type RevlogRow = [id: number, cid: number, ease: number, ivl: number, lastIvl: number, factor: number, time: number, type: number];
   const revlogRows: RevlogRow[] = [];
-  const reviewsByCard = new Map<string, typeof snapshot.reviews>();
-  for (const r of snapshot.reviews) reviewsByCard.set(r.cardId, [...(reviewsByCard.get(r.cardId) ?? []), r]);
+  // Forget entries of one reset share its time; each card gets its own revlog id that
+  // depends only on the cards reset together (by their fixed Anki card ids), so every
+  // export writes the same ids and Anki, which merges revlog by id, adds no duplicates.
+  const forgetId = new Map<string, number>();
+  const resetTogether = new Map<number, Card[]>();
+  for (const card of snapshot.cards) if (card.resetAt != null) resetTogether.set(card.resetAt, [...(resetTogether.get(card.resetAt) ?? []), card]);
+  for (const [at, cards] of resetTogether) cards.sort((a, b) => a.ankiCardId - b.ankiCardId).forEach((card, i) => forgetId.set(card.id, at + i));
 
   const writeCard = (card: Card, noteId: number, collection: Collection, ord: number) => {
-    const reviews = reviewsByCard.get(card.id) ?? [];
+    // after a reset only the reviews since then schedule the card; the reset itself
+    // becomes Anki's "Forget" entry (manual, ease 0, ivl 0), which the import also reads
+    const reviews = indexedReviews(snapshot, card.id);
+    if (card.resetAt != null) revlogRows.push([forgetId.get(card.id) ?? card.resetAt, card.ankiCardId, 0, 0, 0, 0, 0, 4]);
     const { card: st, steps } = replayScheduled(reviews, card.unlockedAt ?? collection.createdAt, settings);
     const suspended = card.retiredAt !== null;
     let type = 0, queue = 0, due = 0, ivl = 0, factor = 0, left = 0, data = "";

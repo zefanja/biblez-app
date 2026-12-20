@@ -102,6 +102,12 @@ export interface Card {
    * stage above). It is due from then on and rests again once it sits.
    */
   helpSince?: number | null;
+  /**
+   * When the learner reset the collection to start over (like Anki's "Forget").
+   * Reviews before it stay stored (append-only, they still count in the statistics)
+   * but no longer shape the card's schedule; the export writes a "forget" entry.
+   */
+  resetAt?: number | null;
 }
 
 /**

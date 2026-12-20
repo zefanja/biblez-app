@@ -24,13 +24,13 @@ export interface SqlDriver {
 
 const st = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params });
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS collection (id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, translation TEXT, source TEXT NOT NULL, learn_reference INTEGER NOT NULL, created_at INTEGER NOT NULL, anki_deck_id INTEGER NOT NULL, anki_notetype_id INTEGER, recite_lines INTEGER, anki_ref_note_id INTEGER, anki_ref_guid TEXT, anki_source_guid TEXT, grp TEXT)`,
   `CREATE TABLE IF NOT EXISTS segment (id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collection(id) ON DELETE CASCADE, position INTEGER NOT NULL, verse_number TEXT NOT NULL, part TEXT NOT NULL, text TEXT NOT NULL, anki_note_id INTEGER NOT NULL, anki_guid TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER, help_since INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, segment_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, stage INTEGER NOT NULL, anki_card_id INTEGER NOT NULL, unlocked_at INTEGER, retired_at INTEGER, help_since INTEGER, reset_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS review (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES card(id) ON DELETE CASCADE, reviewed_at INTEGER NOT NULL, rating TEXT NOT NULL, duration_ms INTEGER NOT NULL, answer_mode TEXT NOT NULL DEFAULT 'reveal')`,
   // v5: easily confused passages with the learner's memory aid (not exported to Anki)
   `CREATE TABLE IF NOT EXISTS similar_pair (id TEXT PRIMARY KEY, segment_a_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, segment_b_id TEXT NOT NULL REFERENCES segment(id) ON DELETE CASCADE, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
@@ -63,6 +63,8 @@ export async function initSchema(db: SqlDriver): Promise<void> {
   // v3: card.help_since (a resting stage brought back as help)
   const cardColumns = await db.all<{ name: string }>("PRAGMA table_info(card)");
   if (!cardColumns.some((c) => c.name === "help_since")) migrations.push(st("ALTER TABLE card ADD COLUMN help_since INTEGER"));
+  // v12: card.reset_at (the collection was reset to start over)
+  if (!cardColumns.some((c) => c.name === "reset_at")) migrations.push(st("ALTER TABLE card ADD COLUMN reset_at INTEGER"));
   // v4: review.answer_mode (all earlier reviews were "uncover and rate")
   const reviewColumns = await db.all<{ name: string }>("PRAGMA table_info(review)");
   if (!reviewColumns.some((c) => c.name === "answer_mode")) migrations.push(st("ALTER TABLE review ADD COLUMN answer_mode TEXT NOT NULL DEFAULT 'reveal'"));
@@ -99,7 +101,7 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   }));
   snap.cards = cards.map((r) => ({
     id: String(r.id), segmentId: String(r.segment_id), stage: num(r.stage) as Card["stage"], ankiCardId: num(r.anki_card_id),
-    unlockedAt: optNum(r.unlocked_at), retiredAt: optNum(r.retired_at), helpSince: optNum(r.help_since),
+    unlockedAt: optNum(r.unlocked_at), retiredAt: optNum(r.retired_at), helpSince: optNum(r.help_since), resetAt: optNum(r.reset_at),
   }));
   snap.reviews = reviews.map((r) => ({
     id: String(r.id), cardId: String(r.card_id), reviewedAt: num(r.reviewed_at), rating: r.rating === "again" ? "again" : "good",
@@ -146,10 +148,10 @@ function collectionStatements(created: CreatedCollection): Statement[] {
 // old row first, and ON DELETE CASCADE would take the card's reviews with it.
 const cardStatements = (cards: Card[]) =>
   cards.flatMap((k) => {
-    const values = [k.segmentId, k.stage, k.ankiCardId, k.unlockedAt, k.retiredAt, k.helpSince ?? null];
+    const values = [k.segmentId, k.stage, k.ankiCardId, k.unlockedAt, k.retiredAt, k.helpSince ?? null, k.resetAt ?? null];
     return [
-      st("UPDATE card SET segment_id = ?, stage = ?, anki_card_id = ?, unlocked_at = ?, retired_at = ?, help_since = ? WHERE id = ?", [...values, k.id]),
-      st("INSERT OR IGNORE INTO card (id, segment_id, stage, anki_card_id, unlocked_at, retired_at, help_since) VALUES (?, ?, ?, ?, ?, ?, ?)", [k.id, ...values]),
+      st("UPDATE card SET segment_id = ?, stage = ?, anki_card_id = ?, unlocked_at = ?, retired_at = ?, help_since = ?, reset_at = ? WHERE id = ?", [...values, k.id]),
+      st("INSERT OR IGNORE INTO card (id, segment_id, stage, anki_card_id, unlocked_at, retired_at, help_since, reset_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [k.id, ...values]),
     ];
   });
 const reviewStatement = (r: Review) =>

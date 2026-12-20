@@ -3,7 +3,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyReview, collectChanges, makeBackup, parseBackup, restoreBackup, createCollection, DEFAULT_SETTINGS, deleteCollection, disableSync, enableSync, initSchema, loadSettings, loadSnapshot, loadSyncState,
-  encodeSyncRequest, pendingChanges, runSync, SAMPLES, saveCollection, saveReview, saveSettings, saveSimilarPair, saveUndo, sqlJsDriver, wipeLearningData,
+  encodeSyncRequest, pendingChanges, resetCollection, runSync, saveCards, SAMPLES, saveCollection, saveReview, saveSettings, saveSimilarPair, saveUndo, sqlJsDriver, wipeLearningData,
   type SqlDriver, type SyncChange, type SyncRequest, type SyncResponse,
 } from "../src";
 
@@ -169,6 +169,31 @@ describe("sync", () => {
     await runSync(a, server.send);
     await runSync(b, server.send);
     expect((await loadSnapshot(b)).reviews).toHaveLength(0);
+  });
+
+  it("a reset travels, and a card row from an older app (fewer columns) does not clear it", async () => {
+    const server = fakeServer();
+    const a = await device();
+    const b = await device();
+    await enableSync(a, "u1", false);
+    await enableSync(b, "u1", false);
+    const created = createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses }, 1_000);
+    await saveCollection(a, created);
+    await learn(a, 2, 2_000);
+    await runSync(a, server.send);
+    await runSync(b, server.send);
+    const snap = await loadSnapshot(a);
+    await saveCards(a, resetCollection(snap, created.collection.id, 50_000));
+    await runSync(a, server.send);
+    await runSync(b, server.send);
+    expect((await loadSnapshot(b)).cards.every((k) => k.resetAt === 50_000)).toBe(true);
+    // an older app sends the card without reset_at (one value fewer)
+    const card = server.rows.get(`card/${created.cards[0]!.id}`)!;
+    await server.send({ cursor: 1e9, changes: [{ t: "card", i: card.i, m: card.m + 1, d: card.d!.slice(0, -1), s: card.s }] } as SyncRequest);
+    await runSync(b, server.send);
+    const after = (await loadSnapshot(b)).cards.find((k) => k.id === card.i)!;
+    expect(after.resetAt).toBe(50_000);
+    expect((await loadSnapshot(b)).reviews).toHaveLength(2);
   });
 
   it("the newest change wins; a change made meanwhile is not overwritten", async () => {

@@ -157,6 +157,13 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
     return st.active && st.due >= tomorrow ? card : null;
   };
 
+  const reset = async () => {
+    if (window.confirm(t("resetConfirm", { title: collection.title }))) {
+      await actions.resetCollection(collectionId);
+      showToast(t("resetDone", { title: collection.title }));
+    }
+  };
+
   const remove = async () => {
     if (window.confirm(t("deleteConfirm", { title: collection.title }))) {
       await actions.deleteCollection(collectionId);
@@ -176,15 +183,12 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
         <h1 style={{ fontSize: "1.7rem" }}>{collection.title}</h1>
         <span className="small muted">{collection.translation ?? t("customText")}</span>
       </div>
-      <div className="grid2">
+      <div className="grid3">
         <button className="btn primary" onClick={() => go(`study/${collectionId}`)} disabled={progress.dueToday === 0}>{t("learn")}</button>
         <button className="btn soft" onClick={() => go(`recite/${collectionId}`)}>{t("recite")}</button>
+        <button className="btn soft" onClick={() => go(`partner/${collectionId}`)}>{t("partnerButton")}</button>
       </div>
       <div className="list">
-        <a className="list-row" href={`#/partner/${collectionId}`}>
-          {t("partnerButton")}
-          <Icon name="chevron" size={18} />
-        </a>
         {toMemorize > 1 && (
           <a className="list-row" href={`#/memorize/${collectionId}`}>
             {t("memorizeButton")}
@@ -208,8 +212,11 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
             <Stepper label={t("reciteLines")} value={reciteLinesOf(collection)} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={(n) => void actions.setReciteLines(collectionId, n)} />
           </div>
         )}
+        <button className="list-row" onClick={() => void reset()}>
+          {t("resetButton")}
+          <Icon name="undo" size={18} />
+        </button>
       </div>
-      {segments.length > 1 && <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesCollectionHint")}</span>}
       <div className="list">
         {progress.verses.map((v) => {
           const weak = transitions.get(v.verseNumber);

@@ -239,10 +239,26 @@ export function progressHistory(
     if (d === undefined) dayOf.set(q, (d = dayStart(ts, settings.dayStartHour)));
     return d;
   };
+  // The reference card waits for a day on which no chunk of its collection is studied or
+  // due (see buildQueue); until then it is not offered, so it does not count as due.
+  const collectionOfSegment = new Map(snapshot.segments.map((s) => [s.id, s.collectionId]));
+  const cardById = new Map(snapshot.cards.map((c) => [c.id, c]));
+  const busy = new Map<string, Set<number>>();
+  const markBusy = (card: Card | undefined, i: number) => {
+    if (!card || isReferenceCard(card)) return;
+    const col = collectionOfSegment.get(card.segmentId);
+    if (col === undefined) return;
+    const set = busy.get(col);
+    if (set) set.add(i);
+    else busy.set(col, new Set([i]));
+  };
   for (const r of snapshot.reviews) {
     if (r.reviewedAt > now) continue;
     const i = index.get(learningDay(r.reviewedAt));
-    if (i !== undefined) days[i]!.reviews++;
+    if (i !== undefined) {
+      days[i]!.reviews++;
+      markBusy(cardById.get(r.cardId), i);
+    }
     if (r.reviewedAt >= from) {
       reviews++;
       if (r.rating === "good") good++;
@@ -251,8 +267,12 @@ export function progressHistory(
   }
 
   // due / complete: walk each waiting stretch over the days it touches
+  // (chunks first: they decide which days their collection is busy)
   const first = starts[0] ?? today;
-  for (const h of histories.values()) {
+  const ordered = [...histories.values()].sort((a, b) => Number(isReferenceCard(a.card)) - Number(isReferenceCard(b.card)));
+  for (const h of ordered) {
+    const reference = isReferenceCard(h.card);
+    const busyDays = reference ? busy.get(collectionOfSegment.get(h.card.segmentId) ?? "") : undefined;
     for (const w of h.waiting) {
       if (w.until <= first || w.from > now) continue;
       for (let i = Math.max(0, index.get(dayStart(Math.max(w.from, first), settings.dayStartHour)) ?? 0); i < days.length; i++) {
@@ -260,6 +280,8 @@ export function progressHistory(
         const end = i === days.length - 1 ? now : nextDayStart(day.start, settings.dayStartHour);
         if (w.from >= end) break;
         if (w.until <= day.start) break;
+        if (busyDays?.has(i)) continue;
+        if (!reference) markBusy(h.card, i);
         day.due = true;
         if (w.until > end) day.complete = false;
       }

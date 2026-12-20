@@ -6,7 +6,7 @@ import { remindersSupported, requestReminderPermission } from "../reminders";
 import { ProfilesSection } from "./Profiles";
 import { shareFile } from "../share";
 import { Icon, Stepper, Switch, Toast, useToast } from "../ui";
-import { AccountCard } from "./Account";
+import { AccountCard, host } from "./Account";
 import { AnkiImportSheet } from "./AnkiImportSheet";
 import { DeveloperSwitch } from "./Unlock";
 import { useUnlock } from "../unlock";
@@ -400,7 +400,7 @@ export function SettingsScreen() {
 
       <div className="row small muted" style={{ justifyContent: "center", gap: 8 }}>
         <Icon name="lock" size={16} />
-        {account.session ? t("privacySignedIn") : t("privacy")}
+        {account.session ? t("privacySignedIn", { server: host(account.server) }) : t("privacy")}
       </div>
       <a className="small center" href="#/privacy" style={{ marginTop: -8 }}>{t("privLink")}</a>
       {dbKind === "native" && <span className="tiny muted center" style={{ marginTop: -10 }}>{t("storageNative")}</span>}

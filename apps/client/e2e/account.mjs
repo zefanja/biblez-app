@@ -150,7 +150,7 @@ try {
   await page.getByRole("button", { name: "Konto einrichten" }).click();
   await page.getByText("Angemeldet als Lena Müller").first().waitFor();
   await card().getByText(`@lena · localhost:${apiPort}`).waitFor();
-  await page.getByText(/Deine Lerndaten werden mit dem Server deiner Gemeinde abgeglichen/).waitFor();
+  await page.getByText(/Deine Lerndaten werden mit dem BibleZ-Server \S+ abgeglichen/).waitFor();
   await card().getByTestId("sync-status").getByText(/^Abgeglichen: /).waitFor();
   if (shots) await card().screenshot({ path: `${shots}/a3-signed-in.png` });
   step("account set up in the app with the one-time code (cross-origin, bearer token); data uploaded");

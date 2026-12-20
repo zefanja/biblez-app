@@ -32,7 +32,8 @@ function errorText(t: T, e: unknown): string {
   }
 }
 
-function host(server: string): string {
+/** The server's host name, as the account settings show it. */
+export function host(server: string): string {
   try {
     return new URL(server).host;
   } catch {

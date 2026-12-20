@@ -168,10 +168,6 @@ export function Partner({ collectionId }: { collectionId: string }) {
           </div>
         ))}
       </div>
-      <div className="tip">
-        <Icon name="info" size={20} />
-        <span>{t("partnerDevice")}</span>
-      </div>
       <div className="grow" />
       <button className="btn primary lg" onClick={finish}>{t("partnerDone", { a: nAgain, g: shown.length - nAgain })}</button>
     </>

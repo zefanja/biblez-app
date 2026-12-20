@@ -176,15 +176,12 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
         <h1 style={{ fontSize: "1.7rem" }}>{collection.title}</h1>
         <span className="small muted">{collection.translation ?? t("customText")}</span>
       </div>
-      <div className="grid2">
+      <div className="grid3">
         <button className="btn primary" onClick={() => go(`study/${collectionId}`)} disabled={progress.dueToday === 0}>{t("learn")}</button>
         <button className="btn soft" onClick={() => go(`recite/${collectionId}`)}>{t("recite")}</button>
+        <button className="btn soft" onClick={() => go(`partner/${collectionId}`)}>{t("partnerButton")}</button>
       </div>
       <div className="list">
-        <a className="list-row" href={`#/partner/${collectionId}`}>
-          {t("partnerButton")}
-          <Icon name="chevron" size={18} />
-        </a>
         {toMemorize > 1 && (
           <a className="list-row" href={`#/memorize/${collectionId}`}>
             {t("memorizeButton")}
@@ -209,7 +206,6 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
           </div>
         )}
       </div>
-      {segments.length > 1 && <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesCollectionHint")}</span>}
       <div className="list">
         {progress.verses.map((v) => {
           const weak = transitions.get(v.verseNumber);

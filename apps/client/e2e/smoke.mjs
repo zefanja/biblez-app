@@ -234,7 +234,7 @@ try {
   // Longer texts: listen (partner), memorize and chain, similar passages
   await page.goto(`${base}/#/verses`);
   await page.getByRole("link", { name: /^Psalm 23 & mehr/ }).click();
-  await page.getByRole("link", { name: "Abhören" }).click();
+  await page.getByRole("button", { name: "Abhören" }).click();
   await page.getByText("Du hörst ab").waitFor();
   const marks = page.locator("button.mark");
   const markCount = await marks.count();

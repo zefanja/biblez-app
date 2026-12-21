@@ -3,7 +3,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyReview, collectChanges, makeBackup, parseBackup, restoreBackup, createCollection, DEFAULT_SETTINGS, deleteCollection, disableSync, enableSync, initSchema, loadSettings, loadSnapshot, loadSyncState,
-  encodeSyncRequest, pendingChanges, resetCollection, runSync, saveCards, SAMPLES, saveCollection, saveReview, saveSettings, saveSimilarPair, saveUndo, sqlJsDriver, wipeLearningData,
+  encodeSyncRequest, pendingChanges, resetCollection, runSync, saveCards, SAMPLES, saveCollection, saveReview, saveSettings, saveSimilarPair, saveUndo, saveSplit, segmentsOf, splitSegment, sqlJsDriver, wipeLearningData,
   type SqlDriver, type SyncChange, type SyncRequest, type SyncResponse,
 } from "../src";
 
@@ -61,6 +61,31 @@ describe("sync", () => {
     await saveCollection(db, createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses }));
     expect(await pendingChanges(db)).toBe(0);
     expect(await loadSyncState(db)).toBeNull();
+  });
+
+  it("a split chunk travels: the new chunk, its cards and the moved chunks", async () => {
+    const server = fakeServer();
+    const a = await device();
+    const b = await device();
+    const psalm = createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses });
+    await saveCollection(a, psalm);
+    await learn(a, 3, Date.UTC(2026, 11, 1));
+    await enableSync(a, "u1", true);
+    await runSync(a, server.send);
+    await enableSync(b, "u1", false);
+    await runSync(b, server.send);
+
+    const snap = await loadSnapshot(a);
+    const seg = segmentsOf(snap, psalm.collection.id).find((x) => x.text.split(" ").length > 1)!;
+    const r = splitSegment(snap, seg.id, 1, Date.UTC(2026, 11, 2))!;
+    await saveSplit(a, r.segments, r.cards);
+    const out = await collectChanges(a);
+    expect(out.changes.filter((c) => c.t === "segment")).toHaveLength(r.segments.length);
+    expect(out.changes.filter((c) => c.t === "card")).toHaveLength(3);
+    await runSync(a, server.send);
+    expect((await runSync(b, server.send)).received).toBe(out.changes.length);
+    expect(segmentsOf(await loadSnapshot(b), psalm.collection.id)).toEqual(segmentsOf(await loadSnapshot(a), psalm.collection.id));
+    expect(await state(b)).toEqual(await state(a));
   });
 
   it("two devices end up with the same data; only changes travel", async () => {

@@ -7,7 +7,7 @@ import {
   type CollectionOrder,
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
-  saveReview, saveSettings, changeSettings, optimizeFsrs, resetCollection, scheduledReviews, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
+  saveReview, saveSettings, changeSettings, optimizeFsrs, resetCollection, saveSplit, scheduledReviews, splitSegment, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import type { RemoteImpulses } from "./impulses";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
@@ -362,6 +362,21 @@ export const actions = {
       throw e;
     }
     emit({ snapshot });
+  },
+
+  /** Splits a chunk before word `wordIndex` (both parts keep the stage). False if nothing to split. */
+  async splitSegment(segmentId: string, wordIndex: number): Promise<boolean> {
+    const snapshot = cloneSnapshot(state.snapshot);
+    const result = splitSegment(snapshot, segmentId, wordIndex, Date.now());
+    if (!result) return false;
+    try {
+      await saveSplit(db(), result.segments, result.cards);
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+    emit({ snapshot });
+    return true;
   },
 
   async deleteCollection(id: string) {

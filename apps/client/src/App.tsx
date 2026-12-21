@@ -10,6 +10,7 @@ import { Partner } from "./screens/Partner";
 import { Progress } from "./screens/Progress";
 import { Recite } from "./screens/Recite";
 import { Similar } from "./screens/Similar";
+import { Split } from "./screens/Split";
 import { PrivacyScreen } from "./screens/Privacy";
 import { ProfilePicker } from "./screens/Profiles";
 import { SettingsScreen } from "./screens/Settings";
@@ -208,6 +209,10 @@ export function App() {
       break;
     case "similar":
       content = <Similar collectionId={arg ?? ""} />;
+      section = "verses";
+      break;
+    case "split":
+      content = <Split collectionId={arg ?? ""} />;
       section = "verses";
       break;
     case "add":

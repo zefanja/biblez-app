@@ -248,7 +248,7 @@ try {
   await page.getByRole("button", { name: /^Vor „/ }).first().click();
   await page.getByText(/^Geteilt\. „.+“ ist jetzt ein eigener Abschnitt\.$/).waitFor();
   if ((await chunkBoxes.count()) !== chunksBefore + 1) throw new Error("chunk not split");
-  await page.reload();
+  await reload();
   await chunkBoxes.first().waitFor();
   if ((await chunkBoxes.count()) !== chunksBefore + 1) throw new Error("split chunk not persisted after reload");
   step("split a chunk after the fact");

@@ -238,6 +238,21 @@ try {
   await page.getByText("Zurückgesetzt. Du lernst „Johannes 3,16“ jetzt von vorne.").waitFor();
   step("collection reset");
 
+  // split a chunk after the fact: one chunk more, kept after a reload
+  await page.getByRole("link", { name: "Abschnitte teilen" }).click();
+  const chunkBoxes = page.locator(".chunk-box");
+  await chunkBoxes.first().waitFor();
+  const chunksBefore = await chunkBoxes.count();
+  const longChunk = page.locator(".chunk-main").filter({ hasText: /\S+\s+\S+/ }).first();
+  await longChunk.click();
+  await page.getByRole("button", { name: /^Vor „/ }).first().click();
+  await page.getByText(/^Geteilt\. „.+“ ist jetzt ein eigener Abschnitt\.$/).waitFor();
+  if ((await chunkBoxes.count()) !== chunksBefore + 1) throw new Error("chunk not split");
+  await reload();
+  await chunkBoxes.first().waitFor();
+  if ((await chunkBoxes.count()) !== chunksBefore + 1) throw new Error("split chunk not persisted after reload");
+  step("split a chunk after the fact");
+
   // Longer texts: listen (partner), memorize and chain, similar passages
   await page.goto(`${base}/#/verses`);
   await page.getByRole("link", { name: /^Psalm 23 & mehr/ }).click();

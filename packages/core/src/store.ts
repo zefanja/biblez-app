@@ -81,7 +81,7 @@ export async function loadSnapshot(db: SqlDriver): Promise<Snapshot> {
   const snap = emptySnapshot();
   const [collections, segments, cards, reviews, pairs, notetypes] = await Promise.all([
     db.all<Row>("SELECT * FROM collection ORDER BY created_at"),
-    db.all<Row>("SELECT * FROM segment ORDER BY collection_id, position"),
+    db.all<Row>("SELECT * FROM segment ORDER BY collection_id, position, id"),
     db.all<Row>("SELECT * FROM card"),
     db.all<Row>("SELECT * FROM review WHERE id NOT IN (SELECT review_id FROM review_undo) ORDER BY reviewed_at"),
     db.all<Row>("SELECT * FROM similar_pair ORDER BY created_at"),
@@ -184,6 +184,21 @@ export async function saveReciteLines(db: SqlDriver, collectionId: string, lines
 /** Moves a collection into a group or out of it (UPDATE only, see saveReciteLines). */
 export async function saveCollectionGroup(db: SqlDriver, collectionId: string, group: string | null): Promise<void> {
   await db.batch([st("UPDATE collection SET grp = ? WHERE id = ?", [group, collectionId])]);
+}
+
+// Update, then insert if missing (segments are referenced with ON DELETE CASCADE).
+const segmentStatements = (segments: readonly Segment[]): Statement[] =>
+  segments.flatMap((s) => {
+    const values = [s.collectionId, s.position, s.verseNumber, s.part, s.text, s.ankiNoteId, s.ankiGuid];
+    return [
+      st("UPDATE segment SET collection_id = ?, position = ?, verse_number = ?, part = ?, text = ?, anki_note_id = ?, anki_guid = ? WHERE id = ?", [...values, s.id]),
+      st("INSERT OR IGNORE INTO segment (collection_id, position, verse_number, part, text, anki_note_id, anki_guid, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [...values, s.id]),
+    ];
+  });
+
+/** Stores a split chunk (see splitSegment): changed and new chunks with the new cards, atomically. */
+export async function saveSplit(db: SqlDriver, segments: readonly Segment[], cards: Card[]): Promise<void> {
+  await db.batch([...segmentStatements(segments), ...cardStatements(cards)]);
 }
 
 export async function saveCards(db: SqlDriver, cards: Card[]): Promise<void> {

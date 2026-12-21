@@ -399,6 +399,18 @@ es wird nichts zusätzlich gespeichert.
 Ein Tag gilt als erledigt, wenn am Ende des Lerntags nichts Fälliges übrig
 war; neue Abschnitte zählen nicht als fällig.
 
+## Abschnitte nachträglich teilen
+
+Sammlung → „Abschnitte teilen“ (`splitSegment` in `packages/core/src/engine.ts`): Der
+erste Teil behält Zeile, Karten, Verlauf und Anki-IDs, nur sein Text wird kürzer. Der
+zweite Teil ist ein neuer Abschnitt (neue Anki-Notiz) auf derselben Stufe: niedrigere
+Stufen ruhen, die aktuelle beginnt als neue Karte, höhere bleiben gesperrt. Spätere
+Abschnitte rücken eine Position weiter; die Buchstaben des Verses werden neu vergeben,
+wenn sie a, b, c … lauten (Importe können allen Abschnitten dieselbe Versnummer geben).
+Verbinden gibt es bewusst nicht: Es würde den Verlauf eines Abschnitts wegwerfen. Gleiche
+Positionen (zwei Geräte teilen gleichzeitig) sortiert `segmentsOf` nach id; das nächste
+Teilen nummeriert die Sammlung wieder lückenlos.
+
 ## Import aus Anki
 
 Einstellungen → „Aus Anki importieren“ liest ein Anki-Stapelpaket (`.apkg`, auch

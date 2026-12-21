@@ -41,7 +41,10 @@ export function reciteWindow(segments: Segment[], index: number, lines: number):
 }
 
 export function segmentsOf(snapshot: Snapshot, collectionId: string): Segment[] {
-  return snapshot.segments.filter((s) => s.collectionId === collectionId).sort((a, b) => a.position - b.position);
+  // equal positions (chunks split on two devices at once): a fixed order by id
+  return snapshot.segments
+    .filter((s) => s.collectionId === collectionId)
+    .sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 export function segmentReference(collection: Collection, segment: Segment, segmentCount: number): string {

@@ -212,6 +212,10 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
             <Stepper label={t("reciteLines")} value={reciteLinesOf(collection)} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={(n) => void actions.setReciteLines(collectionId, n)} />
           </div>
         )}
+        <a className="list-row" href={`#/split/${collectionId}`}>
+          {t("splitButton")}
+          <Icon name="chevron" size={18} />
+        </a>
         <button className="list-row" onClick={() => void reset()}>
           {t("resetButton")}
           <Icon name="undo" size={18} />

@@ -395,6 +395,88 @@ export function resetCollection(snapshot: Snapshot, collectionId: string, now: n
   return cards;
 }
 
+export interface SplitResult {
+  /** The new chunk (second part). */
+  segment: Segment;
+  /** Every chunk that changed or is new (text, position, part): to be stored. */
+  segments: Segment[];
+  /** The new chunk's stage cards. */
+  cards: Card[];
+}
+
+/**
+ * Splits a chunk after the fact before word `wordIndex`. The first part keeps the
+ * chunk with its cards, history and Anki ids (only its text shrinks). The second part
+ * is a new chunk – a new Anki note – on the same stage: its cards mirror the first
+ * part's (lower stages rest, the current one starts as a new card, higher ones stay
+ * locked), without history. Later chunks move down one position; the verse's parts are
+ * lettered anew if they read a, b, c, …. Returns null if there is nothing to split.
+ */
+export function splitSegment(snapshot: Snapshot, segmentId: string, wordIndex: number, now: number = Date.now()): SplitResult | null {
+  const seg = snapshot.segments.find((s) => s.id === segmentId);
+  if (!seg) return null;
+  // cut at the word's start, so line breaks and spacing inside each part stay as they were
+  const starts = [...seg.text.matchAll(/\S+/g)].map((m) => m.index);
+  if (wordIndex <= 0 || wordIndex >= starts.length) return null;
+  const cut = starts[wordIndex]!;
+  // the collection's chunks in order; equal positions (two devices splitting at the same
+  // time) are put in a fixed order by id and numbered anew below
+  const ordered = snapshot.segments
+    .filter((s) => s.collectionId === seg.collectionId)
+    .sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const at = ordered.indexOf(seg);
+  // the verse's parts (the run of chunks with its number around this one): lettered anew
+  // only if they read a, b, c, … – imports can give every chunk the same number and part
+  let first = at;
+  while (first > 0 && ordered[first - 1]!.verseNumber === seg.verseNumber) first--;
+  let last = at;
+  while (last < ordered.length - 1 && ordered[last + 1]!.verseNumber === seg.verseNumber) last++;
+  const run = ordered.slice(first, last + 1);
+  const lettered = run.every((s, i) => s.part === PART_LETTERS[i % 26]);
+  const segment: Segment = {
+    id: uid(now),
+    collectionId: seg.collectionId,
+    position: 0,
+    verseNumber: seg.verseNumber,
+    part: PART_LETTERS[Math.min(25, PART_LETTERS.indexOf(seg.part) + 1)] ?? "b",
+    text: seg.text.slice(cut),
+    ankiNoteId: nextAnkiId(now),
+    ankiGuid: ankiGuid(),
+  };
+  seg.text = seg.text.slice(0, cut).trimEnd();
+  const changed = new Set<Segment>([seg, segment]);
+  ordered.splice(at + 1, 0, segment);
+  snapshot.segments.push(segment);
+  ordered.forEach((s, i) => {
+    if (s !== segment && s.position === i) return;
+    s.position = i;
+    changed.add(s);
+  });
+  if (lettered) {
+    ordered.slice(first, last + 2).forEach((s, i) => {
+      const part = PART_LETTERS[i % 26]!;
+      if (s.part === part) return;
+      s.part = part;
+      changed.add(s);
+    });
+  }
+  const cards = cardsOfSegment(snapshot, seg.id)
+    .filter((c) => !isReferenceCard(c))
+    .map((c): Card => ({
+      id: uid(now),
+      segmentId: segment.id,
+      stage: c.stage,
+      ankiCardId: nextAnkiId(now),
+      unlockedAt: c.unlockedAt === null ? null : Math.max(c.unlockedAt, now),
+      // a stage brought back as help rests: the new chunk has no history to help with
+      retiredAt: c.retiredAt === null && c.helpSince == null ? null : now,
+      helpSince: null,
+      resetAt: null,
+    }));
+  snapshot.cards.push(...cards);
+  return { segment, segments: [...changed], cards };
+}
+
 /**
  * After two "again" in a row on stage 2 or 3, the app offers to bring back
  * the previous stage as help. Returns that resting card, if any.
@@ -633,7 +715,7 @@ export function collectionProgress(
 ): CollectionProgress {
   const collection = snapshot.collections.find((c) => c.id === collectionId);
   if (!collection) throw new Error(`unknown collection ${collectionId}`);
-  const segments = snapshot.segments.filter((s) => s.collectionId === collectionId).sort((a, b) => a.position - b.position);
+  const segments = snapshot.segments.filter((s) => s.collectionId === collectionId).sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const tomorrow = nextDayStart(now, settings.dayStartHour);
   const byVerse = new Map<string, Segment[]>();
   for (const s of segments) byVerse.set(s.verseNumber, [...(byVerse.get(s.verseNumber) ?? []), s]);

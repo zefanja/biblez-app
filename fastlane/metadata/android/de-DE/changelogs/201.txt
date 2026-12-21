@@ -1,0 +1,1 @@
+Abschnitte lassen sich jetzt auch nachträglich teilen: in der Sammlung unter „Abschnitte teilen“. Beide Teile behalten ihre Stufe. Behoben: „Fällige Tage erledigt“ zeigte oft 0, und die Vorschau auf „Heute“ zählte noch Karten, obwohl alles geschafft war. Grund war die Karte „Text → Stelle“, die auf einen freien Tag wartet.

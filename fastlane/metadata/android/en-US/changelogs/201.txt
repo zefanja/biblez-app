@@ -1,0 +1,1 @@
+You can now split chunks after the fact: in a collection under “Split chunks”. Both parts keep their stage. Fixed: “Due days completed” often showed 0, and the forecast on Today still counted cards after everything was done. The cause was the “text → reference” card waiting for a free day.

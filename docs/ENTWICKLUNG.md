@@ -407,7 +407,10 @@ zweite Teil ist ein neuer Abschnitt (neue Anki-Notiz) auf derselben Stufe: niedr
 Stufen ruhen, die aktuelle beginnt als neue Karte, höhere bleiben gesperrt. Spätere
 Abschnitte rücken eine Position weiter; die Buchstaben des Verses werden neu vergeben,
 wenn sie a, b, c … lauten (Importe können allen Abschnitten dieselbe Versnummer geben).
-Verbinden gibt es bewusst nicht: Es würde den Verlauf eines Abschnitts wegwerfen. Gleiche
+Teilungen auf dem Bildschirm lassen sich zurücknehmen (`undoSplit`, die letzte zuerst),
+solange der neue Abschnitt keinen Verlauf und keine ähnliche Stelle hat; die Löschungen
+gehen an den Sync, weil der Server Kind-Zeilen nur mit ihrer Sammlung löscht. Sonst gibt
+es kein Verbinden: Es würde den Verlauf eines Abschnitts wegwerfen. Gleiche
 Positionen (zwei Geräte teilen gleichzeitig) sortiert `segmentsOf` nach id; das nächste
 Teilen nummeriert die Sammlung wieder lückenlos.
 

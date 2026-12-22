@@ -162,6 +162,9 @@ h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 
 .study-card { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; display: flex; flex-direction: column; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 24px; }
 .context { color: var(--context); border-left: 3px solid var(--line); padding-left: 14px; }
+/* verse numbers in the context, like a printed Bible (a verse continued from before: muted) */
+.verse-num { font-family: "Figtree", system-ui, sans-serif; font-size: 0.55em; font-weight: 700; line-height: 0; color: var(--accent); margin-right: 0.2em; font-variant-numeric: tabular-nums; }
+.verse-num.continued { color: var(--muted); }
 .cue { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .cue::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }

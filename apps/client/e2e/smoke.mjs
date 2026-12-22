@@ -243,7 +243,7 @@ try {
   const chunkBoxes = page.locator(".chunk-box");
   await chunkBoxes.first().waitFor();
   const chunksBefore = await chunkBoxes.count();
-  const longChunk = page.locator(".chunk-main").filter({ hasText: /\S+\s+\S+/ }).first();
+  const longChunk = page.locator(".chunk-main").filter({ hasText: /\d+ Wörter$/ }).first();
   await longChunk.click();
   await page.getByRole("button", { name: /^Vor „/ }).first().click();
   await page.getByText(/^Geteilt\. „.+“ ist jetzt ein eigener Abschnitt\.$/).waitFor();
@@ -252,6 +252,18 @@ try {
   await chunkBoxes.first().waitFor();
   if ((await chunkBoxes.count()) !== chunksBefore + 1) throw new Error("split chunk not persisted after reload");
   step("split a chunk after the fact");
+  // and taken back: one split more, then undo → as before
+  await longChunk.click();
+  await page.getByRole("button", { name: /^Vor „/ }).first().click();
+  await page.getByText(/^Geteilt\./).last().waitFor();
+  if ((await chunkBoxes.count()) !== chunksBefore + 2) throw new Error("second split missing");
+  await page.getByRole("button", { name: "Teilen rückgängig machen" }).click();
+  await page.getByText("Rückgängig gemacht. Der Abschnitt ist wieder ganz.").waitFor();
+  if ((await chunkBoxes.count()) !== chunksBefore + 1) throw new Error("split not undone");
+  await reload();
+  await chunkBoxes.first().waitFor();
+  if ((await chunkBoxes.count()) !== chunksBefore + 1) throw new Error("undo not persisted after reload");
+  step("undo a split");
 
   // Longer texts: listen (partner), memorize and chain, similar passages
   await page.goto(`${base}/#/verses`);

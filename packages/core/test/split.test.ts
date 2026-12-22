@@ -5,7 +5,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyReview, buildQueue, cardsOfSegment, collectionProgress, createCollection, emptySnapshot, exportApkg, importAnkiPackage, initSchema,
-  isReferenceCard, loadSnapshot, reactivate, referenceCardOf, referenceReady, cardsOfCollection, DEFAULT_SETTINGS, saveCollection, saveReview, saveSplit, segmentsOf, splitSegment, sqlJsDriver, SAMPLES, type Snapshot,
+  isReferenceCard, loadSnapshot, reactivate, referenceCardOf, referenceReady, cardsOfCollection, DEFAULT_SETTINGS, createSimilarPair, saveUndo, saveCollection, saveReview, saveSplit, saveUndoSplit, segmentsOf, splitSegment, undoSplit, sqlJsDriver, SAMPLES, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -229,6 +229,82 @@ describe("splitSegment", () => {
     splitSegment(snap, snap.segments.find((s) => words(s.text) > 1)!.id, 1, T0 + 11 * DAY);
     const existingGuids = new Set([...snap.segments.map((s) => s.ankiGuid), ...snap.collections.map((c) => c.ankiRefGuid ?? "")]);
     expect(() => importAnkiPackage(SQL, old, { now: T0 + 12 * DAY, existingGuids })).toThrow("nothing_new");
+  });
+
+  it("undo gives back exactly what was there, the last split first", () => {
+    const snap = setup();
+    study(snap, T0, 20);
+    const col = snap.collections[0]!.id;
+    const segsBefore = structuredClone(segmentsOf(snap, col));
+    const cardsBefore = structuredClone(snap.cards);
+    const a = splitSegment(snap, segmentsOf(snap, col).find((s) => words(s.text) > 2)!.id, 1, T0 + 21 * DAY)!;
+    const b = splitSegment(snap, a.segment.id, 1, T0 + 21 * DAY)!;
+    expect(undoSplit(snap, b.undo)).not.toBeNull();
+    expect(undoSplit(snap, a.undo)).not.toBeNull();
+    expect(segmentsOf(snap, col)).toEqual(segsBefore);
+    expect(snap.cards).toEqual(cardsBefore);
+  });
+
+  it("undo is refused once the new chunk was studied", () => {
+    const snap = setup();
+    const r = splitSegment(snap, snap.segments.find((s) => words(s.text) > 1)!.id, 1, T0)!;
+    const card = r.cards.find((c) => c.unlockedAt !== null && c.retiredAt === null)!;
+    applyReview(snap, card.id, "good", T0 + 1000, 1000);
+    const n = snap.segments.length;
+    expect(undoSplit(snap, r.undo)).toBeNull();
+    expect(snap.segments).toHaveLength(n);
+  });
+
+  it("undo is stored: the new chunk and its cards are gone from the database", async () => {
+    const SQL = await initSqlJs();
+    const db = sqlJsDriver(new SQL.Database());
+    await initSchema(db);
+    const c = createCollection({ title: SAMPLES[0]!.title, verses: SAMPLES[0]!.verses }, T0);
+    await saveCollection(db, c);
+    const original = await loadSnapshot(db);
+    const snap = await loadSnapshot(db);
+    const r = splitSegment(snap, segmentsOf(snap, c.collection.id).find((s) => words(s.text) > 2)!.id, 2, T0 + DAY)!;
+    await saveSplit(db, r.segments, r.cards);
+    const u = undoSplit(snap, r.undo)!;
+    await saveUndoSplit(db, u.segments, u.segmentId, u.cardIds);
+    const loaded = await loadSnapshot(db);
+    expect(segmentsOf(loaded, c.collection.id)).toEqual(segmentsOf(original, c.collection.id));
+    expect(loaded.cards.length).toBe(original.cards.length);
+  });
+
+  it("undo is refused while a similar passage points at the new chunk", () => {
+    const snap = setup();
+    const r = splitSegment(snap, snap.segments.find((s) => words(s.text) > 1)!.id, 1, T0)!;
+    snap.similarPairs.push(createSimilarPair(r.segment.id, snap.segments[0]!.id, "", T0));
+    expect(undoSplit(snap, r.undo)).toBeNull();
+  });
+
+  it("undo is refused once the collection's chunks changed since the split", () => {
+    const snap = setup();
+    const col = snap.collections[0]!.id;
+    const r = splitSegment(snap, segmentsOf(snap, col).find((s) => words(s.text) > 2)!.id, 1, T0)!;
+    // e.g. another device split the new chunk again (arrived through sync)
+    splitSegment(snap, r.segment.id, 1, T0 + 1000);
+    expect(undoSplit(snap, r.undo)).toBeNull();
+  });
+
+  it("the database refuses to drop a chunk with a review, also one taken back", async () => {
+    const SQL = await initSqlJs();
+    const db = sqlJsDriver(new SQL.Database());
+    await initSchema(db);
+    const c = createCollection({ title: SAMPLES[0]!.title, verses: SAMPLES[0]!.verses }, T0);
+    await saveCollection(db, c);
+    let snap = await loadSnapshot(db);
+    const r = splitSegment(snap, segmentsOf(snap, c.collection.id).find((s) => words(s.text) > 2)!.id, 1, T0 + 1000)!;
+    await saveSplit(db, r.segments, r.cards);
+    const res = applyReview(snap, r.cards.find((k) => k.unlockedAt !== null && k.retiredAt === null)!.id, "good", T0 + 2000, 1000);
+    await saveReview(db, res.review, res.changedCards);
+    await saveUndo(db, res.review.id, [], T0 + 3000);
+    snap = await loadSnapshot(db); // the answer taken back is hidden here
+    const u = undoSplit(snap, r.undo)!;
+    expect(u).not.toBeNull();
+    expect(await saveUndoSplit(db, u.segments, u.segmentId, u.cardIds)).toBe(false);
+    expect((await loadSnapshot(db)).segments.some((s) => s.id === r.segment.id)).toBe(true);
   });
 });
 

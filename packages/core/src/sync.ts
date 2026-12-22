@@ -349,7 +349,15 @@ function rowStatements(remote: SyncChange[]): Statement[] {
   for (const c of deletions) {
     statements.push(st("DELETE FROM sync_inbox WHERE tbl = ? AND row_id = ?", [c.t, c.i]));
     if (c.t === "collection") statements.push(st("DELETE FROM sync_inbox WHERE s = ?", [c.i]), ...collectionDeleteStatements(c.i));
-    else if (c.t !== "settings") statements.push(st(`DELETE FROM ${c.t} WHERE ${spec(c.t).key} = ?`, [c.t === "anki_notetype" ? Number(c.i) : c.i]));
+    // a chunk or card with a history here is never deleted by another device (a split taken
+    // back there after this device studied the new chunk): reviews are never lost
+    else if (c.t === "card") statements.push(st("DELETE FROM card WHERE id = ? AND NOT EXISTS (SELECT 1 FROM review WHERE card_id = ?)", [c.i, c.i]));
+    else if (c.t === "segment") {
+      statements.push(st(
+        "DELETE FROM segment WHERE id = ? AND NOT EXISTS (SELECT 1 FROM review r JOIN card k ON k.id = r.card_id WHERE k.segment_id = ?) AND NOT EXISTS (SELECT 1 FROM similar_pair WHERE segment_a_id = ? OR segment_b_id = ?)",
+        [c.i, c.i, c.i, c.i],
+      ));
+    } else if (c.t !== "settings") statements.push(st(`DELETE FROM ${c.t} WHERE ${spec(c.t).key} = ?`, [c.t === "anki_notetype" ? Number(c.i) : c.i]));
   }
   return statements;
 }

@@ -1,4 +1,4 @@
-import { segmentsOf, wordCount } from "@biblez/core";
+import { segmentsOf, wordCount, type SplitUndo } from "@biblez/core";
 import { Fragment, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -7,14 +7,17 @@ import { Icon, Toast, useToast } from "../ui";
 
 /**
  * Splits chunks of an existing collection: tap a chunk, then the word the new chunk
- * starts with. Both parts keep the stage (see splitSegment). Joining is not offered:
- * it would throw away one chunk's history.
+ * starts with. Both parts keep the stage (see splitSegment). Splits made here can be
+ * taken back (undoSplit); joining chunks otherwise is not offered: it would throw away
+ * one chunk's history.
  */
 export function Split({ collectionId }: { collectionId: string }) {
   const t = useT();
   const { snapshot } = useApp();
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // splits made on this screen, the last one first to be taken back
+  const [undos, setUndos] = useState<SplitUndo[]>([]);
   const [toast, showToast, hideToast] = useToast();
   const collection = snapshot.collections.find((c) => c.id === collectionId);
   if (!collection) {
@@ -28,8 +31,28 @@ export function Split({ collectionId }: { collectionId: string }) {
     if (busy) return;
     setBusy(true);
     try {
-      if (await actions.splitSegment(segmentId, wordIndex)) showToast(t("splitDone", { text }));
+      const undo = await actions.splitSegment(segmentId, wordIndex);
+      if (undo) {
+        setUndos((u) => [...u, undo]);
+        showToast(t("splitDone", { text }));
+      }
       setSelected(null);
+    } catch {
+      showToast(t("saveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undo = async () => {
+    const last = undos[undos.length - 1];
+    if (!last || busy) return;
+    setBusy(true);
+    try {
+      const done = await actions.undoSplit(last);
+      setUndos((u) => u.slice(0, -1));
+      setSelected(null);
+      showToast(done ? t("splitUndone") : t("splitUndoBlocked"));
     } catch {
       showToast(t("saveFailed"));
     } finally {
@@ -43,6 +66,12 @@ export function Split({ collectionId }: { collectionId: string }) {
         <button className="icon-btn" onClick={() => history.back()} aria-label={t("back")} style={{ marginLeft: -10 }}>
           <Icon name="back" />
         </button>
+        {undos.length > 0 && (
+          <button className="btn ghost" onClick={() => void undo()} disabled={busy} aria-label={t("splitUndo")} title={t("splitUndo")}>
+            <Icon name="undo" size={18} />
+            {t("undo")}
+          </button>
+        )}
       </div>
       <div className="stack" style={{ gap: 6 }}>
         <h1 style={{ fontSize: "1.7rem" }}>{t("splitButton")}</h1>

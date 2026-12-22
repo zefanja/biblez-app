@@ -402,7 +402,19 @@ export interface SplitResult {
   segments: Segment[];
   /** The new chunk's stage cards. */
   cards: Card[];
+  /** What undoSplit needs: the existing chunks that changed, as they were before. */
+  undo: SplitUndo;
 }
+
+export interface SplitUndo {
+  segmentId: string;
+  newSegmentId: string;
+  before: Segment[];
+  /** The collection's chunks right after the split: undo only while they are unchanged. */
+  after: Pick<Segment, "id" | "position" | "part" | "text">[];
+}
+
+const chunkState = (s: Segment) => ({ id: s.id, position: s.position, part: s.part, text: s.text });
 
 /**
  * Splits a chunk after the fact before word `wordIndex`. The first part keeps the
@@ -425,6 +437,7 @@ export function splitSegment(snapshot: Snapshot, segmentId: string, wordIndex: n
     .filter((s) => s.collectionId === seg.collectionId)
     .sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const at = ordered.indexOf(seg);
+  const original = new Map(ordered.map((s) => [s.id, { ...s }]));
   // the verse's parts (the run of chunks with its number around this one): lettered anew
   // only if they read a, b, c, … – imports can give every chunk the same number and part
   let first = at;
@@ -474,7 +487,45 @@ export function splitSegment(snapshot: Snapshot, segmentId: string, wordIndex: n
       resetAt: null,
     }));
   snapshot.cards.push(...cards);
-  return { segment, segments: [...changed], cards };
+  const before = [...changed].filter((s) => s !== segment).map((s) => original.get(s.id)!);
+  return { segment, segments: [...changed], cards, undo: { segmentId: seg.id, newSegmentId: segment.id, before, after: ordered.map(chunkState) } };
+}
+
+export interface UndoSplitResult {
+  /** The chunks given back their text, position and part: to be stored. */
+  segments: Segment[];
+  /** The chunk that goes away, with its cards. */
+  segmentId: string;
+  cardIds: string[];
+}
+
+/**
+ * Takes back a split (the last one first): the first part gets its text back, the other
+ * chunks their position and part, and the new chunk goes away with its cards. Refused
+ * (null) once the new chunk has a history or a similar passage (that would be lost), or
+ * once the collection's chunks changed since the split (e.g. through sync).
+ */
+export function undoSplit(snapshot: Snapshot, undo: SplitUndo): UndoSplitResult | null {
+  const fresh = snapshot.segments.find((s) => s.id === undo.newSegmentId);
+  if (!fresh || !snapshot.segments.some((s) => s.id === undo.segmentId)) return null;
+  const cardIds = new Set(snapshot.cards.filter((c) => c.segmentId === fresh.id).map((c) => c.id));
+  if (snapshot.reviews.some((r) => cardIds.has(r.cardId))) return null;
+  if (snapshot.similarPairs.some((p) => p.segmentAId === fresh.id || p.segmentBId === fresh.id)) return null;
+  const now = snapshot.segments
+    .filter((s) => s.collectionId === fresh.collectionId)
+    .sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map(chunkState);
+  if (JSON.stringify(now) !== JSON.stringify(undo.after)) return null;
+  const restored: Segment[] = [];
+  for (const b of undo.before) {
+    const s = snapshot.segments.find((x) => x.id === b.id);
+    if (!s) continue;
+    Object.assign(s, { position: b.position, part: b.part, text: b.text });
+    restored.push(s);
+  }
+  snapshot.segments.splice(snapshot.segments.indexOf(fresh), 1);
+  for (let i = snapshot.cards.length - 1; i >= 0; i--) if (cardIds.has(snapshot.cards[i]!.id)) snapshot.cards.splice(i, 1);
+  return { segments: restored, segmentId: fresh.id, cardIds: [...cardIds] };
 }
 
 /**

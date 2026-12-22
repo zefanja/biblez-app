@@ -3,7 +3,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyReview, collectChanges, makeBackup, parseBackup, restoreBackup, createCollection, DEFAULT_SETTINGS, deleteCollection, disableSync, enableSync, initSchema, loadSettings, loadSnapshot, loadSyncState,
-  encodeSyncRequest, pendingChanges, resetCollection, runSync, saveCards, SAMPLES, saveCollection, saveReview, saveSettings, saveSimilarPair, saveUndo, saveSplit, segmentsOf, splitSegment, sqlJsDriver, wipeLearningData,
+  encodeSyncRequest, pendingChanges, resetCollection, runSync, saveCards, SAMPLES, saveCollection, saveReview, saveSettings, saveSimilarPair, saveUndo, saveSplit, saveUndoSplit, segmentsOf, splitSegment, undoSplit, sqlJsDriver, wipeLearningData,
   type SqlDriver, type SyncChange, type SyncRequest, type SyncResponse,
 } from "../src";
 
@@ -86,6 +86,47 @@ describe("sync", () => {
     expect((await runSync(b, server.send)).received).toBe(out.changes.length);
     expect(segmentsOf(await loadSnapshot(b), psalm.collection.id)).toEqual(segmentsOf(await loadSnapshot(a), psalm.collection.id));
     expect(await state(b)).toEqual(await state(a));
+
+    // taken back: the deletes travel too, and the server keeps no rows of the new chunk
+    const snapA = await loadSnapshot(a);
+    const u = undoSplit(snapA, r.undo)!;
+    await saveUndoSplit(a, u.segments, u.segmentId, u.cardIds);
+    await runSync(a, server.send);
+    await runSync(b, server.send);
+    expect(await state(b)).toEqual(await state(a));
+    expect(segmentsOf(await loadSnapshot(b), psalm.collection.id).some((x) => x.id === r.segment.id)).toBe(false);
+    const live = [...server.rows.values()].filter((row) => row.d && (row.i === r.segment.id || r.cards.some((k) => k.id === row.i)));
+    expect(live).toHaveLength(0);
+  });
+
+  it("a split taken back on one device never deletes history another device has for the new chunk", async () => {
+    const server = fakeServer();
+    const a = await device();
+    const b = await device();
+    const psalm = createCollection({ title: "Psalm 23", verses: SAMPLES[1]!.verses });
+    await saveCollection(a, psalm);
+    await enableSync(a, "u1", true);
+    await runSync(a, server.send);
+    await enableSync(b, "u1", false);
+    await runSync(b, server.send);
+
+    const snapA = await loadSnapshot(a);
+    const r = splitSegment(snapA, segmentsOf(snapA, psalm.collection.id).find((x) => x.text.split(" ").length > 1)!.id, 1, Date.UTC(2026, 11, 2))!;
+    await saveSplit(a, r.segments, r.cards);
+    await runSync(a, server.send);
+    await runSync(b, server.send);
+    // B studies the new chunk, A takes the split back before it hears of that
+    const snapB = await loadSnapshot(b);
+    const res = applyReview(snapB, r.cards.find((k) => k.unlockedAt !== null && k.retiredAt === null)!.id, "good", Date.UTC(2026, 11, 2, 1), 900);
+    await saveReview(b, res.review, res.changedCards);
+    const u = undoSplit(snapA, r.undo)!;
+    expect(await saveUndoSplit(a, u.segments, u.segmentId, u.cardIds)).toBe(true);
+    await runSync(a, server.send);
+    await runSync(b, server.send);
+    const after = await loadSnapshot(b);
+    expect(after.reviews.some((x) => x.id === res.review.id)).toBe(true);
+    expect(after.cards.some((k) => k.id === res.review.cardId)).toBe(true);
+    expect(after.segments.some((x) => x.id === r.segment.id)).toBe(true);
   });
 
   it("two devices end up with the same data; only changes travel", async () => {

@@ -201,6 +201,23 @@ export async function saveSplit(db: SqlDriver, segments: readonly Segment[], car
   await db.batch([...segmentStatements(segments), ...cardStatements(cards)]);
 }
 
+/**
+ * Stores a split taken back (see undoSplit). The deletes are recorded for sync on purpose:
+ * the server drops child rows only with their collection. Returns false and writes nothing
+ * if a card of the chunk has a review in the database (also one taken back): reviews are
+ * never deleted.
+ */
+export async function saveUndoSplit(db: SqlDriver, segments: readonly Segment[], segmentId: string, cardIds: readonly string[]): Promise<boolean> {
+  const reviewed = await db.all<{ n: number }>("SELECT COUNT(*) AS n FROM review r JOIN card c ON c.id = r.card_id WHERE c.segment_id = ?", [segmentId]);
+  if (Number(reviewed[0]?.n ?? 0) > 0) return false;
+  await db.batch([
+    ...segmentStatements(segments),
+    ...cardIds.map((id) => st("DELETE FROM card WHERE id = ?", [id])),
+    st("DELETE FROM segment WHERE id = ?", [segmentId]),
+  ]);
+  return true;
+}
+
 export async function saveCards(db: SqlDriver, cards: Card[]): Promise<void> {
   if (cards.length) await db.batch(cardStatements(cards));
 }

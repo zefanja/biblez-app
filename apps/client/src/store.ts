@@ -7,7 +7,7 @@ import {
   type CollectionOrder,
   applyRecitation, applyReview, saveUndo, undoReview, applyStageMode, deleteSimilarPair, saveReciteLines, saveReviews, saveSimilarPair, clampReciteLines, createCollection, DEFAULT_SETTINGS, deleteCollection, exportApkg, loadMeta, loadSettings, loadSnapshot,
   ankiNotetypeLayouts, importAnkiPackage, makeBackup, saveAnkiNotetypes, parseBackup, reactivate, restoreBackup, saveCards, saveCollection, saveCollectionGroup, saveImport, saveMeta,
-  saveReview, saveSettings, changeSettings, optimizeFsrs, resetCollection, saveSplit, scheduledReviews, splitSegment, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
+  saveReview, saveSettings, changeSettings, optimizeFsrs, resetCollection, saveSplit, saveUndoSplit, scheduledReviews, splitSegment, undoSplit, type SplitUndo, AUTO_OPTIMIZE_EVERY, type OptimizeResult, type AnkiImportResult, type AnswerMode, type RecitationMark, type RecitationResult, type SimilarPair, type Card, type NewCollectionInput, type Rating, type ReviewResult, type Settings, type Snapshot, type SqlDriver,
 } from "@biblez/core";
 import type { RemoteImpulses } from "./impulses";
 import { getSqlJs, openDatabase, type DbKind } from "./db";
@@ -364,13 +364,28 @@ export const actions = {
     emit({ snapshot });
   },
 
-  /** Splits a chunk before word `wordIndex` (both parts keep the stage). False if nothing to split. */
-  async splitSegment(segmentId: string, wordIndex: number): Promise<boolean> {
+  /** Splits a chunk before word `wordIndex` (both parts keep the stage). Null if nothing to split. */
+  async splitSegment(segmentId: string, wordIndex: number): Promise<SplitUndo | null> {
     const snapshot = cloneSnapshot(state.snapshot);
     const result = splitSegment(snapshot, segmentId, wordIndex, Date.now());
-    if (!result) return false;
+    if (!result) return null;
     try {
       await saveSplit(db(), result.segments, result.cards);
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+    emit({ snapshot });
+    return result.undo;
+  },
+
+  /** Takes back a split; false once the new chunk was studied or the chunks changed (see undoSplit). */
+  async undoSplit(undo: SplitUndo): Promise<boolean> {
+    const snapshot = cloneSnapshot(state.snapshot);
+    const result = undoSplit(snapshot, undo);
+    if (!result) return false;
+    try {
+      if (!(await saveUndoSplit(db(), result.segments, result.segmentId, result.cardIds))) return false;
     } catch (e) {
       await reload();
       throw e;

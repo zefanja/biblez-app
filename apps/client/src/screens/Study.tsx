@@ -1,5 +1,5 @@
 import { buildQueue, cardFace, cardsOfSegment, fallbackCandidate, isReferenceCard, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { remindersSupported, requestReminderPermission } from "../reminders";
@@ -170,7 +170,21 @@ export function Study({ collectionId }: { collectionId?: string }) {
       </div>
 
       <section className="study-card" aria-live="polite" ref={cardRef}>
-        {face.context.length > 0 && <span className="verse context">{face.context.join(" ")}</span>}
+        {face.context.length > 0 && (
+          <span className="verse context">
+            {face.context.map((text, i) => {
+              const v = face.contextVerses[i];
+              return (
+                <Fragment key={i}>
+                  {i > 0 && " "}
+                  {v && <sup className={`verse-num${v.continued ? " continued" : ""}`}>{v.verse}</sup>}
+                  {v?.continued && "… "}
+                  {text}
+                </Fragment>
+              );
+            })}
+          </span>
+        )}
         {face.prompt !== null ? (
           <span className="verse" style={{ letterSpacing: face.stage === 2 ? "1.5px" : undefined }}>{face.prompt}</span>
         ) : face.context.length ? (

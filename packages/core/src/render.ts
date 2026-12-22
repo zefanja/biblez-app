@@ -17,6 +17,12 @@ export interface CardFace {
   /** Up to two previous segments, as context. */
   context: string[];
   /**
+   * Verse number to show before each context chunk (like a printed Bible), or null:
+   * at the start of a verse, and before the first chunk when it continues a verse
+   * (`continued`). All null when the collection has only one verse.
+   */
+  contextVerses: ({ verse: string; continued: boolean } | null)[];
+  /**
    * Hint shown before revealing; null on stage 3 (recall from context/reference only).
    * On the reference card: the whole text of the collection.
    */
@@ -57,6 +63,17 @@ export function chunkTag(segment: Segment, segmentCount: number): string | null 
   return segmentCount > 1 ? `${segment.verseNumber}${segment.part}` : null;
 }
 
+/** See CardFace.contextVerses: `count` chunks of `all` from `from` on. */
+function contextVerses(all: readonly Segment[], from: number, count: number): CardFace["contextVerses"] {
+  const numbered = new Set(all.map((s) => s.verseNumber)).size > 1;
+  return all.slice(from, from + count).map((s, i) => {
+    if (!numbered) return null;
+    const starts = all[from + i - 1]?.verseNumber !== s.verseNumber;
+    if (starts) return { verse: s.verseNumber, continued: false };
+    return i === 0 ? { verse: s.verseNumber, continued: true } : null;
+  });
+}
+
 export function stageHint(stage: Stage, text: string): string | null {
   if (stage === 1) return maskLastLetters(text);
   if (stage === 2) return firstLetters(text);
@@ -78,7 +95,7 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
   const all = segmentsOf(snapshot, collection.id);
   if (isReferenceCard(card)) {
     return {
-      collection, segment, stage: card.stage, reference: collection.title, context: [],
+      collection, segment, stage: card.stage, reference: collection.title, context: [], contextVerses: [],
       prompt: collectionText(collection, all), answer: collection.title, answerLines: [collection.title], answerLabels: [null],
     };
   }
@@ -92,6 +109,7 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
     stage: card.stage,
     reference: segmentReference(collection, segment, all.length),
     context: win.before.map((s) => s.text),
+    contextVerses: contextVerses(all, idx - win.before.length, win.before.length),
     prompt: stageHint(card.stage as Stage, segment.text),
     answer: answerLines.join(" "),
     answerLines,

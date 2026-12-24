@@ -1,1 +1,1 @@
-Im Lerntext stehen jetzt Versnummern wie in einer gedruckten Bibel: klein vor jedem Versanfang, grau mit „…“, wenn ein Vers von davor weiterläuft. Beim nachträglichen Teilen von Abschnitten gibt es einen Rückgängig-Knopf.
+Im Lerntext stehen jetzt Versnummern wie in einer gedruckten Bibel: klein vor jedem Versanfang, grau mit „…“, wenn ein Vers von davor weiterläuft. Beim nachträglichen Teilen von Abschnitten gibt es einen Rückgängig-Knopf. Ein Tab öffnet sich immer oben, und zurück zur Versliste findest du die Stelle wieder, an der du warst.

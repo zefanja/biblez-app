@@ -1,5 +1,5 @@
 import { collectionProgress } from "@biblez/core";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useT } from "./i18n";
 import { AccountScreen } from "./screens/Account";
 import { Add } from "./screens/Add";
@@ -38,6 +38,24 @@ export function go(path: string, replace = false) {
   else window.location.hash = url;
 }
 
+/**
+ * The page (window) scrolls, so without this a new screen would open as far down as the
+ * last one was. A screen starts at the top; going back to one (the list after a
+ * collection) finds it where you left it. A tab always opens at the top (see Nav).
+ */
+const scrollPositions = new Map<string, number>();
+function useScrollMemory(key: string, ready: boolean) {
+  useEffect(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    const save = () => scrollPositions.set(key, window.scrollY);
+    window.addEventListener("scroll", save, { passive: true });
+    return () => window.removeEventListener("scroll", save);
+  }, [key]);
+  useLayoutEffect(() => {
+    if (ready) window.scrollTo(0, scrollPositions.get(key) ?? 0);
+  }, [key, ready]);
+}
+
 // ------------------------------------------------------------------ chrome
 
 /** True while the media query matches (re-renders on change). */
@@ -66,7 +84,7 @@ function Nav({ active, collectionId }: { active: TabId; collectionId?: string })
   const sidebar = useMedia("(min-width: 1100px)");
   const now = Date.now();
   const tab = (id: TabId, href: string, icon: "sun" | "book" | "chart" | "sliders", label: string) => (
-    <a className="tab" href={href} aria-current={active === id ? "page" : undefined}>
+    <a className="tab" href={href} aria-current={active === id ? "page" : undefined} onClick={() => scrollPositions.delete(href.replace(/^#\/?/, ""))}>
       <Icon name={icon} size={24} />
       <span>{label}</span>
     </a>
@@ -135,6 +153,7 @@ export function App() {
   const t = useT();
   const route = useRoute();
   const unlock = useUnlock();
+  useScrollMemory(route.join("/"), app.ready && !app.choosingProfile);
 
   useEffect(() => {
     const root = document.documentElement;

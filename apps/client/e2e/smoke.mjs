@@ -229,6 +229,25 @@ try {
   await page.goto(`${base}/#/verses`);
   await page.getByText("Psalm 23 & mehr").waitFor();
   await shot("10b-imported");
+  // a tab always opens at the top; going back to the list finds it where you left it
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await page.waitForFunction(() => window.scrollY > 0);
+  const listY = await page.evaluate(() => window.scrollY);
+  const mainNav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await mainNav.getByRole("link", { name: "Einstellungen" }).click();
+  await page.getByRole("heading", { name: "Einstellungen" }).waitFor();
+  if ((await page.evaluate(() => window.scrollY)) !== 0) throw new Error("settings tab opened scrolled down");
+  await mainNav.getByRole("link", { name: "Verse" }).click();
+  await page.getByText("Psalm 23 & mehr").first().waitFor();
+  if ((await page.evaluate(() => window.scrollY)) !== 0) throw new Error("verses tab opened scrolled down");
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await page.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, listY);
+  await page.getByRole("link", { name: /^Psalm 23 & mehr/ }).click();
+  await page.getByRole("button", { name: "Abhören" }).waitFor();
+  if ((await page.evaluate(() => window.scrollY)) !== 0) throw new Error("collection opened scrolled down");
+  await page.goBack();
+  await page.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, listY);
+  step("scroll: tabs open at the top, back finds the list where it was");
   await page.goto(`${base}/#/settings`);
 
   // start a collection over (confirmed by the dialog handler above)

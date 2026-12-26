@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { T } from "./i18n";
 
-type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "chart" | "sliders" | "bulb" | "download" | "info" | "about" | "lock" | "chevron";
+type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "chart" | "sliders" | "bulb" | "download" | "info" | "about" | "lock" | "chevron" | "arrowUp";
 
 const PATHS: Record<IconName, ReactNode> = {
   back: <path d="M15 18l-6-6 6-6" />,
@@ -19,6 +19,7 @@ const PATHS: Record<IconName, ReactNode> = {
   about: (<><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5v.5" /></>),
   lock: (<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>),
   chevron: <path d="M9 6l6 6-6 6" />,
+  arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
 };
 
 export function Icon({ name, size = 22, label }: { name: IconName; size?: number; label?: string }) {
@@ -100,7 +101,9 @@ export function Toast({ message, onDone }: { message: string | null; onDone: () 
 
 export function useToast(): [string | null, (m: string) => void, () => void] {
   const [msg, setMsg] = useState<string | null>(null);
-  return [msg, setMsg, () => setMsg(null)];
+  // stable, or every re-render would restart the toast's timer and keep it on screen
+  const hide = useCallback(() => setMsg(null), []);
+  return [msg, setMsg, hide];
 }
 
 /** Reviews per day → colour level 1–4 (0 = no reviews). */

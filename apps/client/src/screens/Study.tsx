@@ -1,4 +1,4 @@
-import { buildQueue, cardFace, cardsOfSegment, fallbackCandidate, isReferenceCard, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
+import { buildQueue, cardFace, cardsOfSegment, chunkTag, segmentsOf, fallbackCandidate, isReferenceCard, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -6,6 +6,9 @@ import { remindersSupported, requestReminderPermission } from "../reminders";
 import { actions, getState, useApp } from "../store";
 import { Icon, StageDots, Toast, useToast } from "../ui";
 import { chunkLabel } from "./Similar";
+
+/** A chunk that moves up a stage tomorrow, unlocked in this session. */
+interface Unlock { reviewId: string; segmentId: string; stage: number }
 
 function nextCard(collectionId: string | undefined): { next: CardStatus | undefined; remaining: number; later: number; ids: Set<string> } {
   const { snapshot, settings } = getState();
@@ -31,6 +34,14 @@ export function Study({ collectionId }: { collectionId?: string }) {
   // answers of this session that can be taken back, newest last
   const [history, setHistory] = useState<{ reviewId: string; card: Card; before: Card[]; durationMs: number }[]>([]);
   const [toast, showToast, hideToast] = useToast();
+  // stage unlocks of this session: a short badge at the top, the list on the "done" screen
+  const [unlocks, setUnlocks] = useState<Unlock[]>([]);
+  const [badge, setBadge] = useState<Unlock | null>(null);
+  useEffect(() => {
+    if (!badge) return;
+    const timer = setTimeout(() => setBadge(null), 2500);
+    return () => clearTimeout(timer);
+  }, [badge]);
   const shownAt = useRef(Date.now());
   const cardRef = useRef<HTMLElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
@@ -67,7 +78,11 @@ export function Study({ collectionId }: { collectionId?: string }) {
         const result = await actions.review(current.id, rating, durationMs);
         setHistory((h) => [...h, { reviewId: result.review.id, card: current, before, durationMs }]);
         setAnswered((a) => a + 1);
-        if (result.unlockedStage) showToast(t("unlocked", { n: result.unlockedStage }));
+        if (result.unlockedStage) {
+          const unlock = { reviewId: result.review.id, segmentId: current.segmentId, stage: result.unlockedStage };
+          setUnlocks((u) => [...u, unlock]);
+          setBadge(unlock);
+        } else setBadge(null);
         setFallback(rating === "again" ? fallbackCandidate(getState().snapshot, current.id) : null);
         advance();
       } catch {
@@ -86,6 +101,8 @@ export function Study({ collectionId }: { collectionId?: string }) {
     try {
       await actions.undoReview(last.reviewId, last.before);
       setHistory((h) => h.slice(0, -1));
+      setUnlocks((u) => u.filter((x) => x.reviewId !== last.reviewId));
+      setBadge(null);
       setAnswered((a) => Math.max(0, a - 1));
       setFallback(null);
       // the card comes back, revealed, to be rated again
@@ -128,7 +145,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [current, revealed, rate, undo]);
 
-  if (!current || !face) return <Done answered={answered} later={later} onUndo={history.length ? undo : undefined} toast={toast} hideToast={hideToast} />;
+  if (!current || !face) return <Done answered={answered} later={later} unlocks={unlocks} onUndo={history.length ? undo : undefined} toast={toast} hideToast={hideToast} />;
 
   const total = answered + remaining;
   const pct = total ? Math.round((answered / total) * 100) : 0;
@@ -150,9 +167,17 @@ export function Study({ collectionId }: { collectionId?: string }) {
         <button className="icon-btn" onClick={() => go("", true)} aria-label={t("close")} style={{ marginLeft: -10 }}>
           <Icon name="close" />
         </button>
-        <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <div style={{ width: `${pct}%` }} />
-        </div>
+        {/* a chunk just moved up: a short badge in place of the progress bar, nothing covers the card */}
+        {badge ? (
+          <span key={badge.reviewId} className="unlock-badge" role="status">
+            <Icon name="arrowUp" size={14} />
+            <span>{t("unlockedBadge", { ref: unlockRef(app.snapshot, badge.segmentId), n: badge.stage })}</span>
+          </span>
+        ) : (
+          <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div style={{ width: `${pct}%` }} />
+          </div>
+        )}
         <span className="small muted" style={{ fontWeight: 600, minWidth: 40, textAlign: "right" }}>{answered + 1}/{total}</span>
         {history.length > 0 && (
           <button className="icon-btn" onClick={() => void undo()} aria-label={t("undo")} title={`${t("undo")} (Ctrl+Z)`} style={{ marginRight: -10 }}>
@@ -240,7 +265,15 @@ export function Study({ collectionId }: { collectionId?: string }) {
   );
 }
 
-function Done({ answered, later, onUndo, toast, hideToast }: { answered: number; later: number; onUndo?: () => void; toast: string | null; hideToast: () => void }) {
+/** "19a", or the collection's title when it has a single chunk. */
+function unlockRef(snapshot: ReturnType<typeof getState>["snapshot"], segmentId: string): string {
+  const seg = snapshot.segments.find((s) => s.id === segmentId);
+  if (!seg) return "";
+  const tag = chunkTag(seg, segmentsOf(snapshot, seg.collectionId).length);
+  return tag ?? snapshot.collections.find((c) => c.id === seg.collectionId)?.title ?? "";
+}
+
+function Done({ answered, later, unlocks, onUndo, toast, hideToast }: { answered: number; later: number; unlocks: Unlock[]; onUndo?: () => void; toast: string | null; hideToast: () => void }) {
   const t = useT();
   const app = useApp();
   const ov = overview(app.snapshot, Date.now(), app.settings);
@@ -267,6 +300,23 @@ function Done({ answered, later, onUndo, toast, hideToast }: { answered: number;
           <span className="small muted">{t("doneNext")}</span>
         </div>
       </div>
+      {unlocks.length > 0 && (
+        <section className="card stack" style={{ gap: 8 }} aria-label={t("doneUnlocked")}>
+          <span className="row" style={{ gap: 8, fontWeight: 600 }}><Icon name="arrowUp" size={18} />{t("doneUnlocked")}</span>
+          {unlocks
+            .map((u) => ({ u, seg: app.snapshot.segments.find((s) => s.id === u.segmentId) }))
+            // in reading order: by collection, then chunk
+            .sort((x, y) => (x.seg?.collectionId ?? "").localeCompare(y.seg?.collectionId ?? "") || (x.seg?.position ?? 0) - (y.seg?.position ?? 0))
+            .map(({ u, seg }) => {
+            return seg ? (
+              <span key={u.reviewId} className="row between small">
+                <span>{chunkLabel(app.snapshot, seg)}</span>
+                <span className="row muted" style={{ gap: 8 }}>{t("stage", { n: u.stage })}<StageDots stage={u.stage} /></span>
+              </span>
+            ) : null;
+          })}
+        </section>
+      )}
       {later > 0 && <div className="tip"><Icon name="info" size={20} /><span>{t("later", { n: later })} {t("waitOrLeave")}</span></div>}
       <ReminderSuggestion />
       <p className="muted center small" style={{ margin: 0, lineHeight: 1.55 }}>{t("doneExplain")}</p>

@@ -243,6 +243,11 @@ button.list-row { cursor: pointer; }
 .recite-verse { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 12px 14px; cursor: pointer; width: 100%; }
 .recite-verse .num { font-size: 0.8rem; font-weight: 700; color: var(--accent); min-width: 20px; padding-top: 0.3em; }
 
+/* study: a chunk moved up a stage (in place of the progress bar for a moment) */
+.unlock-badge { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: 0.85rem; font-weight: 600; white-space: nowrap; animation: badge-in 0.25s ease-out; }
+.unlock-badge > span { overflow: hidden; text-overflow: ellipsis; }
+@keyframes badge-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .unlock-badge { animation: none; } }
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--text); color: var(--ground); padding: 12px 16px; border-radius: 14px; font-size: 0.9rem; max-width: min(92vw, 480px); z-index: 20; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

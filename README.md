@@ -4,7 +4,7 @@ Bibelverse auswendig lernen – ein paar Minuten am Tag, ganz in deinem Tempo.
 Web-App (PWA) mit iOS- und Android-Version über Capacitor.
 
 - **Kurze Abschnitte** (3–7 Wörter), automatisch geteilt und von Hand anpassbar
-- **Drei Hilfestufen** – Wortenden ausgeblendet → Anfangsbuchstaben → nur die Stelle –
+- **Drei Hilfestufen** – Lücken, die mehr werden → Anfangsbuchstaben → nur die Stelle –
   eine Stufe nach der anderen
 - **FSRS** als Wiederholungsplaner, zwei Knöpfe: *Nochmal* / *Gut*
 - **Anki-Export jederzeit**, mit vollständigem Lernverlauf und FSRS-Zustand,

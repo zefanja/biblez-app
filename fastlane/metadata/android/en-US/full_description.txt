@@ -3,7 +3,7 @@
 <p><b>How you learn</b></p>
 <ul>
 <li><b>Short chunks:</b> verses are split automatically into pieces of 3–7 words. You can adjust the split.</li>
-<li><b>Three levels of help:</b> first with word endings hidden, then with first letters only, finally without any help. The next stage unlocks once the previous one sticks.</li>
+<li><b>Three levels of help:</b> first with a growing number of gaps, then with first letters only, finally without any help. The next stage unlocks once the previous one sticks.</li>
 <li><b>Review when it matters:</b> the schedule uses FSRS, the modern algorithm from Anki. Two buttons are enough: “Again” or “Good”.</li>
 <li><b>Recite and partner mode:</b> say whole passages in one go, or let someone listen and check you.</li>
 <li><b>“Safely memorized”</b> instead of streaks: you see what has really stuck.</li>

@@ -96,9 +96,16 @@ Die Regel „eine geplante Karte = eine Anki-Karte“ gilt also weiter.
 
 | Stufe | Kartentyp | Vorderseite | Anki |
 |-------|-----------|-------------|------|
-| 1 | Wortenden ausgeblendet | Kontext + `Im Anfan_ wa_ da_ Wor_` | Card 1 |
+| 1 | Lücken | Kontext + `Im A war das Wort` (ein Drittel gekürzt), nach „Gut“ zwei Drittel | Card 1 |
 | 2 | Anfangsbuchstaben | Kontext + `I A w d W` | Card 2 |
 | 3 | Nur Kontext / Stelle | Kontext (vorherige Verse) bzw. bei Einzelversen nur die Stelle | Card 4 |
+
+**Lücken auf Stufe 1:** Das Plugin blendet nur die Wortenden aus (`Im Anfan_ wa_`).
+Das lässt sich aus dem Wort selbst ergänzen, ohne den Vers zu kennen. Die App kürzt
+stattdessen Wörter auf den Anfangsbuchstaben: zuerst ein Drittel (die sinntragenden),
+nach „Gut“ zwei Drittel mit wechselnder Auswahl, nach „Nochmal“ wieder ein Drittel. Das
+ist nur die Darstellung: Karte, Verlauf und Anki-Felder bleiben gleich, in Anki zeigt
+Card 1 weiter die Wortenden.
 
 Bei einer Sammlung mit **einem einzigen Vers** zeigt Stufe 3 nur Titel und
 Stelle. Sie ist damit automatisch eine Karte „Stelle → Text". Dafür muss am

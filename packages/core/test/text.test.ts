@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkVerse, firstLetters, maskLastLetters, mergeChunks, parseVerses, SAMPLES, splitChunk, wordCount } from "../src";
+import { chunkVerse, firstLetters, gapText, maskLastLetters, mergeChunks, parseVerses, SAMPLES, splitChunk, wordCount } from "../src";
 
 describe("hint stages", () => {
   it("masks the last letter like the Anki add-on", () => {
@@ -7,6 +7,20 @@ describe("hint stages", () => {
   });
   it("keeps first letters, Unicode-aware", () => {
     expect(firstLetters("Öl und Überfluss; Äpfel")).toBe("Ö u Ü; Ä");
+  });
+  it("shortens a third, then two thirds of the words, meaningful ones first", () => {
+    const text = "Also hat Gott die Welt geliebt,";
+    expect(gapText(text, 1)).toBe("Also hat G die Welt g,");
+    expect(gapText(text, 2)).toBe("A hat G die W g,");
+    // every word gets its turn over the rounds
+    const hidden = new Set([0, 1, 2].flatMap((r) => gapText(text, 1, r).split(" ").flatMap((w, i) => (w.replace(",", "").length === 1 ? [i] : []))));
+    expect(hidden.size).toBe(6);
+  });
+  it("always leaves a gap, and never only gaps in more than one word", () => {
+    expect(gapText("Selah.", 1)).toBe("S.");
+    expect(gapText("Fürchte dich", 1)).toBe("F dich");
+    for (let r = 0; r < 5; r++) expect(gapText("Fürchte dich", 2, r)).toMatch(/^(F dich|Fürchte d)$/);
+    expect(gapText("O", 2)).toBe("O");
   });
   it("counts words", () => {
     expect(wordCount("auf daß alle, die an ihn glauben,")).toBe(7);

@@ -1,0 +1,1 @@
+Beim Aufdecken läuft die Antwort jetzt als Fließtext direkt hinter dem Kontext weiter, mit kleinen Versnummern und Buchstaben für die Abschnitte. Lücken und Anfangsbuchstaben stehen im Text und füllen sich an Ort und Stelle.

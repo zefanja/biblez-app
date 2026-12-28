@@ -87,7 +87,9 @@ describe("collections", () => {
     const face = stage3(2);
     expect(face.prompt).toBeNull();
     expect(face.answerLines).toEqual(["auf daß alle, die an ihn glauben,", "nicht verloren werden,"]);
-    expect(face.answerLabels).toEqual(["16c", "16d"]);
+    expect(face.answerLabels).toEqual(["c", "d"]);
+    // nothing before it: with the verse number
+    expect(stage3(0).answerLabels).toEqual(["16a", "b"]);
     expect(face.answer).toBe("auf daß alle, die an ihn glauben, nicht verloren werden,");
     // the last chunk has nothing after it
     expect(stage3(4).answerLines).toEqual(["sondern das ewige Leben haben."]);

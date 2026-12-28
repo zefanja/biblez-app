@@ -37,6 +37,14 @@ describe("contextVerses", () => {
     expect(faceOf(snap, 0).contextVerses).toEqual([]);
   });
 
+  it("labels the answer with the letter inside a verse, with the number where a verse starts", () => {
+    const snap = make(verses, chunks);
+    expect(faceOf(snap, 2).answerLabels).toEqual(["c", "9a"]);
+    expect(faceOf(snap, 4).answerLabels).toEqual(["b"]);
+    expect(faceOf(snap, 3, 1).answerLabels).toEqual(["9a"]);
+    expect(faceOf(snap, 1, 2).answerLabels).toEqual(["b"]);
+  });
+
   it("shows no numbers for a single verse", () => {
     const snap = make([verses[0]!], [chunks[0]!]);
     expect(faceOf(snap, 2).contextVerses).toEqual([null, null]);

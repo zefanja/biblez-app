@@ -64,7 +64,12 @@ try {
     if (!(await reveal.isVisible().catch(() => false))) break;
     if (i === 0) await shot("03-card");
     await reveal.click();
-    if (i === 0) await shot("04-revealed");
+    if (i === 0) {
+      await shot("04-revealed");
+      // the answer replaces the hint in the running text, labelled with its chunk
+      const shown = await page.locator(".study-card").innerText();
+      if (shown.trim() !== "16aAlso hat Gott die Welt geliebt,") throw new Error(`revealed card shows: ${shown}`);
+    }
     // first card: "Nochmal" once, it must come back in the same session
     const shownRef = await page.locator(".row.between > span").first().textContent();
     await page.getByRole("button", { name: i === 0 ? "Nochmal" : "Gut", exact: true }).click();
@@ -359,7 +364,7 @@ try {
   // revealing scrolls the card to the answer (like Anki)
   await page.goto(`${base}/#/settings`);
   await page.getByRole("button", { name: "A++" }).click();
-  await page.setViewportSize({ width: 390, height: 560 });
+  await page.setViewportSize({ width: 390, height: 420 });
   await page.goto(`${base}/#/verses`);
   await page.getByRole("link", { name: /^Psalm 23 6 Verse/ }).click();
   await page.getByRole("button", { name: "Löschen" }).waitFor();
@@ -390,9 +395,9 @@ try {
   if (l.top <= 0) throw new Error("revealing did not scroll the card to the answer");
   const answerTop = await page.evaluate(() => {
     const card = document.querySelector(".study-card").getBoundingClientRect();
-    const hr = document.querySelector(".study-card .divider").getBoundingClientRect();
+    const answer = document.querySelector(".study-card .answer").getBoundingClientRect();
     const box = document.querySelector(".study-card");
-    return { top: hr.top - card.top, atEnd: box.scrollTop + box.clientHeight >= box.scrollHeight - 2 };
+    return { top: answer.top - card.top, atEnd: box.scrollTop + box.clientHeight >= box.scrollHeight - 2 };
   });
   // the answer line is at the top of the card – or the card is scrolled as far as it goes
   if (answerTop.top < 0 || (answerTop.top > 60 && !answerTop.atEnd)) throw new Error(`answer not scrolled into view (${JSON.stringify(answerTop)})`);

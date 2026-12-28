@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyReview, applyStageMode, buildQueue, cardFace, cardStatus, collectionProgress, createCollection, DEFAULT_SETTINGS, emptySnapshot,
+  applyReview,
+  undoReview, applyStageMode, buildQueue, cardFace, cardStatus, collectionProgress, createCollection, DEFAULT_SETTINGS, emptySnapshot,
   fallbackCandidate, nextDayStart, overview, reactivate, replay, SAMPLES, REFERENCE_STAGE, referenceCardOf, isReferenceCard, type Snapshot,
 } from "../src";
 
@@ -50,8 +51,34 @@ describe("collections", () => {
     const face = cardFace(snap, card);
     expect(face.reference).toBe("Johannes 3,16c");
     expect(face.context).toEqual(["Also hat Gott die Welt geliebt,", "daß er seinen eingeborenen Sohn gab,"]);
-    expect(face.prompt).toBe("au_ da_ all_, di_ a_ ih_ glaube_,");
+    expect(face.prompt).toBe("auf daß a, die an ihn g,");
     expect(face.answerLines).toEqual(["auf daß alle, die an ihn glauben,"]);
+  });
+
+  it("shows more gaps on stage 1 after a good answer, fewer after again", () => {
+    const snap = setup();
+    const card = snap.cards.find((c) => c.stage === 1 && c.segmentId === snap.segments[0]!.id)!;
+    const gaps = () => cardFace(snap, card).prompt!.split(" ").filter((w) => /^\p{L},?$/u.test(w)).length;
+    const first = cardFace(snap, card).prompt;
+    expect(first).toBe("Also hat G die Welt g,");
+    const review = applyReview(snap, card.id, "good", T0).review;
+    expect(gaps()).toBe(4);
+    undoReview(snap, review.id, [{ ...card }]);
+    expect(cardFace(snap, card).prompt).toBe(first);
+    applyReview(snap, card.id, "good", T0 + 1_000);
+    const second = cardFace(snap, card).prompt;
+    applyReview(snap, card.id, "good", T0 + 700_000);
+    expect(gaps()).toBe(4);
+    expect(cardFace(snap, card).prompt).not.toBe(second);
+    applyReview(snap, card.id, "again", T0 + 800_000);
+    expect(gaps()).toBe(2);
+    // brought back as help, or started over: gentle again
+    applyReview(snap, card.id, "good", T0 + 900_000);
+    card.helpSince = T0 + 1_000_000;
+    expect(gaps()).toBe(2);
+    card.helpSince = null;
+    card.resetAt = T0 + 1_000_000;
+    expect(cardFace(snap, card).prompt).toBe(first);
   });
 
   it("asks for the next two chunks on stage 3, like the add-on's Card 4", () => {

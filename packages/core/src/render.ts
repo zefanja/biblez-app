@@ -1,8 +1,8 @@
 // What a card looks like in the app (stage → prompt).
 
-import type { Snapshot } from "./engine";
-import { isReferenceCard, reciteLinesOf, type Card, type CardStage, type Collection, type Segment, type Stage } from "./model";
-import { firstLetters, maskLastLetters } from "./text/words";
+import { indexedReviews, type Snapshot } from "./engine";
+import { isReferenceCard, reciteLinesOf, type Card, type CardStage, type Collection, type Review, type Segment, type Stage } from "./model";
+import { firstLetters, gapText, type GapLevel } from "./text/words";
 
 export interface CardFace {
   collection: Collection;
@@ -74,8 +74,20 @@ function contextVerses(all: readonly Segment[], from: number, count: number): Ca
   });
 }
 
-export function stageHint(stage: Stage, text: string): string | null {
-  if (stage === 1) return maskLastLetters(text);
+/**
+ * How many gaps stage 1 shows next: a third of the words at first, two thirds after a
+ * "good", one step back after an "again". A stage brought back as help starts over.
+ */
+function gapLevel(card: Card, reviews: readonly Review[]): GapLevel {
+  const since = card.helpSince ?? 0;
+  const last = reviews.filter((r) => r.reviewedAt >= since).reduce<Review | null>((a, r) => (a && a.reviewedAt > r.reviewedAt ? a : r), null);
+  return last?.rating === "good" ? 2 : 1;
+}
+
+/** The prompt of a stage; `reviews` are the card's answers so far (stage 1 gets harder with them). */
+function stageHint(card: Card, text: string, reviews: readonly Review[]): string | null {
+  const stage = card.stage as Stage;
+  if (stage === 1) return gapText(text, gapLevel(card, reviews), reviews.length);
   if (stage === 2) return firstLetters(text);
   return null;
 }
@@ -110,7 +122,7 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
     reference: segmentReference(collection, segment, all.length),
     context: win.before.map((s) => s.text),
     contextVerses: contextVerses(all, idx - win.before.length, win.before.length),
-    prompt: stageHint(card.stage as Stage, segment.text),
+    prompt: stageHint(card, segment.text, indexedReviews(snapshot, card.id)),
     answer: answerLines.join(" "),
     answerLines,
     answerLabels: answerSegments.map((s) => chunkTag(s, all.length)),

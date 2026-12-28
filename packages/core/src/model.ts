@@ -3,7 +3,7 @@
 
 export type Rating = "again" | "good";
 
-/** 1 = last letters masked (Anki Card 1), 2 = first letters (Card 2), 3 = context/reference only (Card 4). */
+/** 1 = some words shortened, more after each "good" (Anki Card 1, which masks the last letters there), 2 = first letters (Card 2), 3 = context/reference only (Card 4). */
 export type Stage = 1 | 2 | 3;
 export const STAGES: readonly Stage[] = [1, 2, 3];
 

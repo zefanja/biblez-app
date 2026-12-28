@@ -12,7 +12,7 @@ export * from "./samples";
 export { autoFormatVerses } from "./text/formatter";
 export { parseVerses, type Verse } from "./text/parse";
 export { chunkVerse, mergeChunks, splitChunk, DEFAULT_CHUNK_OPTIONS, type ChunkOptions } from "./text/chunk";
-export { firstLetters, maskLastLetters, wordCount } from "./text/words";
+export { firstLetters, gapText, maskLastLetters, wordCount, type GapLevel } from "./text/words";
 export { dayStart, nextDayStart, daysBetween } from "./scheduler/day";
 export { replay, replayScheduled, changeSettings, schedulingKey, State, parseFsrsParams, normalizeFsrsParams, type FsrsParams, type Scheduling } from "./scheduler/fsrs";
 export { optimizeFsrs, optimizableReviews, MIN_OPTIMIZE_REVIEWS, AUTO_OPTIMIZE_EVERY, type OptimizeResult } from "./scheduler/optimize";

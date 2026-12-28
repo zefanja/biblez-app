@@ -35,8 +35,9 @@ export interface CardFace {
    */
   answerLines: string[];
   /**
-   * Verse number and part of each answer line ("14c", "15a"), shown in front of
-   * the line; null when the collection is a single chunk (nothing to tell apart).
+   * Small label in front of each answer line, which follows the context as running text:
+   * the part alone inside a verse ("c"), with the number where a verse starts or nothing
+   * is shown before it ("15a"); null when the collection is a single chunk.
    */
   answerLabels: (string | null)[];
 }
@@ -125,6 +126,9 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
     prompt: stageHint(card, segment.text, indexedReviews(snapshot, card.id)),
     answer: answerLines.join(" "),
     answerLines,
-    answerLabels: answerSegments.map((s) => chunkTag(s, all.length)),
+    answerLabels: answerSegments.map((s, i) => {
+      const before = i > 0 ? answerSegments[i - 1] : win.before[win.before.length - 1];
+      return all.length > 1 && s.part && before?.verseNumber === s.verseNumber ? s.part : chunkTag(s, all.length);
+    }),
   };
 }

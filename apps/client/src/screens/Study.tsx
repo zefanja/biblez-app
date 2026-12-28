@@ -44,7 +44,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
   }, [badge]);
   const shownAt = useRef(Date.now());
   const cardRef = useRef<HTMLElement>(null);
-  const answerRef = useRef<HTMLDivElement>(null);
+  const answerRef = useRef<HTMLSpanElement>(null);
 
   const face = useMemo(() => (current ? cardFace(app.snapshot, current) : null), [current, app.snapshot]);
 
@@ -195,39 +195,58 @@ export function Study({ collectionId }: { collectionId?: string }) {
       </div>
 
       <section className="study-card" aria-live="polite" ref={cardRef}>
-        {face.context.length > 0 && (
-          <span className="verse context">
-            {face.context.map((text, i) => {
-              const v = face.contextVerses[i];
-              return (
-                <Fragment key={i}>
-                  {i > 0 && " "}
-                  {v && <sup className={`verse-num${v.continued ? " continued" : ""}`}>{v.verse}</sup>}
-                  {v?.continued && "… "}
-                  {text}
-                </Fragment>
-              );
-            })}
-          </span>
-        )}
-        {face.prompt !== null ? (
-          <span className="verse" style={{ letterSpacing: face.stage === 2 ? "1.5px" : undefined }}>{face.prompt}</span>
-        ) : face.context.length ? (
-          <span className="cue">{t("sayWhole")}</span>
-        ) : (
-          <span className="verse muted">{face.reference}</span>
-        )}
-        {revealed && (
+        {isRef ? (
           <>
-            <div className="divider" ref={answerRef} />
-            <span className="verse answer">
-              {face.answerLines.map((line, i) => (
-                <span key={i} className="answer-line">
-                  {face.answerLabels[i] && <span className="answer-tag">{face.answerLabels[i]}</span>}
-                  <span>{line}</span>
-                </span>
-              ))}
-            </span>
+            <span className="verse">{face.prompt}</span>
+            {revealed && (
+              <>
+                <div className="divider" />
+                <span className="verse answer" ref={answerRef}>{face.answer}</span>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {/* one running text: context, then the hint, which the answer replaces in place */}
+            {(revealed || face.context.length > 0 || face.prompt !== null) && (
+              <span className="verse">
+                {face.context.length > 0 && (
+                  <span className="context">
+                    {face.context.map((text, i) => {
+                      const v = face.contextVerses[i];
+                      return (
+                        <Fragment key={i}>
+                          {v && <sup className={`verse-num${v.continued ? " continued" : ""}`}>{v.verse}</sup>}
+                          {v?.continued && "… "}
+                          {text}{" "}
+                        </Fragment>
+                      );
+                    })}
+                  </span>
+                )}
+                {revealed ? (
+                  <span className="answer" ref={answerRef}>
+                    {face.answerLines.map((line, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && " "}
+                        {face.answerLabels[i] && <sup className="verse-num">{face.answerLabels[i]}</sup>}
+                        {line}
+                      </Fragment>
+                    ))}
+                  </span>
+                ) : face.prompt !== null && (
+                  <>
+                    {face.answerLabels[0] && <sup className="verse-num">{face.answerLabels[0]}</sup>}
+                    <span className="prompt" style={{ letterSpacing: face.stage === 2 ? "1.5px" : undefined }}>{face.prompt}</span>
+                  </>
+                )}
+              </span>
+            )}
+            {!revealed && face.prompt === null && (face.context.length ? (
+              <span className="cue">{t("sayWhole")}</span>
+            ) : (
+              <span className="verse muted">{face.reference}</span>
+            ))}
           </>
         )}
         {revealed && !isRef && similarTo(app.snapshot, face.segment.id).map(({ pair, otherId }) => {

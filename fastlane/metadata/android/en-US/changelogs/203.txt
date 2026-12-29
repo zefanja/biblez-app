@@ -1,1 +1,1 @@
-When you reveal a card, the answer now continues the context as running text, with small verse numbers and letters for the chunks. Gaps and first letters stand in the text and are filled in place.
+When you reveal a card, the answer now continues the context as running text, with small verse numbers and letters for the chunks. Gaps and first letters stand in the text and are filled in place. Once you are done for today, new chunks still waiting no longer show as “due” in your collections, but as “new”.

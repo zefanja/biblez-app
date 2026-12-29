@@ -2,7 +2,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyRecitation, applyReview, buildQueue, cardsOfSegment, chunksToMemorize, createCollection, createSimilarPair, DEFAULT_SETTINGS,
-  deleteCollection, deleteSimilarPair, dueForRecitation, emptySnapshot, initSchema, loadSnapshot, makeBackup, parseBackup, queueBreakdown,
+  deleteCollection, deleteSimilarPair, dueForRecitation, emptySnapshot, initSchema, introductionPlan, loadSnapshot, makeBackup, parseBackup, queueBreakdown,
   restoreBackup, SAMPLES, saveCollection, saveReview, saveReviews, saveUndo, undoReview, saveSimilarPair, segmentsOf, similarTo, sqlJsDriver, weakTransitions, wordDiff,
   type Review, type Snapshot,
 } from "../src";
@@ -233,5 +233,55 @@ describe("undo", () => {
     expect((await loadSnapshot(db)).reviews.map((r) => r.id)).toEqual([keep.review.id]);
     await deleteCollection(db, created.collection.id);
     expect(await db.all("SELECT COUNT(*) AS n FROM review_undo")).toEqual([{ n: 0 }]);
+  });
+});
+
+describe("introduction plan", () => {
+  const add = (snap: Snapshot, words: number, at: number) => {
+    const chunks = [Array.from({ length: words }, (_, i) => `Abschnitt ${i}`)];
+    const c = createCollection({ title: `T${at}`, verses: [{ number: "1", text: chunks[0]!.join(" ") }], chunks, source: "custom" }, at);
+    snap.collections.push(c.collection);
+    snap.segments.push(...c.segments);
+    snap.cards.push(...c.cards);
+    return c.collection.id;
+  };
+
+  it("a short text comes completely today", () => {
+    const snap = emptySnapshot();
+    const id = add(snap, 5, T0);
+    expect(introductionPlan(snap, id, T0)).toMatchObject({ unseen: 5, startsIn: 0, days: 1 });
+    expect(introductionPlan(snap, id, T0).today).toHaveLength(5);
+  });
+
+  it("a long text is spread by the daily limit", () => {
+    const snap = emptySnapshot();
+    const id = add(snap, 21, T0);
+    const plan = introductionPlan(snap, id, T0);
+    expect(plan).toMatchObject({ unseen: 21, startsIn: 0, days: 5 });
+    expect(plan.today).toHaveLength(5);
+  });
+
+  it("older collections go first, and the forecast matches the queue", () => {
+    const snap = emptySnapshot();
+    add(snap, 12, T0);
+    const id = add(snap, 4, T0 + 1);
+    const plan = introductionPlan(snap, id, T0 + 2);
+    expect(plan).toMatchObject({ today: [], unseen: 4, startsIn: 2, days: 4 });
+    for (let d = 0; d < 4; d++) {
+      expect(chunksToMemorize(snap, id, T0 + d * DAY + 2).length > 0).toBe(d >= plan.startsIn!);
+      studyDay(snap, T0 + d * DAY + 2);
+    }
+    expect(introductionPlan(snap, id, T0 + 3 * DAY + 3 * 3_600_000).unseen).toBe(0);
+  });
+
+  it("a used-up daily limit moves the start to tomorrow; a limit of 0 leaves it open", () => {
+    const snap = emptySnapshot();
+    add(snap, 5, T0);
+    studyDay(snap, T0);
+    const later = T0 + 3 * 3_600_000;
+    const id = add(snap, 3, later);
+    expect(introductionPlan(snap, id, later)).toMatchObject({ today: [], startsIn: 1, days: 2 });
+    expect(introductionPlan(snap, id, later, { ...DEFAULT_SETTINGS, newSegmentsPerDay: 0 })).toMatchObject({ startsIn: null, days: null });
+    expect(introductionPlan(snap, id, T0 + DAY, { ...DEFAULT_SETTINGS, newBrake: 1 })).toMatchObject({ today: [], braked: true });
   });
 });

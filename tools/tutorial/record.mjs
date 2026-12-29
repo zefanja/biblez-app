@@ -3,7 +3,7 @@
 // DevTools screencast and encodes H.264 MP4 with ffmpeg. Also writes .srt subtitles, YouTube
 // chapters, a poster and the narration script (Sprechertext) with timings.
 // Usage: pnpm --filter @biblez/client build && pnpm --filter @biblez/server build
-//        node tools/tutorial/record.mjs [scene…] [--lang=de,en]
+//        node tools/tutorial/record.mjs [scene…] [--lang=de,en] [--port=4198]
 //        Output: dist-videos/<lang>/<scene>.mp4 (+ .srt, .chapters.txt, .jpg, .sprechertext.md)
 import { spawn, spawnSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -19,9 +19,6 @@ const { chromium } = require("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
 const client = join(root, "apps", "client");
-const APP_PORT = 4198;
-const STAGE_PORT = 4199;
-const API_PORT = 4200;
 const FPS = 30;
 // every video shows the same day, so it does not look dated (a Monday: the week view starts fresh)
 const FIXED_TIME = new Date("2026-03-02T09:30:00");
@@ -30,6 +27,9 @@ const WPS = { de: 2.1, en: 2.4 };
 const DEFAULT_SERVER = "https://app.biblez.de";
 
 const args = process.argv.slice(2);
+const APP_PORT = Number(args.find((a) => a.startsWith("--port="))?.slice(7) ?? 4198); // and the next two
+const STAGE_PORT = APP_PORT + 1;
+const API_PORT = APP_PORT + 2;
 const langs = (args.find((a) => a.startsWith("--lang="))?.slice(7) ?? "de,en").split(",");
 const sceneNames = args.filter((a) => !a.startsWith("--"));
 const allScenes = ["onboarding", "verses", "passage", "account"];

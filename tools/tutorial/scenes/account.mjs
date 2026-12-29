@@ -63,7 +63,7 @@ export default async function account(s) {
   for (const chip of [s.lang === "de" ? "Röm 8,28" : "Romans 8:28", s.lang === "de" ? "Jes 41,10" : "Isaiah 41:10"]) {
     await f1.evaluate(() => { location.hash = "#/add"; });
     await app.getByRole("button", { name: chip, exact: true }).click();
-    await app.getByRole("button", { name: t("create") }).click();
+    await app.getByRole("button", { name: t("create"), exact: true }).click();
     await app.getByRole("button", { name: t("ready") }).waitFor();
     await app.getByRole("button", { name: t("back") }).click();
   }
@@ -116,7 +116,7 @@ export default async function account(s) {
   await step(4);
   await s.tap(app2.locator("a.icon-btn[href=\"#/add\"]"));
   await s.tap(app2.getByRole("button", { name: s.lang === "de" ? "Ps 23" : "Psalm 23", exact: true }), { after: 1500 });
-  await s.tap(app2.getByRole("button", { name: t("create") }), { after: 1200 });
+  await s.tap(app2.getByRole("button", { name: t("create"), exact: true }), { after: 1200 });
   await s.tap(app2.getByRole("button", { name: t("back") }));
   await s.wait(4500); // device 2 pushes its change after a few seconds
   await s.tap(nav(app, "settings"));

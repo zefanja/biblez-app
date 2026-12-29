@@ -16,6 +16,7 @@ Per scene: `.mp4` (1920×1080, H.264, no audio), `.srt` (the narration as subtit
 estimated speaking time).
 
 - One scene or language: `node tools/tutorial/record.mjs passage --lang=de` (after building).
+  Both languages at once: one run per `--lang`, the second with another `--port` (e.g. `--port=4298`).
 - `stage.html` is the frame: one or two phones, step captions on the right, tap marker.
 - `scenes/*.mjs` drive the real app with Playwright. Button names come from
   `apps/client/src/i18n-strings.ts`; captions (`text`) and narration (`voice`) live in the scene,

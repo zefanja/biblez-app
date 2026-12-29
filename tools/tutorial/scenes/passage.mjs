@@ -9,10 +9,12 @@ const copy = {
     steps: [
       { title: "Bibeltext eingeben", text: "Gib einfach einen Bereich ein, z. B. „Röm 12,1-2“ oder ein ganzes Kapitel wie „Ps 23“.",
         voice: "Tippe auf „Vers hinzufügen“ und gib einen Bereich ein – zum Beispiel Römer 12, Vers 1 bis 2. Auch ganze Kapitel wie Psalm 23 gehen." },
-      { title: "Abschnitte prüfen", text: "BibleZ teilt den Text in kurze Abschnitte. Tippe auf einen Abschnitt, um ihn zu teilen – oder verbinde zwei.",
-        voice: "BibleZ teilt den Text in kurze Abschnitte, die man gut am Stück sagen kann. Passt dir eine Grenze nicht, tippe auf den Abschnitt und dann auf das Wort, mit dem ein neuer Abschnitt beginnen soll. Mit „verbinden“ fügst du zwei Abschnitte wieder zusammen." },
-      { title: "Weitere Einstellungen", text: "„Bibelstelle mitlernen“ übt auch die Stelle. „Abschnitte auf Stufe 3“ legt fest, wie viel du am Stück aufsagst.",
-        voice: "Ganz unten kannst du die Bibelstelle mitlernen. Und du legst fest, wie viele Abschnitte du auf Stufe 3 am Stück aufsagst. Dann tippst du auf „Sammlung anlegen“." },
+      { title: "Abschnitte prüfen", text: "BibleZ teilt den Text in kurze Abschnitte. Unter „Anpassen“ kannst du sie teilen oder verbinden.",
+        voice: "BibleZ teilt den Text in kurze Abschnitte, die man gut am Stück sagen kann. Passt dir eine Grenze nicht, tippe auf „Anpassen“, dann auf den Abschnitt und dann auf das Wort, mit dem ein neuer Abschnitt beginnen soll. Mit „verbinden“ fügst du zwei Abschnitte wieder zusammen. Teilen kannst du auch später noch, in der Sammlung." },
+      { title: "Weitere Einstellungen", text: "„Bibelstelle mitlernen“ übt auch die Stelle. „Abschnitte auf Stufe 3“ unter „Erweitert“ legt fest, wie viel du am Stück aufsagst.",
+        voice: "Ganz unten kannst du die Bibelstelle mitlernen. Unter „Erweitert“ legst du fest, wie viele Abschnitte du auf Stufe 3 am Stück aufsagst. Dann tippst du auf „Hinzufügen“." },
+      { title: "Einmal ganz lesen", text: "Lies den Text einmal ganz. BibleZ zeigt, welche Abschnitte heute dran sind und wie viele Tage du etwa brauchst.",
+        voice: "Lies den Text einmal ganz, damit du den Zusammenhang kennst. BibleZ zeigt dir, welche Abschnitte heute dran sind, und in etwa wie vielen Tagen alle dabei sind." },
       { title: "Einprägen", text: "Bei längeren Texten bietet BibleZ an, die Abschnitte erst einzuprägen: laut sagen, verdecken, bis er sitzt.",
         voice: "Bei längeren Texten kannst du die Abschnitte zuerst einprägen. Sag den Abschnitt laut, verdecke ihn und sag ihn noch einmal. Wenn er dreimal ohne Fehler klappt, tippe auf „Sitzt“." },
       { title: "Verketten", text: "Danach sagst du die Kette von vorn – alle Abschnitte bis hierher am Stück, ohne hinzuschauen.",
@@ -32,10 +34,12 @@ const copy = {
     steps: [
       { title: "Enter a passage", text: "Simply enter a range such as “Rom 12:1-2”, or a whole chapter like “Ps 23”.",
         voice: "Tap “Add verse” and enter a range – for example Romans 12, verses 1 to 2. Whole chapters such as Psalm 23 work too." },
-      { title: "Check the chunks", text: "BibleZ splits the text into short chunks. Tap a chunk to split it – or join two.",
-        voice: "BibleZ splits the text into short chunks that are easy to say in one go. If you don’t like a break, tap the chunk and then the word where a new chunk should start. “Join” puts two chunks back together." },
-      { title: "More options", text: "“Also learn the reference” practises the reference too. “Chunks on stage 3” sets how much you say in a row.",
-        voice: "At the bottom you can also learn the reference. And you choose how many chunks you say in a row on stage 3. Then tap “Create collection”." },
+      { title: "Check the chunks", text: "BibleZ splits the text into short chunks. Under “Adjust” you can split or join them.",
+        voice: "BibleZ splits the text into short chunks that are easy to say in one go. If you don’t like a break, tap “Adjust”, then the chunk and then the word where a new chunk should start. “Join” puts two chunks back together. You can also split chunks later, in the collection." },
+      { title: "More options", text: "“Also learn the reference” practises the reference too. “Chunks on stage 3” under “Advanced” sets how much you say in a row.",
+        voice: "At the bottom you can also learn the reference. Under “Advanced” you choose how many chunks you say in a row on stage 3. Then tap “Add”." },
+      { title: "Read it once", text: "Read the whole text once. BibleZ shows today’s chunks and about how many days you need.",
+        voice: "Read the whole text once, so you know the context. BibleZ shows you which chunks are up today, and in about how many days all of them are in." },
       { title: "Memorize", text: "For longer texts BibleZ offers to memorize the chunks first: say it out loud, cover it, until it sits.",
         voice: "For longer texts you can memorize the chunks first. Say the chunk out loud, cover it and say it again. Once it works three times without mistakes, tap “Got it”." },
       { title: "Chain", text: "Then you say the chain from the start – every chunk so far in one go, without looking.",
@@ -72,6 +76,7 @@ export default async function passage(s) {
 
   await step(1);
   await s.wait(3000);
+  await s.tap(app.getByRole("button", { name: t("chunkAdjust"), exact: true }));
   await s.scroll(1, 260);
   await s.tap(app.locator(".chunk-main").nth(2));
   await s.wait(1500);
@@ -81,11 +86,19 @@ export default async function passage(s) {
 
   await step(2);
   await s.scroll(1, 2000, 1600);
+  await s.tap(app.getByRole("button", { name: t("advanced"), exact: true }));
+  await s.scroll(1, 2000, 600);
   await s.voiced(-1500);
-  await s.tap(app.getByRole("button", { name: t("create") }));
+  await s.tap(app.getByRole("button", { name: t("create"), exact: true }));
+  await s.hidePointer();
 
   await step(3);
-  await s.wait(2500);
+  await s.wait(3000);
+  await s.tap(app.getByRole("button", { name: t("readShowAll") }));
+  await s.scroll(1, 400, 1600);
+  await s.voiced();
+
+  await step(4);
   await s.tap(app.getByRole("button", { name: t("memorizeOffer") }));
   await s.wait(2500);
   await s.tap(app.getByRole("button", { name: t("memorizeHide") }), { after: 1800 });
@@ -96,19 +109,19 @@ export default async function passage(s) {
   for (let i = 0; i < 3; i++) await s.tap(primary(), { pause: 450, after: 800 });
   await s.hidePointer();
 
-  await step(4);
+  await step(5);
   await s.voiced(-1500);
   await s.tap(primary(), { after: 1200 });
   await s.tap(app.getByRole("button", { name: t("back") }));
 
-  await step(5);
+  await step(6);
   await s.tap(visible(app.getByRole("link", { name: t("verses"), exact: true })));
   await s.tap(app.locator("a[href^='#/verse/']").first(), { after: 1000 });
   await s.scroll(1, 420, 1400);
   await s.hidePointer();
   await s.voiced();
 
-  await step(6);
+  await step(7);
   await s.scroll(1, -420, 1200);
   await s.voiced(800);
 

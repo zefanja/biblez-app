@@ -39,12 +39,18 @@ try {
     await page.goto(URL);
     await page.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 15000 });
     await shot("1_welcome");
-    // first verse: start, "I'm ready", reveal (by the primary button: the welcome screen also has "Skip")
+    // first verse: start, "I'm ready" (by the primary button: the welcome screen also has "Skip"),
+    // then two chunks "good", so the card shows the context as running text and a chunk with gaps
     await page.locator("button.btn.primary:visible").first().click();
     await page.waitForTimeout(800);
     await page.locator("button.btn.primary:visible").first().click();
     await page.waitForTimeout(800);
-    await page.locator("button:visible").last().click();
+    for (let i = 0; i < 2; i++) {
+      await page.locator("button:visible").last().click(); // reveal
+      await page.waitForTimeout(500);
+      await page.locator("button:visible").last().click(); // good
+      await page.waitForTimeout(800);
+    }
     await shot("2_study");
     // a few more collections from the suggestions (Ps 23, Rom 8:28, Mt 6:33)
     for (const [i, chip] of [1, 2, 6].entries()) {

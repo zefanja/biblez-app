@@ -84,11 +84,11 @@ const card = () => page.locator(".account-card");
 
 const addText = async (p, title, text) => {
   await p.goto(`${appUrl}/#/add`);
-  await p.getByRole("button", { name: "Eigener Text" }).click();
+  await p.getByRole("button", { name: "Text einfügen" }).click();
   await p.getByLabel("Titel").fill(title);
-  await p.getByLabel("Text einfügen").fill(text);
-  await p.getByRole("button", { name: "Sammlung anlegen" }).click();
-  await p.getByText("Lies den Vers in Ruhe").waitFor();
+  await p.getByLabel("Dein Text").fill(text);
+  await p.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await p.locator(".chunk-list").waitFor();
 };
 const titles = async (p) => {
   await p.goto(`${appUrl}/#/verses`);

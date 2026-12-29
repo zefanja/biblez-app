@@ -3,7 +3,7 @@
 // recitation answers the cards that are due anyway, transitions are read from
 // the stage-3 card ("How does it continue?") and similar passages are notes.
 
-import { applyReview, buildQueue, cardsOfSegment, reviewsOf, type CardStatus, type Queue, type Snapshot } from "./engine";
+import { applyReview, buildQueue, cardStatus, cardsOfSegment, reviewsOf, type CardStatus, type Queue, type Snapshot } from "./engine";
 import { uid } from "./ids";
 import { DEFAULT_SETTINGS, isReferenceCard, type AnswerMode, type Card, type Rating, type Review, type Settings, type SimilarPair } from "./model";
 import { segmentsOf } from "./render";
@@ -45,6 +45,52 @@ export function chunksToMemorize(snapshot: Snapshot, collectionId: string, now: 
   const queue = buildQueue(snapshot, now, settings);
   const fresh = new Set(queue.now.filter((s) => s.isNew && s.card.stage === 1).map((s) => s.card.segmentId));
   return segmentsOf(snapshot, collectionId).filter((s) => fresh.has(s.id)).map((s) => s.id);
+}
+
+export interface IntroductionPlan {
+  /** Segment ids that today's session introduces, in text order (chunksToMemorize). */
+  today: string[];
+  /** Chunks of the collection that were never studied. */
+  unseen: number;
+  /** Days until the first unseen chunk comes (0 = today); null when no new chunks are allowed. */
+  startsIn: number | null;
+  /** Learning days from today until every chunk was introduced (1 = all today); null as above. */
+  days: number | null;
+  /** The brake holds back new chunks today, so the day of the start is open. */
+  braked: boolean;
+}
+
+/**
+ * When the new chunks of a collection come: the daily limit is shared by all
+ * collections and goes to the older ones first (same order as buildQueue).
+ * An estimate: it assumes that the learner studies every day.
+ */
+export function introductionPlan(snapshot: Snapshot, collectionId: string, now: number = Date.now(), settings: Settings = DEFAULT_SETTINGS): IntroductionPlan {
+  const queue = buildQueue(snapshot, now, settings);
+  const today = chunksToMemorize(snapshot, collectionId, now, settings);
+  const segById = new Map(snapshot.segments.map((s) => [s.id, s]));
+  const createdAt = new Map(snapshot.collections.map((c) => [c.id, c.createdAt]));
+  const own = createdAt.get(collectionId) ?? 0;
+  let unseen = 0;
+  let ahead = 0;
+  for (const card of snapshot.cards) {
+    const segment = card.stage === 1 ? segById.get(card.segmentId) : undefined;
+    if (!segment) continue;
+    const mine = segment.collectionId === collectionId;
+    if (!mine && (createdAt.get(segment.collectionId) ?? 0) >= own) continue;
+    const status = cardStatus(snapshot, card, now, settings);
+    if (!status.active || !status.isNew) continue;
+    if (mine) unseen++;
+    else ahead++;
+  }
+  /** Day (0 = today) on which the n-th waiting new chunk comes. */
+  const dayOf = (n: number): number | null => {
+    if (settings.allStagesAtOnce || n <= queue.newLeftToday) return 0;
+    if (settings.newSegmentsPerDay <= 0) return null;
+    return Math.ceil((n - queue.newLeftToday) / settings.newSegmentsPerDay);
+  };
+  const last = dayOf(ahead + unseen);
+  return { today, unseen, startsIn: dayOf(ahead + 1), days: last === null ? null : last + 1, braked: queue.braked };
 }
 
 // ------------------------------------------------------------ recitation

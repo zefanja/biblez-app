@@ -309,6 +309,10 @@ ausliefern oder bei Bedarf herunterladen.
 3. **Lange Verse** schlägt die App zur Teilung an Satzzeichen vor; der Nutzer
    kann das anpassen.
 
+Nach dem Anlegen (Lies-Screen, `introductionPlan` in `core/src/longtext.ts`): Kommt alles heute
+dran, zwei- bis dreimal laut lesen. Lange Texte einmal ganz lesen, laut nur die Abschnitte
+von heute. Ist das Tageslimit verbraucht, sagt der Screen, wann der Text beginnt.
+
 ### 5.3 Regeln
 
 - Eigene Texte bleiben privat. Teilen nur als Datei, und der Nutzer ist

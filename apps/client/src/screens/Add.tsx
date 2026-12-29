@@ -59,19 +59,19 @@ function useReferenceLookup(input: string, translation: TranslationInfo | undefi
 }
 
 /** Link to the passage on bibleserver.com in the favourite translation (Settings). */
-function BibleserverLink({ input, lang, hint }: { input: string; lang: "de" | "en"; hint?: boolean }) {
+function BibleserverLink({ input, lang }: { input: string; lang: "de" | "en" }) {
   const t = useT();
   const { ui } = useApp();
   // the title of an own text may carry more than the reference ("Römer 8,28–39 (NeÜ)")
   const parsed = useMemo(() => findReference(input), [input]);
-  if (!parsed) return hint ? <span className="small muted" style={{ lineHeight: 1.45 }}>{t("bibleserverTitleHint")}</span> : null;
+  if (!parsed) return <span className="small muted" style={{ lineHeight: 1.45 }}>{t("bibleserverTitleHint")}</span>;
   const code = ui.bibleserver?.[lang] ?? DEFAULT_BIBLESERVER[lang];
   return (
     <span className="small muted" style={{ lineHeight: 1.45 }}>
       <a href={bibleserverUrl(parsed, code)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)", fontWeight: 600 }}>
         {t("bibleserverOpen", { code })} ↗
       </a>
-      {hint && <> · {t("bibleserverCopyHint")}</>}
+      {" · "}{t("bibleserverCopyHint")}
     </span>
   );
 }
@@ -87,6 +87,8 @@ export function Add() {
   const [text, setText] = useState("");
   const [learnReference, setLearnReference] = useState(true);
   const [reciteLines, setReciteLines] = useState(settings.reciteLines);
+  const [editChunks, setEditChunks] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
@@ -121,6 +123,12 @@ export function Add() {
     go(`read/${id}`, true);
   };
 
+  // the wanted translation is not included: same passage, but with a pasted text
+  const pasteInstead = () => {
+    if (!text.trim()) setTitle(collectionTitle);
+    setMode("text");
+  };
+
   const suggestions = POPULAR_REFERENCES.map((p) => p[translation?.language ?? ui.lang]);
   const byLanguage = (lang: "de" | "en") => translations.filter((x) => x.language === lang);
   const otherLang: "de" | "en" = ui.lang === "de" ? "en" : "de";
@@ -137,6 +145,7 @@ export function Add() {
         <button aria-pressed={mode === "reference"} onClick={() => setMode("reference")}>{t("bibleReference")}</button>
         <button aria-pressed={mode === "text"} onClick={() => setMode("text")}>{t("ownText")}</button>
       </div>
+      <span className="small muted" style={{ marginTop: -8, lineHeight: 1.45 }}>{mode === "reference" ? t("findHint") : t("pasteHint")}</span>
 
       {mode === "reference" ? (
         <>
@@ -173,7 +182,10 @@ export function Add() {
               {duplicate ? ` · ${t("alreadyAdded")}` : ""}
             </span>
           )}
-          <BibleserverLink input={reference} lang={translation?.language ?? ui.lang} />
+          {lookup.state === "ok" && <p className="verse passage-preview">{verses.map((v) => v.text).join(" ")}</p>}
+          {lookup.state === "ok" && (
+            <button className="btn ghost small-btn" style={{ alignSelf: "flex-start", padding: 0 }} onClick={pasteInstead}>{t("otherTranslation")}</button>
+          )}
         </>
       ) : (
         <>
@@ -181,7 +193,7 @@ export function Add() {
             {t("title")}
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("titlePlaceholder")} />
           </label>
-          <BibleserverLink input={title} lang={ui.lang} hint />
+          <BibleserverLink input={title} lang={ui.lang} />
           <label className="field">
             {t("pasteText")}
             <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t("pastePlaceholder")} rows={6} />
@@ -192,13 +204,16 @@ export function Add() {
       {verses.length > 0 && chunks.length === verses.length && (
         <>
           <div className="row between">
-            <h2>{t("reviewChunks")}</h2>
-            {edited && <button className="btn ghost" style={{ minHeight: 36, padding: 0 }} onClick={() => setChunks(autoChunks(verses))}>{t("resetChunks")}</button>}
+            <span className="small muted">{t("detected", { v: verses.length, c: chunkCount })}</span>
+            <button className="btn ghost" style={{ minHeight: 36, padding: 0 }} onClick={() => setEditChunks(!editChunks)} aria-expanded={editChunks}>{editChunks ? t("chunkAdjustDone") : t("chunkAdjust")}</button>
           </div>
-          <p className="small muted" style={{ margin: 0, lineHeight: 1.45 }}>
-            {t("detected", { v: verses.length, c: chunkCount })}. {t("chunkHelp")}
-          </p>
-          <ChunkEditor verses={verses} chunks={chunks} onChange={setChunks} />
+          {editChunks && (
+            <>
+              <p className="small muted" style={{ margin: 0, lineHeight: 1.45 }}>{t("chunkHelp")}</p>
+              {edited && <button className="btn ghost" style={{ minHeight: 36, padding: 0, alignSelf: "flex-start" }} onClick={() => setChunks(autoChunks(verses))}>{t("resetChunks")}</button>}
+              <ChunkEditor verses={verses} chunks={chunks} onChange={setChunks} />
+            </>
+          )}
         </>
       )}
 
@@ -210,13 +225,17 @@ export function Add() {
               <Switch on={learnReference} />
             </button>
           )}
-          <div className="list-row">
+          <button className="list-row" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
+            {t("advanced")}
+            <span className={`group-chevron${advanced ? " open" : ""}`}><Icon name="chevron" size={18} /></span>
+          </button>
+          {advanced && <div className="list-row">
             <span>{t("reciteLines")}</span>
             <Stepper label={t("reciteLines")} value={reciteLines} min={MIN_RECITE_LINES} max={MAX_RECITE_LINES} onChange={setReciteLines} />
-          </div>
+          </div>}
         </div>
       )}
-      {chunkCount > 1 && <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesHint")}</span>}
+      {chunkCount > 1 && advanced && <span className="tiny muted" style={{ marginTop: -8, lineHeight: 1.5 }}>{t("reciteLinesHint")}</span>}
       {mode === "text" && <span className="small muted">{t("privateText")}</span>}
       <div className="grow" />
       <button className="btn primary lg" onClick={create} disabled={creating || verses.length === 0 || duplicate}>{t("create")}</button>

@@ -5,6 +5,7 @@ const p = (title: string, o: { createdAt?: number; progress?: number[]; dueToday
   collection: { id: title, title, kind: "verse", translation: null, source: "custom", learnReference: true, createdAt: o.createdAt ?? 0, ankiDeckId: 1 },
   verses: (o.progress ?? [0]).map((progress, i) => ({ verseNumber: String(i + 1), stage: 1, progress, safe: false }) as CollectionProgress["verses"][number]),
   dueToday: o.dueToday ?? 0,
+  newWaiting: 0,
   nextDue: o.nextDue ?? null,
   reference: null,
 });

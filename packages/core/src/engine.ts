@@ -749,21 +749,34 @@ export interface VerseProgress {
   progress: number;
 }
 
+const queueIds = new WeakMap<Queue, Set<string>>();
+function queueCardIds(queue: Queue): Set<string> {
+  let ids = queueIds.get(queue);
+  if (!ids) queueIds.set(queue, (ids = new Set([...queue.now, ...queue.later].map((s) => s.card.id))));
+  return ids;
+}
+
 export interface CollectionProgress {
   collection: Collection;
   verses: VerseProgress[];
+  /** Cards of this collection the queue still offers today (as on the start page). */
   dueToday: number;
+  /** Chunks not started yet that today's queue does not offer (daily limit for new chunks). */
+  newWaiting: number;
   nextDue: number | null;
   /** The reference card ("Text → Welche Stelle?"): null = the collection has none. */
   reference: { active: boolean; safe: boolean } | null;
 }
 
+/** For many collections pass one `queue`, so it is not built again for each. */
 export function collectionProgress(
   snapshot: Snapshot,
   collectionId: string,
   now: number = Date.now(),
   settings: Settings = DEFAULT_SETTINGS,
+  queue: Queue = buildQueue(snapshot, now, settings),
 ): CollectionProgress {
+  const offered = queueCardIds(queue);
   const collection = snapshot.collections.find((c) => c.id === collectionId);
   if (!collection) throw new Error(`unknown collection ${collectionId}`);
   const segments = snapshot.segments.filter((s) => s.collectionId === collectionId).sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -772,6 +785,7 @@ export function collectionProgress(
   for (const s of segments) byVerse.set(s.verseNumber, [...(byVerse.get(s.verseNumber) ?? []), s]);
 
   let dueToday = 0;
+  let newWaiting = 0;
   let nextDue: number | null = null;
   const verses: VerseProgress[] = [];
   for (const [verseNumber, segs] of byVerse) {
@@ -789,8 +803,9 @@ export function collectionProgress(
       if (current.stage < 3 || stability < settings.safeStabilityDays) safe = false;
       progressSum += (current.stage - 1 + Math.min(1, stability / target)) / 3;
       if (st.active) {
-        if (st.isNew || st.due < tomorrow) dueToday++;
-        else nextDue = nextDue === null ? st.due : Math.min(nextDue, st.due);
+        if (cards.some((c) => offered.has(c.id))) dueToday++;
+        else if (st.isNew) newWaiting++;
+        else if (st.due >= tomorrow) nextDue = nextDue === null ? st.due : Math.min(nextDue, st.due);
       }
     }
     verses.push({ verseNumber, stage: minStage, safe, progress: progressSum / segs.length });
@@ -801,11 +816,12 @@ export function collectionProgress(
     const st = cardStatus(snapshot, ref, now, settings);
     reference = { active: st.active, safe: !st.isNew && st.fsrs.state === State.Review && st.fsrs.stability >= settings.safeStabilityDays };
     if (st.active) {
-      if (st.isNew || st.due < tomorrow) dueToday++;
-      else nextDue = nextDue === null ? st.due : Math.min(nextDue, st.due);
+      // waiting for a day without its chunks: neither due nor planned
+      if (offered.has(ref.id)) dueToday++;
+      else if (!st.isNew && st.due >= tomorrow) nextDue = nextDue === null ? st.due : Math.min(nextDue, st.due);
     }
   }
-  return { collection, verses, dueToday, nextDue, reference };
+  return { collection, verses, dueToday, newWaiting, nextDue, reference };
 }
 
 export interface Overview {
@@ -821,8 +837,9 @@ export interface Overview {
 export function overview(snapshot: Snapshot, now: number = Date.now(), settings: Settings = DEFAULT_SETTINGS): Overview {
   let safeVerses = 0;
   let learningVerses = 0;
+  const queue = buildQueue(snapshot, now, settings);
   for (const c of snapshot.collections) {
-    for (const v of collectionProgress(snapshot, c.id, now, settings).verses) {
+    for (const v of collectionProgress(snapshot, c.id, now, settings, queue).verses) {
       if (v.safe) safeVerses++;
       else learningVerses++;
     }
@@ -830,8 +847,7 @@ export function overview(snapshot: Snapshot, now: number = Date.now(), settings:
   const forecast = new Array<number>(7).fill(0);
   const todayStart = dayStart(now, settings.dayStartHour);
   // today: only what the queue offers (a reference card waits for a day without its chunks)
-  const queue = buildQueue(snapshot, now, settings);
-  const offered = new Set([...queue.now, ...queue.later].map((s) => s.card.id));
+  const offered = queueCardIds(queue);
   for (const card of snapshot.cards) {
     if (card.unlockedAt === null || card.retiredAt !== null) continue;
     const st = cardStatus(snapshot, card, now, settings);

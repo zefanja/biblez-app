@@ -1,4 +1,4 @@
-import { collectionProgress, completedDueDays, dayStart, progressHistory, type ProgressDay, type Settings, type Snapshot } from "@biblez/core";
+import { buildQueue, collectionProgress, completedDueDays, dayStart, progressHistory, type ProgressDay, type Settings, type Snapshot } from "@biblez/core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { useApp } from "../store";
@@ -20,9 +20,10 @@ type Week = { cells: Cell[]; month: string | null };
 
 /** Collections by progress (0..1), furthest first. */
 function collectionValues(snapshot: Snapshot, settings: Settings, now: number) {
+  const queue = buildQueue(snapshot, now, settings);
   return snapshot.collections
     .map((c) => {
-      const p = collectionProgress(snapshot, c.id, now, settings);
+      const p = collectionProgress(snapshot, c.id, now, settings, queue);
       const value = p.verses.length ? p.verses.reduce((s, v) => s + v.progress, 0) / p.verses.length : 0;
       return { id: c.id, title: c.title, value };
     })

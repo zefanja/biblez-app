@@ -1,4 +1,4 @@
-import { buildQueue, minutesFor, overview, queueBreakdown, secondsPerCard, weekRecap } from "@biblez/core";
+import { buildQueue, collectionProgress, minutesFor, overview, queueBreakdown, secondsPerCard, weekRecap } from "@biblez/core";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { impulseOfTheDay, type ImpulseKind } from "../impulses";
@@ -20,6 +20,8 @@ export function Today() {
   // the learner's own pace of the last weeks (10 s per card until there is enough history)
   const minutes = minutesFor(queue.now.length, secondsPerCard(snapshot, now));
   const ov = overview(snapshot, now, settings);
+  // chunks held back by the daily limit: learning goes on without adding a verse
+  const newWaiting = queue.now.length === 0 && settings.newSegmentsPerDay > 0 && snapshot.collections.some((c) => collectionProgress(snapshot, c.id, now, settings, queue).newWaiting > 0);
   const maxForecast = Math.max(1, ...ov.forecast);
   const locale = ui.lang === "de" ? "de-DE" : "en-US";
   const dayNames = Array.from({ length: 7 }, (_, i) => new Date(now + i * 86_400_000).toLocaleDateString(locale, { weekday: "short" }).replace(".", ""));
@@ -65,7 +67,7 @@ export function Today() {
         <div className="hero">
           <span className="display" style={{ fontSize: "1.4rem" }}>{t("allDone")}</span>
           {queue.braked && <span className="sub small">{t("brakeActive")}</span>}
-          <span className="sub">{ov.forecast[1] === 1 ? t("tomorrowOne") : ov.forecast[1] ? t("tomorrowCount", { n: ov.forecast[1] }) : t("nothingTomorrow")}</span>
+          <span className="sub">{ov.forecast[1] === 1 ? t("tomorrowOne") : ov.forecast[1] ? t("tomorrowCount", { n: ov.forecast[1] }) : newWaiting ? t("newInNextDays") : t("nothingTomorrow")}</span>
         </div>
       )}
       <WeekRecapCard now={now} />

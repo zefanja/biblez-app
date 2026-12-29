@@ -127,6 +127,8 @@ h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .warn { display: flex; gap: 10px; align-items: flex-start; background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 10px 12px; font-size: 0.85rem; line-height: 1.45; }
 .badge { font-size: 0.8rem; font-weight: 600; padding: 4px 10px; border-radius: 10px; white-space: nowrap; }
 .badge.warn-b { background: var(--warn-bg); color: var(--warn-text); }
+/* for information only, nothing to do now */
+.badge.quiet { padding-inline: 0; color: var(--muted); font-weight: 500; }
 .badge.ok { background: var(--accent-soft); color: var(--accent-strong); }
 
 .btn { min-height: 52px; border-radius: 16px; border: none; padding: 0 18px; font-size: 1.05rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }

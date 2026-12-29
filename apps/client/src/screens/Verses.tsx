@@ -1,4 +1,4 @@
-import { cardStatus, chunksToMemorize, COLLECTION_ORDERS, progressShare, SHORT_GROUP, sortCollections, type CollectionOrder, type CollectionProgress, MAX_RECITE_LINES, MIN_RECITE_LINES, reciteLinesOf, collectionProgress, nextDayStart, segmentsOf, weakTransitions } from "@biblez/core";
+import { buildQueue, cardStatus, chunksToMemorize, COLLECTION_ORDERS, progressShare, SHORT_GROUP, sortCollections, type CollectionOrder, type CollectionProgress, MAX_RECITE_LINES, MIN_RECITE_LINES, reciteLinesOf, collectionProgress, nextDayStart, segmentsOf, weakTransitions } from "@biblez/core";
 import { Fragment, useState } from "react";
 import { go } from "../App";
 import { useT, type Key } from "../i18n";
@@ -28,6 +28,7 @@ function CollectionCard({ p, now }: { p: CollectionProgress; now: number }) {
       {p.dueToday === 0 && days !== null && (
         <span className="small muted">{days === 1 ? t("nextReviewTomorrow") : t("nextReviewIn", { n: days })}</span>
       )}
+      <NewWaitingHint p={p} />
       <div className="grid2">
         <button className="btn primary" style={{ minHeight: 44 }} onClick={() => go(`study/${p.collection.id}`)} disabled={p.dueToday === 0}>{t("learn")}</button>
         <button className="btn soft" style={{ minHeight: 44 }} onClick={() => go(`recite/${p.collection.id}`)}>{t("recite")}</button>
@@ -36,9 +37,18 @@ function CollectionCard({ p, now }: { p: CollectionProgress; now: number }) {
   );
 }
 
-function StatusBadge({ p, safe }: { p: { dueToday: number }; safe: boolean }) {
+/** Why there is nothing to learn although chunks are left: they come a few per day. */
+function NewWaitingHint({ p }: { p: CollectionProgress }) {
+  const t = useT();
+  const { settings } = useApp();
+  if (p.dueToday > 0 || p.newWaiting === 0) return null;
+  return <span className="small muted">{t("newWaitingHint", { n: p.newWaiting, m: settings.newSegmentsPerDay })}</span>;
+}
+
+function StatusBadge({ p, safe }: { p: { dueToday: number; newWaiting: number }; safe: boolean }) {
   const t = useT();
   if (p.dueToday > 0) return <span className="badge warn-b">{t("due", { n: p.dueToday })}</span>;
+  if (p.newWaiting > 0) return <span className="badge quiet">{t("newWaiting", { n: p.newWaiting })}</span>;
   if (safe) return <span className="badge ok row" style={{ gap: 4 }}><Icon name="check" size={14} />{t("isSafe")}</span>;
   return null;
 }
@@ -66,6 +76,7 @@ function GroupCard({ members }: { members: CollectionProgress[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const due = members.reduce((sum, p) => sum + p.dueToday, 0);
+  const waiting = members.reduce((sum, p) => sum + p.newWaiting, 0);
   const verses = members.reduce((sum, p) => sum + p.verses.length, 0);
   const safe = members.every((p) => p.verses.every((v) => v.safe));
   return (
@@ -76,7 +87,7 @@ function GroupCard({ members }: { members: CollectionProgress[] }) {
           <span className="small muted">{t("groupShortCount", { n: members.length, v: verses })}</span>
         </div>
         <span className="row" style={{ gap: 8 }}>
-          <StatusBadge p={{ dueToday: due }} safe={safe} />
+          <StatusBadge p={{ dueToday: due, newWaiting: waiting }} safe={safe} />
           <span className={`group-chevron${open ? " open" : ""}`}><Icon name="chevron" size={18} /></span>
         </span>
       </button>
@@ -103,7 +114,8 @@ export function Verses() {
   const { snapshot, settings, ui } = useApp();
   const now = Date.now();
   const order = ui.verseOrder ?? "recent";
-  const sorted = sortCollections(snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings)), order, ui.lang);
+  const queue = buildQueue(snapshot, now, settings);
+  const sorted = sortCollections(snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings, queue)), order, ui.lang);
   const grouped = sorted.filter((p) => p.collection.group === SHORT_GROUP);
   const single = sorted.filter((p) => p.collection.group !== SHORT_GROUP);
 
@@ -188,6 +200,7 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
         <button className="btn soft" onClick={() => go(`recite/${collectionId}`)}>{t("recite")}</button>
         <button className="btn soft" onClick={() => go(`partner/${collectionId}`)}>{t("partnerButton")}</button>
       </div>
+      <NewWaitingHint p={progress} />
       <div className="list">
         {toMemorize > 1 && (
           <a className="list-row" href={`#/memorize/${collectionId}`}>

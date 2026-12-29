@@ -1,4 +1,4 @@
-import { collectionProgress } from "@biblez/core";
+import { buildQueue, collectionProgress } from "@biblez/core";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useT } from "./i18n";
 import { AccountScreen } from "./screens/Account";
@@ -89,7 +89,8 @@ function Nav({ active, collectionId }: { active: TabId; collectionId?: string })
       <span>{label}</span>
     </a>
   );
-  const collections = sidebar ? snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings)).reverse() : [];
+  const queue = sidebar ? buildQueue(snapshot, now, settings) : undefined;
+  const collections = sidebar ? snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings, queue)).reverse() : [];
   return (
     <div className="tabs">
       <a className="nav-brand" href="#/" aria-label="BibleZ">
@@ -109,6 +110,7 @@ function Nav({ active, collectionId }: { active: TabId; collectionId?: string })
               <a key={p.collection.id} href={`#/verse/${p.collection.id}`} className="nav-collection" aria-current={p.collection.id === collectionId ? "page" : undefined}>
                 <span className="nav-collection-title">{p.collection.title}</span>
                 {p.dueToday > 0 ? <span className="badge warn-b">{t("due", { n: p.dueToday })}</span>
+                  : p.newWaiting > 0 ? <span className="badge quiet">{t("newWaiting", { n: p.newWaiting })}</span>
                   : p.verses.length > 0 && p.verses.every((v) => v.safe) ? <span className="badge ok">{t("isSafe")}</span> : null}
               </a>
             ))}

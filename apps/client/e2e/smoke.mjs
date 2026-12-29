@@ -106,10 +106,11 @@ try {
   step("data persists across reload (IndexedDB)");
 
   await page.goto(`${base}/#/add`);
-  await page.getByRole("button", { name: "Eigener Text" }).click();
+  await page.getByRole("button", { name: "Text einfügen" }).click();
   await page.getByLabel("Titel").fill("Philipper 4,6–7");
-  await page.getByLabel("Text einfügen").fill("6 Sorget nichts! sondern in allen Dingen lasset eure Bitten im Gebet und Flehen mit Danksagung vor Gott kund werden. 7 Und der Friede Gottes, welcher höher ist denn alle Vernunft, bewahre eure Herzen und Sinne in Christo Jesu!");
-  await page.getByText(/2 Verse, \d+ Abschnitte erkannt/).waitFor();
+  await page.getByLabel("Dein Text").fill("6 Sorget nichts! sondern in allen Dingen lasset eure Bitten im Gebet und Flehen mit Danksagung vor Gott kund werden. 7 Und der Friede Gottes, welcher höher ist denn alle Vernunft, bewahre eure Herzen und Sinne in Christo Jesu!");
+  await page.getByText(/Verse: 2 · Abschnitte: \d+/).waitFor();
+  await page.getByRole("button", { name: "Anpassen" }).click();
   const before = await page.locator(".chunk-box").count();
   await page.locator(".chunk-main").first().click();
   await page.getByRole("button", { name: "Vor „nichts!“ trennen" }).click();
@@ -121,8 +122,10 @@ try {
   await page.locator(".word-chip:not([disabled])").first().click();
   const custom = await page.locator(".chunk-box").count();
   step(`custom text: ${before} chunks detected, split + merge work (now ${custom})`);
-  await page.getByRole("button", { name: "Sammlung anlegen" }).click();
-  await page.getByText("Lies den Vers in Ruhe").waitFor();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  // the five new chunks of today are used up: it says when the text starts instead of an empty session
+  await page.getByText("Die ersten Abschnitte kommen morgen dran.").waitFor();
+  await page.getByRole("button", { name: "Alles klar" }).waitFor();
   const created = await page.locator(".chunk").count();
   if (created !== custom) throw new Error(`collection has ${created} chunks, editor had ${custom}`);
   step("custom collection created with the edited chunks");
@@ -134,7 +137,8 @@ try {
   await page.getByText("Dieses Kapitel gibt es in dem Buch nicht.").waitFor();
   await page.getByLabel("Stelle").fill("Röm 8,28-30");
   await page.getByText("Römer 8,28–30", { exact: true }).waitFor();
-  await page.getByText(/3 Verse, \d+ Abschnitte erkannt/).waitFor();
+  await page.getByText(/Verse: 3 · Abschnitte: \d+/).waitFor();
+  await page.getByRole("button", { name: "Anpassen" }).click();
   const firstChunk = await page.locator(".chunk-main .verse").first().textContent();
   if (!firstChunk?.startsWith("Wir wissen aber")) throw new Error(`unexpected Elberfelder text: ${firstChunk}`);
   await shot("08a-add-reference");
@@ -142,12 +146,16 @@ try {
   await page.getByLabel("Übersetzung").selectOption("kjv");
   await page.getByLabel("Stelle").fill("");
   await page.getByRole("button", { name: "Psalm 23" }).click();
-  await page.getByText(/6 Verse, \d+ Abschnitte erkannt/).waitFor();
+  await page.getByText(/Verse: 6 · Abschnitte: \d+/).waitFor();
+  await page.getByRole("button", { name: "Erweitert" }).click();
   await page.getByRole("group", { name: "Abschnitte auf Stufe 3" }).getByRole("button", { name: "+" }).click();
   if ((await page.getByRole("group", { name: "Abschnitte auf Stufe 3" }).textContent())?.replace(/\D/g, "") !== "3") throw new Error("stage-3 stepper did not change");
   if (!(await page.getByText("The LORD is my shepherd;", { exact: true }).count())) throw new Error("KJV Psalm 23 missing");
-  await page.getByRole("button", { name: "Sammlung anlegen" }).click();
-  await page.getByText("Lies den Vers in Ruhe").waitFor();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await page.getByText(/Hier geht es in etwa \d+ Tagen los/).waitFor();
+  if ((await page.locator(".chunk").count()) !== 10) throw new Error("long text is not folded");
+  await page.getByRole("button", { name: "Ganzen Text zeigen" }).click();
+  if ((await page.locator(".chunk").count()) <= 10) throw new Error("long text does not unfold");
   step("suggestion chip → KJV Psalm 23 created");
 
   await page.goto(`${base}/#/verses`);
@@ -571,8 +579,24 @@ try {
   await page.getByRole("button", { name: "Anlegen" }).click();
   await page.getByRole("button", { name: "Wechseln: Lena" }).click();
   await page.waitForLoadState("load");
-  await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).click(); // a new profile starts empty
-  await page.getByText("Lies den Vers in Ruhe").waitFor();
+  // a chapter as the first text: read it once, today's chunks in front, the button in view
+  await page.getByRole("button", { name: "Anderen Vers wählen" }).click();
+  await page.getByLabel("Stelle").fill("Ps 23");
+  await page.getByText(/Verse: 6 ·/).waitFor();
+  await shot("22-add-chapter");
+  await page.getByRole("button", { name: "Andere Übersetzung?" }).click();
+  if ((await page.getByLabel("Titel").inputValue()) !== "Psalm 23") throw new Error("the passage was not carried over as title");
+  await page.getByRole("link", { name: /Text bei Bibleserver holen/ }).waitFor();
+  await page.getByRole("button", { name: "Stelle suchen" }).click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await page.getByText("Lies den Text einmal ganz").waitFor();
+  if ((await page.locator(".chunk").count()) !== 5) throw new Error("today's chunks are not in front");
+  await page.getByRole("button", { name: "Ganzen Text zeigen" }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const readyBox = await page.getByRole("button", { name: "Ich bin bereit" }).boundingBox();
+  if (!readyBox || readyBox.y + readyBox.height > 844) throw new Error("the start button is out of view on a long text");
+  await shot("23-read-chapter");
+  step("chapter: folded to today's chunks, start button stays in view");
   await page.evaluate(() => window.biblezFlush?.());
   await page.goto(`${base}/#/`);
   await page.getByRole("link", { name: "Profil wechseln (Lena)" }).waitFor();

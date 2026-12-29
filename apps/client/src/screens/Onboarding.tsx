@@ -1,4 +1,4 @@
-import { chunksToMemorize, SAMPLES, segmentsOf } from "@biblez/core";
+import { introductionPlan, SAMPLES, segmentsOf, type Segment } from "@biblez/core";
 import { useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -50,10 +50,18 @@ export function Welcome() {
   );
 }
 
-/** "Read the verse calmly" – shown before a new collection is studied for the first time. */
+/** Texts up to this many chunks are always shown in full. */
+const SHOW_ALL_UP_TO = 10;
+
+/**
+ * Shown before a new collection is studied for the first time. A short text is read calmly;
+ * a long one is read once, with today's chunks in front; when nothing new is left for today,
+ * it says when the text starts.
+ */
 export function Read({ collectionId }: { collectionId: string }) {
   const t = useT();
   const { snapshot, settings } = useApp();
+  const [showAll, setShowAll] = useState(false);
   const collection = snapshot.collections.find((c) => c.id === collectionId);
   if (!collection) {
     go("", true);
@@ -61,8 +69,27 @@ export function Read({ collectionId }: { collectionId: string }) {
   }
   const segments = segmentsOf(snapshot, collectionId);
   const multiVerse = collection.kind === "passage";
+  const plan = introductionPlan(snapshot, collectionId, Date.now(), settings);
+  const waiting = plan.unseen > 0 && plan.today.length === 0;
+  const long = !waiting && plan.today.length < plan.unseen;
   // longer texts: imprint each new chunk and chain them before stage 1
-  const canMemorize = chunksToMemorize(snapshot, collectionId, Date.now(), settings).length > 1;
+  const canMemorize = plan.today.length > 1;
+
+  const tag = (s: Segment) => (multiVerse ? `${s.verseNumber}${s.part}` : s.part);
+  const todayIds = new Set(plan.today);
+  const todays = segments.filter((s) => todayIds.has(s.id));
+  const foldable = segments.length > SHOW_ALL_UP_TO;
+  const folded = long ? todays : segments.slice(0, SHOW_ALL_UP_TO);
+  const shown = foldable && !showAll ? folded : segments;
+  const first = todays[0];
+  const last = todays[todays.length - 1];
+  const range = first && last ? (first === last ? tag(first) : `${tag(first)} – ${tag(last)}`) : "";
+
+  const waitText =
+    plan.startsIn === null ? t("readWaitOff")
+    : plan.braked ? t("readWaitBraked")
+    : plan.startsIn <= 1 ? t("readWaitTomorrow")
+    : t("readWaitDays", { n: plan.startsIn });
 
   return (
     <>
@@ -72,29 +99,39 @@ export function Read({ collectionId }: { collectionId: string }) {
         </button>
       </div>
       <div className="stack" style={{ gap: 8 }}>
-        <h2 style={{ fontSize: "1.6rem" }}>{t("readTitle")}</h2>
-        <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>{t("readText")}</p>
+        <h2 style={{ fontSize: "1.6rem" }}>{waiting ? t("readWaitTitle", { title: collection.title }) : long ? t("readLongTitle") : t("readTitle")}</h2>
+        <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>{waiting ? waitText : long ? t("readLongText") : t("readText")}</p>
       </div>
+      {long && plan.days !== null && (
+        <div className="tip"><Icon name="bulb" size={20} /><span>{t("readPlan", { n: segments.length, d: plan.days })}</span></div>
+      )}
       <div className="card stack" style={{ gap: 14, padding: 22 }}>
         <span className="small muted" style={{ fontWeight: 600 }}>{collection.title}</span>
+        {long && <span className="eyebrow" style={{ textTransform: "none", letterSpacing: 0 }}>{t("readToday", { range })}</span>}
         <div className="chunk-list">
-          {segments.map((s) => (
-            <div className="chunk" key={s.id}>
-              <span className="tag">{multiVerse ? `${s.verseNumber}${s.part}` : s.part}</span>
+          {shown.map((s) => (
+            <div className={`chunk${long && !todayIds.has(s.id) ? " later" : ""}`} key={s.id}>
+              <span className="tag">{tag(s)}</span>
               <span className="verse" style={{ lineHeight: 1.45 }}>{s.text}</span>
             </div>
           ))}
         </div>
+        {foldable && (
+          <button className="btn soft" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>{showAll ? t("readShowLess") : t("readShowAll")}</button>
+        )}
         {collection.translation && <span className="tiny muted">{collection.translation}</span>}
       </div>
-      <div className="tip">
-        <Icon name="bulb" size={20} />
-        <span>{t("readTip")}</span>
-      </div>
+      {!waiting && !long && <div className="tip"><Icon name="bulb" size={20} /><span>{t("readTip")}</span></div>}
       <div className="grow" />
-      <div className="stack">
-        <button className="btn primary lg" onClick={() => go(`study/${collectionId}`, true)}>{t("ready")}</button>
-        {canMemorize && <button className="btn ghost" onClick={() => go(`memorize/${collectionId}`, true)}>{t("memorizeOffer")}</button>}
+      <div className="stack sticky-actions">
+        {waiting ? (
+          <button className="btn primary lg" onClick={() => go("", true)}>{t("readWaitOk")}</button>
+        ) : (
+          <>
+            <button className="btn primary lg" onClick={() => go(`study/${collectionId}`, true)}>{t("ready")}</button>
+            {canMemorize && <button className="btn ghost" onClick={() => go(`memorize/${collectionId}`, true)}>{t("memorizeOffer")}</button>}
+          </>
+        )}
       </div>
     </>
   );

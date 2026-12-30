@@ -14,8 +14,6 @@ export function Today() {
   const unlock = useUnlock();
   const now = Date.now();
   const queue = buildQueue(snapshot, now, settings);
-  const reviews = queue.now.filter((s) => !s.isNew).length;
-  const fresh = queue.now.length - reviews;
   const parts = queueBreakdown(queue, settings);
   // the learner's own pace of the last weeks (10 s per card until there is enough history)
   const minutes = minutesFor(queue.now.length, secondsPerCard(snapshot, now));
@@ -49,17 +47,16 @@ export function Today() {
         <div className="hero">
           <div className="stack" style={{ gap: 4 }}>
             <span className="display" style={{ fontSize: "1.5rem" }}>
-              {reviews > 0 ? (reviews === 1 ? t("dueOne") : t("dueReviews", { n: reviews })) : t("onlyNew", { n: fresh, m: minutes })}
+              {queue.now.length === 1 ? t("cardsTodayOne") : t("cardsToday", { n: queue.now.length })}
             </span>
-            {reviews > 0 && fresh > 0 && <span className="sub">{t("plusNew", { n: fresh, m: minutes })}</span>}
+            <span className="sub">{t("aboutMinutes", { m: minutes })}</span>
           </div>
-          {reviews > 0 && (
-            <ol className="breakdown" aria-label={t("queueOrder")}>
-              {parts.consolidate > 0 && <li><span>{t("qConsolidate")}</span><b>{parts.consolidate}</b></li>}
-              {parts.keep > 0 && <li><span>{t("qKeep")}</span><b>{parts.keep}</b></li>}
-              {parts.fresh > 0 && <li className="sub"><span>{t("qFresh")}</span><b>{parts.fresh}</b></li>}
-            </ol>
-          )}
+          <ol className="breakdown" aria-label={t("queueOrder")}>
+            {parts.consolidate > 0 && <li><span>{t("qConsolidate")}</span><b>{parts.consolidate}</b></li>}
+            {parts.keep > 0 && <li><span>{t("qKeep")}</span><b>{parts.keep}</b></li>}
+            {parts.stepUp > 0 && <li><span>{t("qStepUp")}</span><b>{parts.stepUp}</b></li>}
+            {parts.fresh > 0 && <li><span>{t("qFresh")}</span><b>{parts.fresh}</b></li>}
+          </ol>
           {queue.braked && <span className="sub small">{t("brakeActive")}</span>}
           <button className="btn light lg" onClick={() => go("study")}>{t("letsGo")}</button>
         </div>

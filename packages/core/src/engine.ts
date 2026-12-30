@@ -851,7 +851,11 @@ export function overview(snapshot: Snapshot, now: number = Date.now(), settings:
   for (const card of snapshot.cards) {
     if (card.unlockedAt === null || card.retiredAt !== null) continue;
     const st = cardStatus(snapshot, card, now, settings);
-    if (st.isNew) continue;
+    if (st.isNew) {
+      // new cards have no due date; today's are known, so today shows everything that is left
+      if (offered.has(card.id)) forecast[0]!++;
+      continue;
+    }
     let idx = Math.max(0, Math.floor((dayStart(st.due, settings.dayStartHour) - todayStart) / 86_400_000));
     if (idx === 0 && !offered.has(card.id)) {
       if (isReferenceCard(card)) continue; // its day is not known yet

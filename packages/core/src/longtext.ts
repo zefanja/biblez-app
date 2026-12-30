@@ -16,15 +16,18 @@ export interface QueueBreakdown {
   consolidate: number;
   /** Stage 3 with stability ≥ safeStabilityDays (Manzil). */
   keep: number;
-  /** New chunks, after the reviews (Sabaq). */
+  /** Known chunks that come for the first time on a higher stage (or as reference card). */
+  stepUp: number;
+  /** New chunks, never studied before (Sabaq). */
   fresh: number;
 }
 
-/** Splits today's queue into "consolidate", "keep safe" and "new" (display only). */
+/** Splits today's queue into "consolidate", "keep safe", "one stage up" and "new" (display only); the sum is queue.now. */
 export function queueBreakdown(queue: Queue, settings: Settings = DEFAULT_SETTINGS): QueueBreakdown {
-  const result: QueueBreakdown = { consolidate: 0, keep: 0, fresh: 0 };
+  const result: QueueBreakdown = { consolidate: 0, keep: 0, stepUp: 0, fresh: 0 };
   for (const s of queue.now) {
-    if (s.isNew) result.fresh++;
+    if (s.isNew && s.card.stage === 1) result.fresh++;
+    else if (s.isNew) result.stepUp++;
     else if (isSafeStatus(s, settings)) result.keep++;
     else result.consolidate++;
   }

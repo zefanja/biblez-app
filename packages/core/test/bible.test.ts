@@ -108,6 +108,10 @@ describe.skipIf(!existsSync(dataDir))("generated Bible data", () => {
   it("Luther 1912: typos of the source in Psalm 119 are corrected", () => {
     const psalm = (JSON.parse(readFileSync(new URL("lut1912/PSA.json", dataDir), "utf8")) as BibleBook).chapters[118]!;
     expect(psalm[10]).toBe("Ich behalte dein Wort in meinem Herzen, auf daß ich nicht wider dich sündige.");
+    expect(psalm[65]).toBe("Lehre mich heilsame Sitten und Erkenntnis; denn ich glaube deinen Geboten.");
+    expect(psalm[92]).toBe("Ich will deine Befehle nimmermehr vergessen; denn du erquickest mich damit.");
+    expect(psalm[107]).toBe("Laß dir gefallen, HERR, das willige Opfer meines Mundes und lehre mich deine Rechte.");
+    expect(psalm[144]).toBe("Ich rufe von ganzem Herzen; erhöre mich, HERR, daß ich deine Rechte halte.");
     expect(psalm[104]).toBe("Dein Wort ist meines Fußes Leuchte und ein Licht auf meinem Wege.");
   });
   it.each(list.map((t) => [t.id, t.language] as const))("%s resolves every suggested reference", (id, lang) => {

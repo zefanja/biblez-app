@@ -45,7 +45,11 @@ const SOURCES: Source[] = [
     sha256: "5df33f4bf3e086b6490b467cf8ddbf4cf95126b2826efaddf17b223ddd07f92b", parse: parseOsis,
     corrections: [
       { book: "PSA", chapter: 119, verse: 11, from: "nicht wieder dich sündige", to: "nicht wider dich sündige" },
+      { book: "PSA", chapter: 119, verse: 66, from: "den ich glaube", to: "denn ich glaube" },
+      { book: "PSA", chapter: 119, verse: 93, from: "erqickest", to: "erquickest" },
       { book: "PSA", chapter: 119, verse: 105, from: "meine Fußes Leuchte", to: "meines Fußes Leuchte" },
+      { book: "PSA", chapter: 119, verse: 108, from: "HERR das willige", to: "HERR, das willige" },
+      { book: "PSA", chapter: 119, verse: 145, from: "dein Rechte", to: "deine Rechte" },
     ],
   },
   {

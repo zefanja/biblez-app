@@ -48,6 +48,15 @@ try {
   await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).waitFor();
   await page.getByRole("button", { name: "Überspringen" }).waitFor();
   await shot("01-welcome"); step("welcome screen (with skip)");
+  // iOS: trial length, what is locked later and the price are named before the start (3.1.1)
+  if (await page.getByTestId("trial-intro").count()) throw new Error("web: trial announced on the welcome screen");
+  await page.evaluate(() => window.biblezSimulateUnlock({ downloadedAt: Date.now(), purchased: false, environment: "production" }));
+  await page.getByTestId("trial-intro").getByText("14 Tage kostenlos testen").waitFor();
+  await page.getByTestId("trial-intro").getByText("einmalig 6,99 €", { exact: false }).waitFor();
+  await shot("01b-welcome-ios");
+  await page.evaluate(() => window.biblezSimulateUnlock(null));
+  await page.getByTestId("trial-intro").waitFor({ state: "detached" });
+  step("welcome screen on iOS announces trial and price");
 
   await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).click();
   await page.getByText("Lies den Vers in Ruhe").waitFor();

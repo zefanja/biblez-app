@@ -31,6 +31,8 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify((JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version),
     __OPERATOR__: JSON.stringify(operator),
+    // iOS builds for testing the trial; never set for a build that goes to App Review
+    __DEVELOPER_SWITCH__: JSON.stringify(env("DEVELOPER_SWITCH") === "on"),
   },
   optimizeDeps: { include: ["sql.js"] },
   // dev: the account server (pnpm dev:server) under the same origin, like nginx in production

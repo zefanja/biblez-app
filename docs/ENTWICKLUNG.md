@@ -533,9 +533,18 @@ Regeln:
   Fortschritt, Einstellungen, Export, Backup, Anki-Import und Sync bleiben frei – keine
   Daten als Geisel. Nichts davon steht in der Datenbank oder im Backup.
 - Der Bezahl-Bildschirm nennt den Preis aus dem Store (`Product.displayPrice`), die
-  übrigen Testtage und den Grund (jährliche Apple-Gebühr). **Kein Link zur Web-App** und
+  übrigen Testtage und den Grund (jährliche Gebühr für den App Store). **Kein Link zur Web-App** und
   kein Hinweis, wie man dort kostenlos lernt (App-Store-Richtlinie 3.1.1/3.1.3).
-- Mindestziel bleibt iOS 14: dort gibt es kein StoreKit 2, die App bleibt offen.
+- Der **Willkommens-Bildschirm** nennt auf iOS vor dem Start Dauer, spätere Sperren und Preis
+  (Richtlinie 3.1.1, `TrialIntro` in `screens/Onboarding.tsx`).
+- Texte der App nennen **keine anderen Plattformen** (Richtlinie 2.3.10); `i18n-strings.test.ts`
+  prüft das.
+- Mindestziel ist iOS 15 (StoreKit 2).
+- **Privacy Manifest** `ios/App/App/PrivacyInfo.xcprivacy`: neue Datenarten oder „Required
+  Reason APIs“ dort eintragen, passend zur Datenschutzerklärung und zu App Store Connect.
+- **Verschlüsselung:** `ITSAppUsesNonExemptEncryption` ist `false`: Die App nutzt nur HTTPS des
+  Systems. Das SQLite-Plugin bringt SQLCipher mit, die Datenbank bleibt aber unverschlüsselt
+  (`iosIsEncryption: false`). Wer das ändert, muss die Angabe neu prüfen.
 
 #### Einrichtung in App Store Connect (einmalig)
 
@@ -567,10 +576,12 @@ Regeln:
   testet man mit „Kaufen erlauben“/Rückerstattung im Sandbox-Konto.
 - Sandbox und TestFlight melden als Download-Datum immer 2013-08-01. Außerhalb der
   Produktion (`AppTransaction.environment` ≠ `.production`) zählt deshalb der **erste
-  App-Start**. In den Einstellungen erscheint dann der Abschnitt **„Entwickler (nur
+  App-Start**. In Test-Builds (Häkchen „developer switch“ beim Start des Workflows, bzw.
+  `BIBLEZ_DEVELOPER_SWITCH=on` beim Bauen) erscheint in den Einstellungen dann der Abschnitt **„Entwickler (nur
   TestFlight)“**: „Testzeit abgelaufen“ (Beginn vor 15 Tagen), „Testzeit neu“ (Beginn
   jetzt), „Zurück zum ersten Start“. Das Plugin verweigert diese Schalter in der
-  Produktion; in der App-Store-Version sind sie unsichtbar.
+  Produktion. Auch Apples Prüfer arbeiten in der Sandbox: **Nur Builds ohne das Häkchen zur
+  Prüfung einreichen** (Tag-Builds haben es nie).
 - Im Browser (E2E) simuliert `window.biblezSimulateUnlock({ downloadedAt, purchased,
   environment })` die iOS-App (nur im Speicher, `null` beendet es);
   `apps/client/e2e/smoke.mjs` prüft damit Sperre, Bezahl-Bildschirm, Entwicklerschalter
@@ -599,6 +610,7 @@ kompiliert) – macOS-Runner sind knapp und langsam. Secrets unter *Settings →
 | `APPLE_TEAM_ID` | Team-ID aus dem Apple-Developer-Konto (10 Zeichen) |
 | `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` | App Store Connect → Benutzer und Zugriff → Integrationen → API-Schlüssel |
 | `APPSTORE_KEY_P8` | Inhalt der heruntergeladenen `AuthKey_….p8` |
+| `BIBLEZ_OPERATOR_NAME`, `…_STREET`, `…_CITY`, `…_COUNTRY`, `BIBLEZ_EMAIL`, `BIBLEZ_HOSTING_PROVIDER` | optional, nur iOS: Verantwortlicher in der Datenschutzerklärung der App |
 
 iOS signiert automatisch über den API-Schlüssel (Rolle **Admin**, damit Xcode
 das Verteilungszertifikat in der Cloud anlegen darf) – keine Zertifikate oder
@@ -668,8 +680,9 @@ Hosting-Anbieter stehen nie im Repository: `apps/client/vite.config.ts` liest si
 denselben Variablen wie die Website (`BIBLEZ_OPERATOR_NAME`, `…_STREET`, `…_CITY`, `…_COUNTRY`,
 `BIBLEZ_EMAIL`, `BIBLEZ_HOSTING_PROVIDER`) – aus der Umgebung, aus `BIBLEZ_ENV_FILE`, aus `.env`
 im Repo (git-ignoriert) oder aus `../biblez-website/.env`. Liegt das Website-Repo daneben, braucht
-es also nichts weiter. Ohne die Angaben (z. B. in CI) verweist die App für Name und Anschrift auf
-biblez.de/datenschutz. Release-Builds (Uberspace, Android, iOS) deshalb dort bauen, wo die
+es also nichts weiter. Der iOS-Build in GitHub Actions nimmt sie aus gleichnamigen Secrets.
+Ohne die Angaben verweist die App für Name und Anschrift auf
+biblez.de/datenschutz. Release-Builds (Uberspace, Android) deshalb dort bauen, wo die
 `.env` liegt.
 
 ## Wichtige Regeln im Code

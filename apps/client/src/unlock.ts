@@ -40,7 +40,7 @@ export interface UnlockInfo extends UnlockState {
   status: NativeUnlockStatus | null;
   /** localized price from the App Store, null until loaded */
   price: string | null;
-  /** the developer switch may be shown (TestFlight/sandbox, Xcode) */
+  /** the developer switch may be shown (test build outside production) */
   developer: boolean;
 }
 
@@ -66,7 +66,8 @@ function compute(now = Date.now()): UnlockInfo {
     error: status ? (status.error ?? null) : "loading",
     now,
   });
-  const developer = !!status && (status.environment === "sandbox" || status.environment === "xcode");
+  // App Review also runs in the sandbox: only builds made for testing have the switch
+  const developer = (__DEVELOPER_SWITCH__ || simulated !== null) && !!status && (status.environment === "sandbox" || status.environment === "xcode");
   return { ...state, status, price, developer };
 }
 

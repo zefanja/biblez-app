@@ -11,6 +11,7 @@ const config: CapacitorConfig = {
     },
     CapacitorSQLite: {
       androidIsEncryption: false,
+      iosIsEncryption: false,
     },
   },
 };

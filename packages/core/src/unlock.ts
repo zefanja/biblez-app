@@ -1,9 +1,9 @@
 // Trial and one-time unlock – iOS only (brief §0, E27). Android and the web stay free.
 //
 // The native side (apps/client/ios/App/App/UnlockPlugin.swift) reports facts from StoreKit:
-// when the trial started (Apple-signed date of the first download, or the first launch
-// outside production), whether the full version was bought, and whether anything failed.
-// This function turns those facts into a decision. It never locks on doubt: unknown
+// when the trial was started (Apple-signed date of the free in-app purchase "14-day Trial",
+// App Review Guideline 3.1.1), whether the full version was bought, and whether anything failed.
+// This function turns those facts into a decision. It never locks on doubt: invalid
 // dates, StoreKit errors and unverified data all leave the app open (fail open).
 
 export const TRIAL_DAYS = 14;
@@ -11,13 +11,15 @@ export const TRIAL_DAYS = 14;
 export const TRIAL_HINT_DAYS = 3;
 /** Non-consumable in-app purchase in App Store Connect. */
 export const FULL_VERSION_PRODUCT_ID = "de.biblez.app.full";
+/** Free non-consumable (price 0) that starts the trial, named "14-day Trial" in App Store Connect. */
+export const TRIAL_PRODUCT_ID = "de.biblez.app.trial14";
 
 const DAY_MS = 86_400_000;
 
 export interface UnlockInput {
   /** Capacitor platform: "ios", "android" or "web". */
   platform: string;
-  /** Start of the trial in ms, null while unknown. */
+  /** Start of the trial in ms, null if it was not started yet. */
   trialStart: number | null;
   /** Verified, not revoked purchase of the full version. */
   purchased: boolean;
@@ -31,11 +33,13 @@ export type UnlockReason =
   | "free"
   /** The full version was bought. */
   | "purchased"
+  /** The trial was not started yet: locked until the user starts it (or buys). */
+  | "notStarted"
   /** Within the 14 days. */
   | "trial"
   /** The trial is over and nothing was bought: locked. */
   | "expired"
-  /** StoreKit failed, data unverified or no date yet: open, checked again later. */
+  /** StoreKit failed, data unverified or an invalid date: open, checked again later. */
   | "unknown";
 
 export interface UnlockState {
@@ -57,7 +61,8 @@ export function unlockState(input: UnlockInput): UnlockState {
   if (input.purchased) return open("purchased");
   if (input.error) return open("unknown");
   const start = input.trialStart;
-  if (start === null || !Number.isFinite(start) || start <= 0 || !Number.isFinite(input.now)) return open("unknown");
+  if (start === null) return { locked: true, reason: "notStarted", daysLeft: null, trialEndsAt: null, hint: false };
+  if (!Number.isFinite(start) || start <= 0 || !Number.isFinite(input.now)) return open("unknown");
 
   const end = start + TRIAL_DAYS * DAY_MS;
   if (input.now >= end) return { locked: true, reason: "expired", daysLeft: 0, trialEndsAt: end, hint: false };
@@ -66,5 +71,5 @@ export function unlockState(input: UnlockInput): UnlockState {
   return { locked: false, reason: "trial", daysLeft, trialEndsAt: end, hint: daysLeft <= TRIAL_HINT_DAYS };
 }
 
-/** Screens that need the full version once the trial is over (route names in the app). */
+/** Screens that need the running trial or the full version (route names in the app). */
 export const LOCKED_ROUTES: readonly string[] = ["study", "recite", "memorize", "partner", "add"];

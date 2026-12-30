@@ -35,6 +35,10 @@ on:
         description: "Upload the iOS build to TestFlight (needs the App Store Connect secrets)"
         type: boolean
         default: false
+      developer_switch:
+        description: "iOS: developer switch for the trial in the settings (test build, never submit it for review)"
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -146,7 +150,8 @@ jobs:
     name: iOS
     needs: ios-gate
     if: needs.ios-gate.outputs.run == 'true'
-    runs-on: macos-15
+    # Apple only accepts uploads built with Xcode 26 or later (macos-15 defaults to Xcode 16)
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       HAS_APPLE_KEY: ${{ secrets.APPSTORE_KEY_ID != '' && secrets.APPSTORE_ISSUER_ID != '' && secrets.APPSTORE_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
@@ -173,6 +178,15 @@ jobs:
       - run: pnpm bibles
 
       - name: Web build + Capacitor sync (pod install)
+        env:
+          # operator named in the privacy policy; without them the app links to the website
+          BIBLEZ_OPERATOR_NAME: ${{ secrets.BIBLEZ_OPERATOR_NAME }}
+          BIBLEZ_OPERATOR_STREET: ${{ secrets.BIBLEZ_OPERATOR_STREET }}
+          BIBLEZ_OPERATOR_CITY: ${{ secrets.BIBLEZ_OPERATOR_CITY }}
+          BIBLEZ_OPERATOR_COUNTRY: ${{ secrets.BIBLEZ_OPERATOR_COUNTRY }}
+          BIBLEZ_EMAIL: ${{ secrets.BIBLEZ_EMAIL }}
+          BIBLEZ_HOSTING_PROVIDER: ${{ secrets.BIBLEZ_HOSTING_PROVIDER }}
+          BIBLEZ_DEVELOPER_SWITCH: ${{ inputs.developer_switch == true && 'on' || '' }}
         run: |
           pnpm --filter @biblez/client build
           cd apps/client && npx cap sync ios

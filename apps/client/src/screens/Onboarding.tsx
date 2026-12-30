@@ -1,9 +1,36 @@
-import { introductionPlan, SAMPLES, segmentsOf, type Segment } from "@biblez/core";
-import { useState } from "react";
+import { introductionPlan, SAMPLES, segmentsOf, TRIAL_DAYS, type Segment } from "@biblez/core";
+import { useEffect, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { actions, useApp } from "../store";
 import { Icon, Logo } from "../ui";
+import { loadPrice, useUnlock } from "../unlock";
+
+/**
+ * iOS only: says before the first use how long the trial is, what needs the full version
+ * afterwards and what it costs (App Review Guideline 3.1.1).
+ */
+function TrialIntro() {
+  const t = useT();
+  const { reason, price } = useUnlock();
+  const paid = reason !== "free" && reason !== "purchased" && reason !== "trial";
+  useEffect(() => {
+    if (paid) void loadPrice();
+  }, [paid]);
+  if (!paid) return null;
+  // installed again after the trial
+  if (reason === "expired") return <div className="tip"><Icon name="info" size={20} /><span>{t("trialEnded")}</span></div>;
+  return (
+    <div className="tip" data-testid="trial-intro">
+      <Icon name="info" size={20} />
+      <span>
+        <b>{t("trialIntroTitle", { n: TRIAL_DAYS })}</b>
+        <br />
+        {price ? t("trialIntroPrice", { n: TRIAL_DAYS, price }) : t("trialIntro", { n: TRIAL_DAYS })}
+      </span>
+    </div>
+  );
+}
 
 export function Welcome() {
   const t = useT();
@@ -40,6 +67,7 @@ export function Welcome() {
         <span className="verse small">»{preview} …«</span>
         <span className="small muted">{sample.title} · {sample.translation}</span>
       </div>
+      <TrialIntro />
       <div className="grow" />
       <div className="stack">
         <button className="btn primary lg" onClick={start} disabled={starting}>{t("startWith", { title: sample.title })}</button>

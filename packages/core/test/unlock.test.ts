@@ -60,8 +60,14 @@ describe("unlockState", () => {
     expect(ios({ error: "unknown", purchased: true }).reason).toBe("purchased");
   });
 
-  it("fails open while the start of the trial is unknown or invalid", () => {
-    for (const trialStart of [null, Number.NaN, 0, -5, Number.POSITIVE_INFINITY]) {
+  it("is locked until the trial is started, but not on errors or after a purchase", () => {
+    expect(ios({ trialStart: null })).toEqual({ locked: true, reason: "notStarted", daysLeft: null, trialEndsAt: null, hint: false });
+    expect(ios({ trialStart: null, error: "network" })).toMatchObject({ locked: false, reason: "unknown" });
+    expect(ios({ trialStart: null, purchased: true })).toMatchObject({ locked: false, reason: "purchased" });
+  });
+
+  it("fails open while the start of the trial is invalid", () => {
+    for (const trialStart of [Number.NaN, 0, -5, Number.POSITIVE_INFINITY]) {
       expect(ios({ trialStart, now: start + 30 * DAY })).toMatchObject({ locked: false, reason: "unknown" });
     }
   });

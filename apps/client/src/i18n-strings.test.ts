@@ -22,4 +22,11 @@ describe("i18n strings", () => {
   it("have no empty texts", () => {
     expect(keys.filter((k) => !de[k].trim() || !en[k].trim())).toEqual([]);
   });
+
+  // App Review Guideline 2.3.10: the iOS app must not name other mobile platforms
+  it("name no other mobile platform, except texts only the web shows", () => {
+    const webOnly: Key[] = ["reminderWebOnly"];
+    const other = /android|google play|play store|f-droid/i;
+    expect(keys.filter((k) => !webOnly.includes(k) && (other.test(de[k]) || other.test(en[k])))).toEqual([]);
+  });
 });

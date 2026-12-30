@@ -502,7 +502,7 @@ App-Icon und Startbildschirm erzeugt `pnpm icons` mit (`Assets.xcassets`).
 ### iOS: Testzeit und Vollversion
 
 Nur die iOS-App kostet etwas (Steckbrief E27): kostenloser Download, **14 Tage
-Testzeit**, danach einmaliger In-App-Kauf „Vollversion“ (nicht verbrauchbar,
+Testzeit** (selbst gestartet, Kauf für 0 €), danach einmaliger In-App-Kauf „Vollversion“ (nicht verbrauchbar,
 Produkt-ID `de.biblez.app.full`). Android und Web bleiben kostenlos und rufen
 nichts davon auf. Kein eigener Server, kein RevenueCat – nur StoreKit 2.
 
@@ -516,10 +516,12 @@ nichts davon auf. Kein eigener Server, kein RevenueCat – nur StoreKit 2.
 
 Regeln:
 
-- **Testbeginn** ist das von Apple signierte Datum des ersten Downloads
-  (`AppTransaction.shared` → `.verified` → `originalPurchaseDate`, iOS 16+).
-  Neuinstallation setzt die Testzeit daher nicht zurück. Unter iOS 16 (und außerhalb der
-  Produktion, s. u.) gilt das Datum des ersten App-Starts auf dem Gerät.
+- **Testbeginn**: Der Nutzer startet die Testzeit selbst. Das ist ein nicht verbrauchbarer
+  In-App-Kauf für 0 € (`de.biblez.app.trial14`, „14-day Trial“, Richtlinie 3.1.1); es zählt das
+  von Apple signierte `originalPurchaseDate`. Er hängt an der Apple-ID: Neuinstallation oder ein
+  zweites Gerät starten keine neue Testzeit. Vorher sind die `LOCKED_ROUTES` gesperrt und
+  zeigen den Startknopf. Kann der App Store die Testzeit nicht starten (Fehler, nicht Abbruch),
+  bleibt die App bis zum nächsten Start offen.
 - **Kauf**: `Transaction.currentEntitlements`, nur verifiziert und ohne `revocationDate`
   (Erstattung → wieder gesperrt, falls die Testzeit vorbei ist). Kaufen über
   `Product.products(for:)` + `purchase()`, „Käufe wiederherstellen“ über `AppStore.sync()`.
@@ -528,14 +530,23 @@ Regeln:
 - **Fail open**: Schlägt `AppTransaction` oder StoreKit fehl (z. B. `StoreKitError.unknown`,
   offline ohne Cache) oder ist etwas `.unverified`, wird **nicht** gesperrt. Die App fragt
   nach einer Minute, bei jeder Rückkehr in die App und beim nächsten Start erneut.
-- **Gesperrt** nach Ablauf sind nur Lernen, Rezitieren, Einprägen, Abhören und „Vers
+- **Gesperrt** vor dem Start und nach Ablauf sind nur Lernen, Rezitieren, Einprägen, Abhören und „Vers
   hinzufügen“ (`LOCKED_ROUTES`); sie zeigen den Bezahl-Bildschirm. Lesen, Verse ansehen,
   Fortschritt, Einstellungen, Export, Backup, Anki-Import und Sync bleiben frei – keine
   Daten als Geisel. Nichts davon steht in der Datenbank oder im Backup.
 - Der Bezahl-Bildschirm nennt den Preis aus dem Store (`Product.displayPrice`), die
-  übrigen Testtage und den Grund (jährliche Apple-Gebühr). **Kein Link zur Web-App** und
+  übrigen Testtage und den Grund (Entwicklung, Hosting, Server, App-Store-Gebühren). **Kein Link zur Web-App** und
   kein Hinweis, wie man dort kostenlos lernt (App-Store-Richtlinie 3.1.1/3.1.3).
-- Mindestziel bleibt iOS 14: dort gibt es kein StoreKit 2, die App bleibt offen.
+- Der **Willkommens-Bildschirm** nennt auf iOS vor dem Start Dauer, spätere Sperren und Preis
+  (Richtlinie 3.1.1, `TrialIntro` in `screens/Onboarding.tsx`).
+- Texte der App nennen **keine anderen Plattformen** (Richtlinie 2.3.10); `i18n-strings.test.ts`
+  prüft das.
+- Mindestziel ist iOS 15 (StoreKit 2).
+- **Privacy Manifest** `ios/App/App/PrivacyInfo.xcprivacy`: neue Datenarten oder „Required
+  Reason APIs“ dort eintragen, passend zur Datenschutzerklärung und zu App Store Connect.
+- **Verschlüsselung:** `ITSAppUsesNonExemptEncryption` ist `false`: Die App nutzt nur HTTPS des
+  Systems. Das SQLite-Plugin bringt SQLCipher mit, die Datenbank bleibt aber unverschlüsselt
+  (`iosIsEncryption: false`). Wer das ändert, muss die Angabe neu prüfen.
 
 #### Einrichtung in App Store Connect (einmalig)
 
@@ -552,10 +563,36 @@ Regeln:
    Deutsch und Englisch, Screenshot des Bezahl-Bildschirms für die Prüfung.
    Den Kauf mit der nächsten App-Version **zur Prüfung einreichen** (beim ersten Mal
    zusammen mit dem Build).
-5. Die App selbst bleibt **kostenlos** (Preisstufe 0). In der App-Beschreibung erwähnen:
+5. Genauso einen zweiten **nicht verbrauchbaren** Kauf für die Testzeit anlegen: Produkt-ID
+   `de.biblez.app.trial14`, Preis **0**, Anzeigename „14-day Trial“ (Deutsch „14 Tage
+   Testzeit“). Das Namensmuster „XX-day Trial“ gibt Apple vor. „Familienfreigabe“ aus lassen.
+   Beide Käufe zusammen mit der App-Version einreichen.
+6. Die App selbst bleibt **kostenlos** (Preisstufe 0). In der App-Beschreibung erwähnen:
    „14 Tage kostenlos testen, danach einmaliger Kauf der Vollversion“.
-6. Die **Capability „In-App Purchase“** ist für App-IDs automatisch aktiv; Signatur
+7. Die **Capability „In-App Purchase“** ist für App-IDs automatisch aktiv; Signatur
    per API-Schlüssel wie unter „Builds in GitHub Actions“.
+
+#### Store-Eintrag (Texte und Screenshots)
+
+Im Layout von `fastlane deliver`; ohne fastlane einfach nach App Store Connect kopieren.
+
+| Was | Wo |
+|-----|----|
+| Name, Untertitel, Schlüsselwörter, Beschreibung, Werbetext, Links | `fastlane/metadata/{de-DE,en-US}/*.txt` (Längen prüft `store-metadata.test.ts`) |
+| Hinweise für die Prüfer | `fastlane/metadata/review_information/notes.txt` |
+| Screenshots iPhone 6,9" und iPad 13" | `fastlane/screenshots/{de-DE,en-US}/` |
+| Screenshots der beiden Käufe für die Prüfung | `fastlane/iap-review/{trial14,full}.png` |
+
+`pnpm screenshots:ios` erzeugt alle Bilder neu.
+
+Texte der In-App-Käufe:
+
+| Kauf | Sprache | Anzeigename | Beschreibung |
+|------|---------|-------------|--------------|
+| `de.biblez.app.trial14` | DE | 14 Tage Testzeit | Alle Funktionen 14 Tage kostenlos |
+| | EN | 14-day Trial | All features free for 14 days |
+| `de.biblez.app.full` | DE | Vollversion | Einmal kaufen, dauerhaft lernen |
+| | EN | Full version | Buy once, keep learning for good |
 
 #### Testen (TestFlight, Sandbox)
 
@@ -565,13 +602,14 @@ Regeln:
   anlegen und auf dem iPhone unter Einstellungen → App Store → Sandbox-Account anmelden.
   Dort lässt sich auch der **Kaufverlauf löschen**, um erneut zu kaufen; Erstattungen
   testet man mit „Kaufen erlauben“/Rückerstattung im Sandbox-Konto.
-- Sandbox und TestFlight melden als Download-Datum immer 2013-08-01. Außerhalb der
-  Produktion (`AppTransaction.environment` ≠ `.production`) zählt deshalb der **erste
-  App-Start**. In den Einstellungen erscheint dann der Abschnitt **„Entwickler (nur
-  TestFlight)“**: „Testzeit abgelaufen“ (Beginn vor 15 Tagen), „Testzeit neu“ (Beginn
-  jetzt), „Zurück zum ersten Start“. Das Plugin verweigert diese Schalter in der
-  Produktion; in der App-Store-Version sind sie unsichtbar.
-- Im Browser (E2E) simuliert `window.biblezSimulateUnlock({ downloadedAt, purchased,
+- Auch die Testzeit läuft dort über die Sandbox; „Kaufverlauf löschen“ setzt sie zurück.
+  In Test-Builds (Häkchen „developer switch“ beim Start des Workflows, bzw.
+  `BIBLEZ_DEVELOPER_SWITCH=on` beim Bauen) erscheint in den Einstellungen der Abschnitt
+  **„Entwickler (nur TestFlight)“**: „Testzeit abgelaufen“ (Beginn vor 15 Tagen), „Testzeit neu“
+  (Beginn jetzt), „Zurück zur echten Testzeit“. Das Plugin verweigert diese Schalter in der
+  Produktion. Auch Apples Prüfer arbeiten in der Sandbox: **Nur Builds ohne das Häkchen zur
+  Prüfung einreichen** (Tag-Builds haben es nie).
+- Im Browser (E2E) simuliert `window.biblezSimulateUnlock({ trialStartedAt, purchased,
   environment })` die iOS-App (nur im Speicher, `null` beendet es);
   `apps/client/e2e/smoke.mjs` prüft damit Sperre, Bezahl-Bildschirm, Entwicklerschalter
   und Kauf. Den echten Ablauf (Preis, Kaufdialog, Wiederherstellen, `Transaction.updates`)
@@ -599,6 +637,7 @@ kompiliert) – macOS-Runner sind knapp und langsam. Secrets unter *Settings →
 | `APPLE_TEAM_ID` | Team-ID aus dem Apple-Developer-Konto (10 Zeichen) |
 | `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` | App Store Connect → Benutzer und Zugriff → Integrationen → API-Schlüssel |
 | `APPSTORE_KEY_P8` | Inhalt der heruntergeladenen `AuthKey_….p8` |
+| `BIBLEZ_OPERATOR_NAME`, `…_STREET`, `…_CITY`, `…_COUNTRY`, `BIBLEZ_EMAIL`, `BIBLEZ_HOSTING_PROVIDER` | optional, nur iOS: Verantwortlicher in der Datenschutzerklärung der App |
 
 iOS signiert automatisch über den API-Schlüssel (Rolle **Admin**, damit Xcode
 das Verteilungszertifikat in der Cloud anlegen darf) – keine Zertifikate oder
@@ -668,8 +707,9 @@ Hosting-Anbieter stehen nie im Repository: `apps/client/vite.config.ts` liest si
 denselben Variablen wie die Website (`BIBLEZ_OPERATOR_NAME`, `…_STREET`, `…_CITY`, `…_COUNTRY`,
 `BIBLEZ_EMAIL`, `BIBLEZ_HOSTING_PROVIDER`) – aus der Umgebung, aus `BIBLEZ_ENV_FILE`, aus `.env`
 im Repo (git-ignoriert) oder aus `../biblez-website/.env`. Liegt das Website-Repo daneben, braucht
-es also nichts weiter. Ohne die Angaben (z. B. in CI) verweist die App für Name und Anschrift auf
-biblez.de/datenschutz. Release-Builds (Uberspace, Android, iOS) deshalb dort bauen, wo die
+es also nichts weiter. Der iOS-Build in GitHub Actions nimmt sie aus gleichnamigen Secrets.
+Ohne die Angaben verweist die App für Name und Anschrift auf
+biblez.de/datenschutz. Release-Builds (Uberspace, Android) deshalb dort bauen, wo die
 `.env` liegt.
 
 ## Wichtige Regeln im Code

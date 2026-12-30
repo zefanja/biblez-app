@@ -11,12 +11,12 @@ import { useSyncExternalStore } from "react";
 
 /** What the native plugin reports (see UnlockPlugin.swift). */
 export interface NativeUnlockStatus {
-  /** start of the trial in ms (signed download date in production, else first launch) */
-  downloadedAt: number | null;
+  /** start of the trial in ms (signed date of the free "14-day Trial"), null: not started */
+  trialStartedAt: number | null;
   purchased: boolean;
   /** "production" | "sandbox" | "xcode" | "unknown" */
   environment: string;
-  trialSource?: "appStore" | "firstLaunch" | "developer";
+  trialSource?: "appStore" | "developer";
   /** StoreKit failed or data unverified: the app stays open (fail open) */
   error?: string;
 }
@@ -28,6 +28,7 @@ interface UnlockPlugin {
   status(): Promise<NativeUnlockStatus>;
   product(): Promise<{ id: string; displayPrice: string; displayName: string }>;
   purchase(): Promise<{ result: PurchaseOutcome; status: NativeUnlockStatus }>;
+  startTrial(): Promise<{ result: PurchaseOutcome; status: NativeUnlockStatus }>;
   restore(): Promise<NativeUnlockStatus>;
   debugSetTrial(options: { mode: DebugTrialMode }): Promise<NativeUnlockStatus>;
   addListener(event: "unlockChanged", listener: (status: NativeUnlockStatus) => void): Promise<PluginListenerHandle>;
@@ -40,7 +41,7 @@ export interface UnlockInfo extends UnlockState {
   status: NativeUnlockStatus | null;
   /** localized price from the App Store, null until loaded */
   price: string | null;
-  /** the developer switch may be shown (TestFlight/sandbox, Xcode) */
+  /** the developer switch may be shown (test build outside production) */
   developer: boolean;
 }
 
@@ -53,6 +54,8 @@ const usesStore = () => simulated !== null || Capacitor.getPlatform() === "ios";
 
 let status: NativeUnlockStatus | null = null;
 let price: string | null = null;
+/** The App Store could not start the trial: open until the app is started again (fail open). */
+let trialFailed = false;
 let info: UnlockInfo = compute();
 const listeners = new Set<() => void>();
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -60,13 +63,14 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 function compute(now = Date.now()): UnlockInfo {
   const state = unlockState({
     platform: platform(),
-    trialStart: status?.downloadedAt ?? null,
+    trialStart: status?.trialStartedAt ?? null,
     purchased: status?.purchased ?? false,
     // still loading: open (fail open)
-    error: status ? (status.error ?? null) : "loading",
+    error: status ? (status.error ?? (trialFailed && status.trialStartedAt === null ? "trialFailed" : null)) : "loading",
     now,
   });
-  const developer = !!status && (status.environment === "sandbox" || status.environment === "xcode");
+  // App Review also runs in the sandbox: only builds made for testing have the switch
+  const developer = (__DEVELOPER_SWITCH__ || simulated !== null) && !!status && (status.environment === "sandbox" || status.environment === "xcode");
   return { ...state, status, price, developer };
 }
 
@@ -90,7 +94,7 @@ export async function refreshUnlock(): Promise<void> {
   try {
     setStatus(await native.status());
   } catch {
-    setStatus({ downloadedAt: null, purchased: false, environment: "unknown", error: "bridge" });
+    setStatus({ trialStartedAt: null, purchased: false, environment: "unknown", error: "bridge" });
   }
 }
 
@@ -130,6 +134,28 @@ export async function purchaseFullVersion(): Promise<PurchaseOutcome> {
   return result;
 }
 
+/**
+ * Starts the 14 days: a free in-app purchase the App Store asks to confirm. If the App Store
+ * fails (not if the user cancels), the app opens for this session instead of locking people out.
+ */
+export async function startTrial(): Promise<PurchaseOutcome> {
+  if (simulated) {
+    simulated.status = { ...simulated.status, trialStartedAt: Date.now(), trialSource: "appStore" };
+    setStatus(simulated.status);
+    return "purchased";
+  }
+  try {
+    const { result, status: next } = await native.startTrial();
+    setStatus(next);
+    return result;
+  } catch (e) {
+    if ((e as { code?: string }).code === "cancelled") return "cancelled";
+    trialFailed = true;
+    emit();
+    throw e;
+  }
+}
+
 /** "Käufe wiederherstellen". Resolves true if a purchase was found. */
 export async function restorePurchases(): Promise<boolean> {
   if (simulated) {
@@ -145,7 +171,7 @@ export async function restorePurchases(): Promise<boolean> {
 export async function debugSetTrial(mode: DebugTrialMode): Promise<void> {
   if (simulated) {
     const day = 86_400_000;
-    simulated.status = { ...simulated.status, downloadedAt: mode === "expired" ? Date.now() - 15 * day : Date.now(), trialSource: mode === "reset" ? "firstLaunch" : "developer" };
+    simulated.status = { ...simulated.status, trialStartedAt: mode === "expired" ? Date.now() - 15 * day : mode === "fresh" ? Date.now() : null, trialSource: mode === "reset" ? "appStore" : "developer" };
     return setStatus(simulated.status);
   }
   setStatus(await native.debugSetTrial({ mode }));

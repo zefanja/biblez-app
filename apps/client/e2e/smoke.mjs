@@ -48,6 +48,15 @@ try {
   await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).waitFor();
   await page.getByRole("button", { name: "Überspringen" }).waitFor();
   await shot("01-welcome"); step("welcome screen (with skip)");
+  // iOS: trial length, what is locked later and the price are named before the start (3.1.1)
+  if (await page.getByTestId("trial-intro").count()) throw new Error("web: trial announced on the welcome screen");
+  await page.evaluate(() => window.biblezSimulateUnlock({ trialStartedAt: null, purchased: false, environment: "production" }));
+  await page.getByTestId("trial-intro").getByText("14 Tage kostenlos testen").waitFor();
+  await page.getByTestId("trial-intro").getByText("einmalig 6,99 €", { exact: false }).waitFor();
+  await shot("01b-welcome-ios");
+  await page.evaluate(() => window.biblezSimulateUnlock(null));
+  await page.getByTestId("trial-intro").waitFor({ state: "detached" });
+  step("welcome screen on iOS announces trial and price");
 
   await page.getByRole("button", { name: "Mit Johannes 3,16 beginnen" }).click();
   await page.getByText("Lies den Vers in Ruhe").waitFor();
@@ -521,13 +530,27 @@ try {
   await page.getByRole("heading", { name: "Heute" }).waitFor();
   const DAY = 86_400_000;
   const simulate = (status) => page.evaluate((s) => window.biblezSimulateUnlock(s), status);
-  await simulate({ downloadedAt: Date.now() - 12 * DAY - 60_000, purchased: false, environment: "sandbox" });
+  // not started: learning asks to start the trial and opens right after
+  await simulate({ trialStartedAt: null, purchased: false, environment: "production" });
+  await page.getByText("14 Tage kostenlos testen").waitFor();
+  await page.goto(`${base}/#/add`);
+  await page.getByText("einmalig 6,99 €", { exact: false }).waitFor();
+  await page.getByRole("button", { name: "Vollversion kaufen · 6,99 €" }).waitFor();
+  await shot("21-trial-start");
+  await page.getByRole("button", { name: "Testzeit kostenlos starten" }).click();
+  await page.getByLabel("Stelle").waitFor();
+  await page.goto(`${base}/#/unlock`);
+  await page.getByText("Noch 14 Tage kostenlos testen").waitFor();
+  if (await page.getByRole("button", { name: "Testzeit kostenlos starten" }).count()) throw new Error("iOS trial: start offered again");
+  await page.goto(`${base}/#/`);
+  step("iOS trial: started by the user, locked screen opens");
+  await simulate({ trialStartedAt: Date.now() - 12 * DAY - 60_000, purchased: false, environment: "sandbox" });
   await page.getByText("Noch 2 Tage testen").waitFor();
   await page.goto(`${base}/#/study`);
   await page.waitForTimeout(150);
   if (await page.getByRole("heading", { name: "BibleZ Vollversion" }).count()) throw new Error("iOS trial: study locked within the trial");
   step("iOS trial: hint in the last days, learning open");
-  await simulate({ downloadedAt: Date.now() - 20 * DAY, purchased: false, environment: "sandbox" });
+  await simulate({ trialStartedAt: Date.now() - 20 * DAY, purchased: false, environment: "sandbox" });
   for (const route of ["study", `recite/${firstId}`, `memorize/${firstId}`, `partner/${firstId}`, "add"]) {
     await page.goto(`${base}/#/${route}`);
     await page.getByRole("heading", { name: "BibleZ Vollversion" }).waitFor({ timeout: 3000 })

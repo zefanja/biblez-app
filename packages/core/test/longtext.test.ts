@@ -2,7 +2,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyRecitation, applyReview, buildQueue, cardsOfSegment, chunksToMemorize, createCollection, createSimilarPair, DEFAULT_SETTINGS,
-  deleteCollection, deleteSimilarPair, dueForRecitation, emptySnapshot, initSchema, introductionPlan, loadSnapshot, makeBackup, parseBackup, queueBreakdown,
+  deleteCollection, deleteSimilarPair, dueForRecitation, emptySnapshot, initSchema, introductionPlan, loadSnapshot, makeBackup, overview, parseBackup, queueBreakdown,
   restoreBackup, SAMPLES, saveCollection, saveReview, saveReviews, saveUndo, undoReview, saveSimilarPair, segmentsOf, similarTo, sqlJsDriver, weakTransitions, wordDiff,
   type Review, type Snapshot,
 } from "../src";
@@ -36,14 +36,31 @@ describe("today breakdown", () => {
   it("counts new chunks, chunks to consolidate and safe chunks", () => {
     const snap = setup();
     const first = queueBreakdown(buildQueue(snap, T0));
-    expect(first).toEqual({ consolidate: 0, keep: 0, fresh: DEFAULT_SETTINGS.newSegmentsPerDay });
+    expect(first).toEqual({ consolidate: 0, keep: 0, stepUp: 0, fresh: DEFAULT_SETTINGS.newSegmentsPerDay });
     studyDay(snap, T0);
     // the first five chunks come back on stage 1, next to five new ones
     const later = buildQueue(snap, T0 + 3 * DAY);
     const b = queueBreakdown(later);
     expect(b.consolidate).toBeGreaterThan(0);
     expect(b.keep).toBe(0);
-    expect(b.consolidate + b.keep + b.fresh).toBe(later.now.length);
+    expect(b.consolidate + b.keep + b.stepUp + b.fresh).toBe(later.now.length);
+  });
+
+  it("a chunk that moved up a stage is no new chunk, and today's forecast is the whole queue", () => {
+    const snap = setup();
+    const ids = segmentsOf(snap, snap.collections[0]!.id).slice(0, 2).map((s) => s.id);
+    for (const id of ids) {
+      for (const c of cardsOfSegment(snap, id)) {
+        if (c.stage === 1) {
+          applyReview(snap, c.id, "good", T0 - 20 * DAY, 1000);
+          c.retiredAt = T0 - DAY;
+        }
+        if (c.stage === 2) c.unlockedAt = T0 - DAY;
+      }
+    }
+    const q = buildQueue(snap, T0);
+    expect(queueBreakdown(q)).toEqual({ consolidate: 0, keep: 0, stepUp: 2, fresh: DEFAULT_SETTINGS.newSegmentsPerDay });
+    expect(overview(snap, T0).forecast[0]).toBe(q.now.length);
   });
 
   it("counts stage 3 with enough stability as 'keep safe'", () => {

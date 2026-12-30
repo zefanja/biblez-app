@@ -60,11 +60,8 @@ async function scheduleFor(src: ReminderSource): Promise<void> {
   const title = src.named ? t("reminderTitleFor", { name: profileName(src.profile, t) }) : t("reminderTitle");
   await LocalNotifications.schedule({
     notifications: plan.map((p) => {
-      const minutes = minutesFor(p.reviews + p.fresh, pace);
-      const body =
-        p.reviews > 0
-          ? t(p.reviews === 1 ? "reminderBodyOne" : "reminderBody", { n: p.reviews, m: minutes }) + (p.fresh ? ` ${t("reminderPlusNew", { n: p.fresh })}` : "")
-          : t("reminderBodyNew", { n: p.fresh });
+      const cards = p.reviews + p.fresh;
+      const body = t(cards === 1 ? "reminderBodyOne" : "reminderBody", { n: cards, m: minutesFor(cards, pace) });
       return {
         id: BASE_ID + src.profile.slot * 100 + p.day,
         title,

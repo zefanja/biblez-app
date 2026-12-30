@@ -105,6 +105,11 @@ describe.skipIf(!existsSync(dataDir))("generated Bible data", () => {
   it("contains the five free translations", () => {
     expect(list.map((t) => t.id).sort()).toEqual(["bsb", "elb1905", "kjv", "lut1912", "web"]);
   });
+  it("Luther 1912: typos of the source in Psalm 119 are corrected", () => {
+    const psalm = (JSON.parse(readFileSync(new URL("lut1912/PSA.json", dataDir), "utf8")) as BibleBook).chapters[118]!;
+    expect(psalm[10]).toBe("Ich behalte dein Wort in meinem Herzen, auf daß ich nicht wider dich sündige.");
+    expect(psalm[104]).toBe("Dein Wort ist meines Fußes Leuchte und ein Licht auf meinem Wege.");
+  });
   it.each(list.map((t) => [t.id, t.language] as const))("%s resolves every suggested reference", (id, lang) => {
     const index = JSON.parse(readFileSync(new URL(`${id}/index.json`, dataDir), "utf8")) as BibleIndex;
     for (const p of POPULAR_REFERENCES) {

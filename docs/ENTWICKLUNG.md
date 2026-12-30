@@ -657,6 +657,8 @@ Quellen sind auf einen Commit festgelegt und per SHA-256 geprüft
 (`packages/core/scripts/build-bibles.ts`). Eine weitere Übersetzung = ein
 Eintrag in `SOURCES`, sofern ihr Format (OSIS, USFX, scrollmapper-JSON)
 schon unterstützt wird. Die erzeugten Dateien werden nicht eingecheckt.
+Tippfehler der Quelle berichtigt `corrections` am jeweiligen Eintrag (bisher Luther 1912,
+Ps 119,11 und 119,105).
 
 ## Datenschutzerklärung in der App
 

@@ -22,10 +22,20 @@ const outDir = join(root, "apps", "client", "public", "bibles");
 const OPEN_BIBLES = "https://raw.githubusercontent.com/seven1m/open-bibles/8b330654ade69f7c96268c761da18dc83a1f49b7";
 const SCROLLMAPPER = "https://raw.githubusercontent.com/scrollmapper/bible_databases/59b18c5af5845728c275d5b7178ad0d024172b1f/formats/json";
 
+/** A typo in the source file, fixed in the generated data (the source stays pinned by its checksum). */
+interface Correction {
+  book: string;
+  chapter: number;
+  verse: number;
+  from: string;
+  to: string;
+}
+
 interface Source extends TranslationInfo {
   url: string;
   sha256: string;
   parse: (content: string) => BibleText;
+  corrections?: Correction[];
 }
 
 const SOURCES: Source[] = [
@@ -33,6 +43,10 @@ const SOURCES: Source[] = [
     id: "lut1912", name: "Luther 1912", abbreviation: "LUT1912", language: "de", year: 1912, license: "Public Domain",
     source: "seven1m/open-bibles (deu-luther1912.osis.xml)", url: `${OPEN_BIBLES}/deu-luther1912.osis.xml`,
     sha256: "5df33f4bf3e086b6490b467cf8ddbf4cf95126b2826efaddf17b223ddd07f92b", parse: parseOsis,
+    corrections: [
+      { book: "PSA", chapter: 119, verse: 11, from: "nicht wieder dich sündige", to: "nicht wider dich sündige" },
+      { book: "PSA", chapter: 119, verse: 105, from: "meine Fußes Leuchte", to: "meines Fußes Leuchte" },
+    ],
   },
   {
     id: "elb1905", name: "Elberfelder 1905", abbreviation: "ELB1905", language: "de", year: 1905, license: "Public Domain",
@@ -79,13 +93,24 @@ async function fetchSource(src: Source): Promise<string> {
   return bytes.toString("utf8");
 }
 
+function correct(id: string, text: BibleText, corrections: Correction[]) {
+  for (const c of corrections) {
+    const verses = text.get(c.book)?.[c.chapter - 1];
+    const verse = verses?.[c.verse - 1];
+    // a new source version may have fixed the typo: then the entry has to go
+    if (!verses || !verse?.includes(c.from)) throw new Error(`${id}: correction ${c.book} ${c.chapter}:${c.verse} does not match the source`);
+    verses[c.verse - 1] = verse.replace(c.from, c.to);
+  }
+}
+
 async function main() {
   rmSync(outDir, { recursive: true, force: true });
   const list: TranslationInfo[] = [];
   for (const src of SOURCES) {
     console.log(`${src.name}`);
     const text = src.parse(await fetchSource(src));
-    const { url: _u, sha256: _s, parse: _p, ...info } = src;
+    correct(src.id, text, src.corrections ?? []);
+    const { url: _u, sha256: _s, parse: _p, corrections: _c, ...info } = src;
     const index: BibleIndex = { ...info, books: [] };
     const dir = join(outDir, src.id);
     mkdirSync(dir, { recursive: true });

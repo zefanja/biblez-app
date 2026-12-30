@@ -6,7 +6,7 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- UserDefaults: UnlockPlugin.swift (first launch). File timestamps: @capacitor/filesystem. -->
+	<!-- UserDefaults: UnlockPlugin.swift (developer switch). File timestamps: @capacitor/filesystem. -->
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>

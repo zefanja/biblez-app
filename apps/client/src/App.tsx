@@ -270,7 +270,7 @@ export function App() {
       }
   }
 
-  // iOS after the trial: learning and adding verses lead to the full version (reading,
+  // iOS before and after the trial: learning and adding verses lead to the full version (reading,
   // progress, settings, export and sync stay free)
   if (isLockedRoute(page, unlock)) {
     content = <UnlockScreen />;

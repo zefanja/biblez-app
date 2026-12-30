@@ -5,9 +5,9 @@ import StoreKit
 /// Trial and one-time unlock of the iOS app (docs/ENTWICKLUNG.md, "iOS: Testzeit und Vollversion").
 ///
 /// Reports facts only; the decision (locked or not) is `unlockState()` in packages/core.
-/// - Start of the trial: Apple-signed date of the first download (`AppTransaction`, iOS 16+).
-///   Outside production (TestFlight/sandbox, Xcode) and below iOS 16 it is the first launch
-///   of the app on this device, because the sandbox reports a fixed, wrong date.
+/// - Start of the trial: Apple-signed date of the free purchase "14-day Trial"
+///   (`de.biblez.app.trial14`, App Review Guideline 3.1.1). Bound to the Apple ID: installing
+///   again or another device does not start a new trial.
 /// - Purchase: verified, not revoked entitlement for `de.biblez.app.full` (StoreKit 2, iOS 15+).
 /// - Anything failing or unverified is reported as `error`; the app then stays open (fail open).
 ///
@@ -20,22 +20,18 @@ public class UnlockPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "product", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "startTrial", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "debugSetTrial", returnType: CAPPluginReturnPromise),
     ]
 
     static let productId = "de.biblez.app.full"
-    private static let firstLaunchKey = "biblez.unlock.firstLaunch"
+    static let trialProductId = "de.biblez.app.trial14"
     private static let debugStartKey = "biblez.unlock.debugTrialStart"
 
     private var updatesTask: Task<Void, Never>?
 
     override public func load() {
-        // remember the first launch (trial start outside production and below iOS 16)
-        let defaults = UserDefaults.standard
-        if defaults.object(forKey: Self.firstLaunchKey) == nil {
-            defaults.set(Date().timeIntervalSince1970, forKey: Self.firstLaunchKey)
-        }
         if #available(iOS 15.0, *) {
             updatesTask = Task.detached(priority: .background) { [weak self] in
                 // purchases from other devices, Ask to Buy approvals, refunds, restored purchases
@@ -85,13 +81,23 @@ public class UnlockPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func purchase(_ call: CAPPluginCall) {
+        buy(Self.productId, call)
+    }
+
+    /// Starts the trial: "buys" the free 14-day Trial. If this Apple ID already had it, the
+    /// App Store returns the first transaction, with the first date.
+    @objc func startTrial(_ call: CAPPluginCall) {
+        buy(Self.trialProductId, call)
+    }
+
+    private func buy(_ productId: String, _ call: CAPPluginCall) {
         guard #available(iOS 15.0, *) else {
             call.reject("StoreKit 2 needs iOS 15", "unsupported")
             return
         }
         Task {
             do {
-                guard let product = try await Product.products(for: [Self.productId]).first else {
+                guard let product = try await Product.products(for: [productId]).first else {
                     call.reject("Product not found", "productNotFound")
                     return
                 }
@@ -142,7 +148,7 @@ public class UnlockPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Developer switch (only outside production): simulate an expired or a fresh trial.
-    /// mode: "expired" | "fresh" | "reset" (back to the first launch).
+    /// mode: "expired" | "fresh" | "reset" (back to the real trial).
     @objc func debugSetTrial(_ call: CAPPluginCall) {
         Task {
             let environment = await self.currentEnvironment()
@@ -172,22 +178,18 @@ public class UnlockPlugin: CAPPlugin, CAPBridgedPlugin {
         notifyListeners("unlockChanged", data: await currentStatus())
     }
 
-    /// { downloadedAt (ms) | null, trialSource, purchased, environment, error? }
+    /// { trialStartedAt (ms) | null (not started), trialSource, purchased, environment, error? }
     private func currentStatus() async -> [String: Any] {
         var errors: [String] = []
         var environment = "unknown"
-        var downloadedAt: Date?
-        var trialSource = "firstLaunch"
+        var trialStartedAt: Date?
+        var trialSource = "appStore"
 
         if #available(iOS 16.0, *) {
             do {
                 switch try await AppTransaction.shared {
                 case .verified(let transaction):
                     environment = Self.environmentName(transaction.environment)
-                    if environment == "production" {
-                        downloadedAt = transaction.originalPurchaseDate
-                        trialSource = "appStore"
-                    }
                 case .unverified(let transaction, _):
                     environment = Self.environmentName(transaction.environment)
                     errors.append("unverified")
@@ -201,16 +203,20 @@ public class UnlockPlugin: CAPPlugin, CAPBridgedPlugin {
             errors.append("unsupported")
         }
 
-        if downloadedAt == nil {
-            // TestFlight/sandbox report a fixed date (2013-08-01): use the first launch instead
-            let defaults = UserDefaults.standard
-            let debugStart = environment == "production" ? nil : defaults.object(forKey: Self.debugStartKey) as? Double
-            if let debugStart = debugStart {
-                downloadedAt = Date(timeIntervalSince1970: debugStart)
-                trialSource = "developer"
-            } else if let first = defaults.object(forKey: Self.firstLaunchKey) as? Double {
-                downloadedAt = Date(timeIntervalSince1970: first)
+        if #available(iOS 15.0, *) {
+            // the latest transaction, even a revoked one: a refund of 0 € is no new trial
+            switch await Transaction.latest(for: Self.trialProductId) {
+            case .verified(let transaction):
+                trialStartedAt = transaction.originalPurchaseDate
+            case .unverified:
+                errors.append("unverified")
+            case nil:
+                break
             }
+        }
+        if environment != "production", let debugStart = UserDefaults.standard.object(forKey: Self.debugStartKey) as? Double {
+            trialStartedAt = Date(timeIntervalSince1970: debugStart)
+            trialSource = "developer"
         }
 
         var purchased = false
@@ -234,10 +240,10 @@ public class UnlockPlugin: CAPPlugin, CAPBridgedPlugin {
             "environment": environment,
             "trialSource": trialSource,
         ]
-        if let downloadedAt = downloadedAt {
-            result["downloadedAt"] = downloadedAt.timeIntervalSince1970 * 1000
+        if let trialStartedAt = trialStartedAt {
+            result["trialStartedAt"] = trialStartedAt.timeIntervalSince1970 * 1000
         } else {
-            result["downloadedAt"] = NSNull()
+            result["trialStartedAt"] = NSNull()
         }
         if let first = errors.first {
             result["error"] = first

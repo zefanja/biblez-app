@@ -1,4 +1,4 @@
-import { AnkiImportError, type AnkiImportResult, AUTO_OPTIMIZE_EVERY, BIBLESERVER_TRANSLATIONS, DEFAULT_BIBLESERVER, MAX_RECITE_LINES, MIN_OPTIMIZE_REVIEWS, MIN_RECITE_LINES, parseFsrsParams } from "@biblez/core";
+import { AnkiImportError, type AnkiImportResult, AUTO_OPTIMIZE_EVERY, BIBLESERVER_TRANSLATIONS, DEFAULT_BIBLESERVER, MAX_RECITE_LINES, MIN_OPTIMIZE_REVIEWS, MIN_RECITE_LINES, parseFsrsParams, TRIAL_DAYS } from "@biblez/core";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { actions, useApp, type FontSize, type Lang, type Theme } from "../store";
@@ -331,6 +331,7 @@ export function SettingsScreen() {
           <div className="list">
             <a className="list-row" href="#/unlock">
               {unlock.reason === "purchased" ? t("unlockRowPurchased") : unlock.reason === "expired" ? t("unlockRowExpired")
+                : unlock.reason === "notStarted" ? t("trialIntroTitle", { n: TRIAL_DAYS })
                 : unlock.reason === "trial" ? (unlock.daysLeft === 1 ? t("trialHintOne") : t("trialHint", { n: unlock.daysLeft ?? 0 })) : t("unlockRowUnknown")}
               <Icon name="chevron" size={18} />
             </a>

@@ -1,4 +1,4 @@
-import { buildQueue, collectionProgress, minutesFor, overview, queueBreakdown, secondsPerCard, weekRecap } from "@biblez/core";
+import { buildQueue, collectionProgress, minutesFor, overview, queueBreakdown, secondsPerCard, TRIAL_DAYS, weekRecap } from "@biblez/core";
 import { go } from "../App";
 import { useT } from "../i18n";
 import { impulseOfTheDay, type ImpulseKind } from "../impulses";
@@ -35,8 +35,8 @@ export function Today() {
 
       {(unlock.hint || unlock.locked) && (
         <a className="trial-hint" href="#/unlock">
-          <Icon name={unlock.locked ? "lock" : "info"} size={18} />
-          <span>{unlock.locked ? t("trialEnded") : unlock.daysLeft === 1 ? t("trialHintOne") : t("trialHint", { n: unlock.daysLeft ?? 0 })}</span>
+          <Icon name={unlock.reason === "expired" ? "lock" : "info"} size={18} />
+          <span>{unlock.reason === "notStarted" ? t("trialIntroTitle", { n: TRIAL_DAYS }) : unlock.locked ? t("trialEnded") : unlock.daysLeft === 1 ? t("trialHintOne") : t("trialHint", { n: unlock.daysLeft ?? 0 })}</span>
           <Icon name="chevron" size={16} />
         </a>
       )}

@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { go } from "../App";
+import { TRIAL_DAYS } from "@biblez/core";
 import { useT } from "../i18n";
 import { Icon, Logo } from "../ui";
-import { debugSetTrial, loadPrice, purchaseFullVersion, restorePurchases, useUnlock, type DebugTrialMode } from "../unlock";
+import { debugSetTrial, loadPrice, purchaseFullVersion, restorePurchases, startTrial, useUnlock, type DebugTrialMode } from "../unlock";
 
 /**
  * Full version of the iOS app (route #/unlock, and in place of a locked screen).
- * Honest and short: price, days left, why it costs money on iOS, buy, restore.
+ * Honest and short: the free trial (started here), price, days left, why it costs money on iOS, buy, restore.
  * No link to the web app (App Store rules).
  */
 export function UnlockScreen() {
   const t = useT();
   const unlock = useUnlock();
-  const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
+  const [busy, setBusy] = useState<"trial" | "buy" | "restore" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,6 +38,20 @@ export function UnlockScreen() {
       setBusy(null);
     }
   };
+  // the locked screen opens by itself once the trial runs
+  const begin = async () => {
+    setBusy("trial");
+    setMessage(null);
+    try {
+      const result = await startTrial();
+      if (result === "pending") setMessage(t("trialPending"));
+      else if (result === "unverified") setMessage(t("trialFailed"));
+    } catch {
+      setMessage(t("trialFailed"));
+    } finally {
+      setBusy(null);
+    }
+  };
   const restore = async () => {
     setBusy("restore");
     setMessage(null);
@@ -50,8 +65,10 @@ export function UnlockScreen() {
   };
 
   const purchased = unlock.reason === "purchased";
+  const notStarted = unlock.reason === "notStarted";
   const status =
-    purchased ? t("unlockPurchased")
+    notStarted ? t("trialIntroTitle", { n: TRIAL_DAYS })
+      : purchased ? t("unlockPurchased")
       : unlock.reason === "expired" ? t("unlockExpired")
         : unlock.reason === "trial" ? (unlock.daysLeft === 1 ? t("unlockTrialOne") : t("unlockTrialLeft", { n: unlock.daysLeft ?? 0 }))
           : t("unlockUnknown");
@@ -77,13 +94,24 @@ export function UnlockScreen() {
         </div>
       ) : (
         <>
+          {notStarted && (
+            <div className="card stack" style={{ gap: 12 }}>
+              <span style={{ lineHeight: 1.5 }}>
+                {unlock.price ? t("trialIntroPrice", { n: TRIAL_DAYS, price: unlock.price }) : t("trialIntro", { n: TRIAL_DAYS })}
+              </span>
+              <button className="btn primary lg" onClick={begin} disabled={busy !== null}>
+                {busy === "trial" ? t("trialStarting") : t("trialStart")}
+              </button>
+              <span className="small muted">{t("trialStartHint")}</span>
+            </div>
+          )}
           <div className="card stack" style={{ gap: 12 }}>
             <span className="display" style={{ fontSize: "1.25rem" }}>{t("unlockOnce")}</span>
             <ul className="unlock-list">
               <li><Icon name="check" size={18} /><span>{t("unlockIncludes")}</span></li>
               <li><Icon name="check" size={18} /><span>{t("unlockFree")}</span></li>
             </ul>
-            <button className="btn primary lg" onClick={buy} disabled={busy !== null}>
+            <button className={`btn ${notStarted ? "secondary" : "primary lg"}`} onClick={buy} disabled={busy !== null}>
               {busy === "buy" ? t("unlockBuying") : unlock.price ? t("unlockBuyPrice", { price: unlock.price }) : t("unlockBuy")}
             </button>
             <button className="btn ghost" onClick={restore} disabled={busy !== null}>

@@ -13,7 +13,7 @@ import { loadPrice, useUnlock } from "../unlock";
 function TrialIntro() {
   const t = useT();
   const { reason, price } = useUnlock();
-  const paid = reason !== "free" && reason !== "purchased";
+  const paid = reason !== "free" && reason !== "purchased" && reason !== "trial";
   useEffect(() => {
     if (paid) void loadPrice();
   }, [paid]);

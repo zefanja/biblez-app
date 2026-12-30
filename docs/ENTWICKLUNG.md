@@ -535,7 +535,7 @@ Regeln:
   Fortschritt, Einstellungen, Export, Backup, Anki-Import und Sync bleiben frei – keine
   Daten als Geisel. Nichts davon steht in der Datenbank oder im Backup.
 - Der Bezahl-Bildschirm nennt den Preis aus dem Store (`Product.displayPrice`), die
-  übrigen Testtage und den Grund (jährliche Gebühr für den App Store). **Kein Link zur Web-App** und
+  übrigen Testtage und den Grund (Entwicklung, Hosting, Server, App-Store-Gebühren). **Kein Link zur Web-App** und
   kein Hinweis, wie man dort kostenlos lernt (App-Store-Richtlinie 3.1.1/3.1.3).
 - Der **Willkommens-Bildschirm** nennt auf iOS vor dem Start Dauer, spätere Sperren und Preis
   (Richtlinie 3.1.1, `TrialIntro` in `screens/Onboarding.tsx`).

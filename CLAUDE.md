@@ -23,6 +23,7 @@ Planning and decisions: `docs/planung/01-produkt-steckbrief.md` (German); develo
 - `pnpm android:apk` – Android debug APK (JDK 21 + SDK in /opt/android-sdk)
 - `pnpm android:release` – signed .aab + .apk into dist-android/ (needs keystore, see docs)
 - `pnpm icons` – regenerate all icons from design/icon/*.svg
+- `pnpm screenshots:ios` – App Store screenshots into fastlane/screenshots/ (texts: fastlane/metadata/{de-DE,en-US}/)
 - `docker compose up -d` – web app via nginx + account server (Dockerfile; Portainer setup in docs/DEPLOY.md);
   `BIBLEZ_URL=http://host:port node apps/client/e2e/smoke.mjs` tests a running instance
 - `pnpm uberspace:deploy` – build and deploy to Uberspace 8 (production; no Docker there, the server

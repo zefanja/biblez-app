@@ -572,6 +572,28 @@ Regeln:
 7. Die **Capability „In-App Purchase“** ist für App-IDs automatisch aktiv; Signatur
    per API-Schlüssel wie unter „Builds in GitHub Actions“.
 
+#### Store-Eintrag (Texte und Screenshots)
+
+Im Layout von `fastlane deliver`; ohne fastlane einfach nach App Store Connect kopieren.
+
+| Was | Wo |
+|-----|----|
+| Name, Untertitel, Schlüsselwörter, Beschreibung, Werbetext, Links | `fastlane/metadata/{de-DE,en-US}/*.txt` (Längen prüft `store-metadata.test.ts`) |
+| Hinweise für die Prüfer | `fastlane/metadata/review_information/notes.txt` |
+| Screenshots iPhone 6,9" und iPad 13" | `fastlane/screenshots/{de-DE,en-US}/` |
+| Screenshots der beiden Käufe für die Prüfung | `fastlane/iap-review/{trial14,full}.png` |
+
+`pnpm screenshots:ios` erzeugt alle Bilder neu.
+
+Texte der In-App-Käufe:
+
+| Kauf | Sprache | Anzeigename | Beschreibung |
+|------|---------|-------------|--------------|
+| `de.biblez.app.trial14` | DE | 14 Tage Testzeit | Alle Funktionen 14 Tage kostenlos |
+| | EN | 14-day Trial | All features free for 14 days |
+| `de.biblez.app.full` | DE | Vollversion | Einmal kaufen, dauerhaft lernen |
+| | EN | Full version | Buy once, keep learning for good |
+
 #### Testen (TestFlight, Sandbox)
 
 - Builds aus GitHub Actions per TestFlight installieren (Häkchen „TestFlight“ oder Tag).

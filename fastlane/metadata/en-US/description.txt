@@ -1,0 +1,22 @@
+BibleZ helps you memorize Bible verses and whole passages – a few minutes a day, at your own pace. No sign-up, no ads, no tracking. Your data stays on your device.
+
+HOW YOU LEARN
+• Short chunks: verses are split automatically into pieces of 3–7 words. You can adjust the split.
+• Three levels of help: first with a growing number of gaps, then with first letters only, finally without any help.
+• Review when it matters: the schedule uses the modern FSRS algorithm. Two buttons are enough: “Again” or “Good”.
+• Recite and partner mode: say whole passages in one go, or let someone listen and check you.
+• “Safely memorized” instead of streaks: you see what has really stuck.
+
+BIBLE TEXTS
+Included and available offline: King James Version, Berean Standard Bible, World English Bible, Luther 1912 and Elberfelder 1905. You can add your own texts at any time.
+
+YOUR DATA IS YOURS
+• Backup to a file
+• Export to Anki and import from Anki, both including your progress
+• Optional: an account to sync between your devices
+
+ALSO
+Several profiles on one device (e.g. for children in a family), daily reminder, dark mode, adjustable font size, English and German.
+
+TRIAL AND FULL VERSION
+Try BibleZ free for 14 days with all features. After that, studying, reciting, memorizing, partner mode and adding new verses need the full version: a one-time in-app purchase, no subscription. The trial ends by itself and costs nothing. Reading, progress, export, backup and sync always stay free.

@@ -1,0 +1,14 @@
+BibleZ helps people memorize Bible verses. No account is needed to use or review the app.
+
+TRIAL AND PURCHASE
+The app is free to download. The user starts a 14-day trial through a free non-consumable in-app purchase, "14-day Trial" (de.biblez.app.trial14), as described in guideline 3.1.1. Afterwards studying, reciting, memorizing, partner mode and adding verses need the one-time non-consumable "Full version" (de.biblez.app.full).
+How to test:
+1. On the welcome screen tap "Start with John 3:16", then "I'm ready". The purchase screen opens.
+2. Tap "Start free trial". The study screen opens after the confirmation.
+3. The full version can be bought at any time under Settings > "BibleZ full version", on the same screen as "Restore purchases".
+
+OPTIONAL ACCOUNT
+Settings > Account signs in to a sync server. It is only used to sync the user's own data. The account can be deleted in the app at the same place.
+
+BIBLE TEXTS
+All included translations are in the public domain: Luther 1912, Elberfelder 1905, King James Version, Berean Standard Bible, World English Bible.

@@ -1,6 +1,6 @@
 // Sync storage: per person one row per synced record (the app's rows as opaque JSON).
 // Format and rules: packages/core/src/sync.ts. The server does not look inside `data`.
-import { AccountError, type Actor } from "./accounts";
+import { AccountError, storageBytesOf, type Actor } from "./accounts";
 import { tx, type Db } from "./db";
 
 export const SYNC_PROTOCOL = 1;
@@ -9,6 +9,13 @@ const TABLES = new Set(["collection", "segment", "card", "review", "review_undo"
 export const PAGE = 5000;
 const MAX_CHANGES = 10_000;
 const MAX_ROW = 64 * 1024;
+
+export interface SyncLimits {
+  /** rows per answer */
+  page?: number;
+  /** stored data per account (accounts.ts, storageBytesOf) */
+  maxBytes?: number;
+}
 
 export interface Change {
   t: string;
@@ -35,8 +42,10 @@ function parseChanges(v: unknown): Change[] {
  * Stores the device's changes (newest change per row wins), then returns the rows changed
  * since the device's cursor — without the ones this request just wrote. A device that
  * starts from 0 gets the current state only (no deleted rows).
+ * A full account takes no more data ("storageFull"), but still everything that makes it smaller.
  */
-export function sync(db: Db, actor: Actor, body: { v?: unknown; cursor?: unknown; changes?: unknown }, page = PAGE) {
+export function sync(db: Db, actor: Actor, body: { v?: unknown; cursor?: unknown; changes?: unknown }, limits: SyncLimits = {}) {
+  const { page = PAGE, maxBytes = Infinity } = limits;
   if (body.v !== SYNC_PROTOCOL) throw new AccountError("syncVersion", 400);
   const cursor = typeof body.cursor === "number" && body.cursor >= 0 ? Math.floor(body.cursor) : 0;
   const changes = parseChanges(body.changes ?? []);
@@ -47,6 +56,7 @@ export function sync(db: Db, actor: Actor, body: { v?: unknown; cursor?: unknown
     let seq = (db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM sync_row WHERE user_id = ?").get(actor.id) as { n: number }).n;
     // the device knows more than the server has: the data was removed here, it has to upload again
     if (cursor > seq) throw new AccountError("syncReset", 409);
+    const before = changes.length ? storageBytesOf(db, actor.id) : 0;
     const own = new Set<number>();
     const get = db.prepare("SELECT m FROM sync_row WHERE user_id = ? AND tbl = ? AND row_id = ?");
     const update = db.prepare("UPDATE sync_row SET scope = ?, m = ?, seq = ?, data = ? WHERE user_id = ? AND tbl = ? AND row_id = ?");
@@ -62,6 +72,13 @@ export function sync(db: Db, actor: Actor, body: { v?: unknown; cursor?: unknown
       // a deleted collection takes its chunks, cards and reviews with it (the devices do the same)
       if (c.t === "collection" && !c.d) dropChildren.run(actor.id, c.i);
     });
+
+    // measured again only when the limit is near: at most this much came in (3 bytes per character)
+    const incoming = changes.reduce((n, c, k) => n + 3 * ((data[k]?.length ?? 0) + c.i.length + (c.s?.length ?? 0)) + 50, 0);
+    if (changes.length && before + incoming > maxBytes) {
+      const after = storageBytesOf(db, actor.id);
+      if (after > maxBytes && after > before) throw new AccountError("storageFull", 413); // rolls the changes back
+    }
 
     const rows = db
       .prepare(`SELECT tbl, row_id, scope, m, seq, data FROM sync_row WHERE user_id = ? AND seq > ? ${cursor === 0 ? "AND data IS NOT NULL" : ""} ORDER BY seq LIMIT ?`)

@@ -40,6 +40,8 @@ services:
       BIBLEZ_SMTP_URL: "${BIBLEZ_SMTP_URL:-}"
       BIBLEZ_MAIL_FROM: "${BIBLEZ_MAIL_FROM:-}"
       BIBLEZ_SIGNUP: "${BIBLEZ_SIGNUP:-off}"
+      # synced learning data per account, in MB
+      BIBLEZ_STORAGE_MB: "${BIBLEZ_STORAGE_MB:-25}"
       BIBLEZ_PRIVACY_URL: "${BIBLEZ_PRIVACY_URL:-}"
       BIBLEZ_TERMS_URL: "${BIBLEZ_TERMS_URL:-}"
       # several churches, each with its own address and database (docs/DEPLOY.md), e.g.

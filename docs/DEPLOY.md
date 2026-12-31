@@ -98,6 +98,7 @@ E-Mails verschicken:
 | `BIBLEZ_SMTP_URL` | `smtps://biblez%40meine-gemeinde.de:geheim@mail.meine-gemeinde.de:465` | SMTP-Server (`smtps://` = TLS auf Port 465, `smtp://` = STARTTLS, meist Port 587). Sonderzeichen im Benutzernamen/Passwort URL-kodieren (`@` → `%40`). `log` schreibt die E-Mails nur ins Log (zum Testen) |
 | `BIBLEZ_MAIL_FROM` | `BibleZ <biblez@meine-gemeinde.de>` | Absender; muss zum SMTP-Konto passen |
 | `BIBLEZ_SIGNUP` | `on` | Selbstregistrierung einschalten (Standard `off`) |
+| `BIBLEZ_STORAGE_MB` | `25` | Speicherplatz pro Konto für die abgeglichenen Lerndaten in MB (Standard 25) |
 | `BIBLEZ_PRIVACY_URL` | `https://meine-gemeinde.de/datenschutz` | Link zur Datenschutzerklärung im Registrierungsformular (empfohlen) |
 | `BIBLEZ_TERMS_URL` | `https://biblez.de/nutzungsbedingungen/` | Nutzungsbedingungen des Betreibers (für alle Gemeinden gleich): Registrierung nur mit Häkchen, beim Einrichten eines Kontos ein Hinweis |
 
@@ -106,6 +107,31 @@ schreibt dann eine Warnung ins Log). Die Antworten verraten nicht, ob es zu eine
 ein Konto gibt: Wer sich mit einer schon benutzten Adresse registriert, bekommt keine
 Fehlermeldung, sondern an diese Adresse einen Hinweis. Registrierung und „Passwort
 vergessen“ sind pro Adresse und Stunde begrenzt.
+
+### Schutz vor Missbrauch
+
+Eingebaut, ohne Einstellung (`apps/server/src/limits.ts`):
+
+| Grenze | Wert |
+|--------|------|
+| Registrierungen (auch „noch einmal senden“) pro IP-Adresse | 10 pro Stunde |
+| Registrierungs-Mails an dieselbe E-Mail-Adresse | 3 pro Stunde |
+| Registrierungs-Mails des ganzen Servers, alle Gemeinden zusammen | 100 pro Stunde |
+| Passwort-Prüfungen pro IP-Adresse, egal mit welchem Benutzernamen | 200 in 15 Minuten |
+| Größe einer Anfrage | 64 KB ohne Anmeldung, sonst 8 MB |
+| Lerndaten pro Konto | 25 MB (`BIBLEZ_STORAGE_MB`), gezählt wie im Dashboard angezeigt |
+
+- Bei IPv6 zählt der ganze Anschluss (`/64`) als eine Adresse.
+- Namen mit Internetadressen werden bei der Registrierung abgelehnt, damit niemand über die
+  Bestätigungsmail Werbung verschickt. Ein unsichtbares Feld im Formular fängt einfache Bots ab.
+- 25 MB reichen für etwa 2.000 Abschnitte und 200.000 Wiederholungen, also rund 11 Jahre mit 50
+  Wiederholungen am Tag.
+- Ist ein Konto voll, gleicht es nicht mehr ab, bis Daten gelöscht sind oder die Grenze erhöht
+  ist. Auf dem Gerät lernt man normal weiter.
+- Melden sich viele Leute im selben WLAN an (z. B. im Gottesdienst), greift die Grenze von 10
+  Registrierungen pro Stunde. Für solche Anlässe die Konten vorher im Dashboard anlegen.
+- Gegen große verteilte Angriffe (DDoS) hilft das nicht; das ist Sache des Hosters oder eines
+  vorgeschalteten Dienstes.
 
 Hinweis Datenschutz: Mit offener Registrierung verarbeitet der Server Daten von Personen,
 die die Gemeinde nicht selbst angelegt hat. Verantwortlich bleibt der Betreiber des Servers;

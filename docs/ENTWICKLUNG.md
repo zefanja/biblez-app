@@ -122,6 +122,10 @@ Ablauf und Modell:
   mit Passwort für eine neue Mail). Unbestätigte Registrierungen werden beim
   nächsten Sign-up nach 48 Stunden gelöscht. Pflicht: „mindestens 16“ (`adult`).
   Eine schon benutzte Adresse bekommt eine Hinweis-Mail statt eines Fehlers.
+- **Grenzen gegen Missbrauch** (`apps/server/src/limits.ts`, Werte in DEPLOY.md): `Throttle`
+  pro IP (`ipKey`, IPv6 als `/64`), pro Empfänger (`tooManyMails`) und für den ganzen Prozess
+  (`signupBusy`, ein `signupTotal` für alle Gemeinden). Das Feld `subject` ist eine Falle für
+  Bots: ausgefüllt → normale Antwort, aber kein Konto. Volles Konto: `storageFull` (`sync.ts`).
 - **Passwort vergessen** (sobald SMTP eingerichtet ist): `POST /api/auth/forgot`
   (Benutzername oder Adresse, Antwort immer gleich) mailt `/admin/#/reset?token=…`
   (2 Stunden, einmal); `POST /api/auth/reset` setzt das Passwort, bestätigt die

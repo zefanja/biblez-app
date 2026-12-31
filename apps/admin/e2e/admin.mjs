@@ -357,6 +357,20 @@ try {
   const openHref = await page.getByRole("link", { name: "BibleZ öffnen" }).getAttribute("href");
   if (openHref !== "/#/account/here/sarah.selbst") throw new Error(`link to the web app: ${openHref}`);
   await shot("13-account-member");
+  // on a phone the button opens the installed app; iPhones get the web app as a second button
+  for (const [ua, scheme, second] of [["Android 15", "intent://open?user=sarah.selbst&", 0], ["iPhone", "biblez://open?user=sarah.selbst&", 1]]) {
+    const phone = await browser.newContext({ userAgent: `Mozilla/5.0 (${ua})`, locale: "de-DE", viewport: { width: 390, height: 844 }, storageState: await ctx.storageState() });
+    const p = await phone.newPage();
+    await p.goto(`${base}/admin/#/account`);
+    const href = await p.getByRole("link", { name: "BibleZ öffnen" }).getAttribute("href");
+    if (!href.startsWith(scheme)) throw new Error(`${ua}: ${href}`);
+    if ((await p.getByRole("link", { name: "Im Browser öffnen" }).count()) !== second) throw new Error(`${ua}: web app link`);
+    const overflow = await p.evaluate(() => [...document.querySelectorAll("a.btn")].some((e) => e.getBoundingClientRect().right > window.innerWidth));
+    if (overflow) throw new Error(`${ua}: a button is wider than the screen`);
+    if (shots) await p.waitForTimeout(800); // start screen fades out
+    await shot(`14-account-${ua.split(" ")[0]}`, p);
+    await phone.close();
+  }
   step("forgot password: link by e-mail → new password → signed in");
 
   // ------------------------------------------------------------ phone + English

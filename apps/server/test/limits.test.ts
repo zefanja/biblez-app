@@ -1,10 +1,13 @@
 // Protection of the open endpoints (docs/DEPLOY.md, "Schutz vor Missbrauch").
 import { gzipSync } from "node:zlib";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type AppOptions } from "../src/app";
 import { openDb, type Db } from "../src/db";
 import { ipKey, MAX_AUTH_BODY, signupTotalThrottle } from "../src/limits";
 import type { Mail } from "../src/mail";
+
+// many password hashes: slow on a busy machine
+vi.setConfig({ testTimeout: 60_000 });
 
 let db: Db;
 let outbox: Mail[];
@@ -99,7 +102,7 @@ it("password checks are limited per connection, whatever the user name, also in 
   expect(r.filter((x) => x.status === 401)).toHaveLength(200);
   expect(r.filter((x) => x.error === "tooManyAttempts")).toHaveLength(20);
   expect((await post(app, "/api/auth/login", { username: "nobody", password: "wrong-wrong" }, "192.0.2.9")).status).toBe(401);
-}, 60_000);
+});
 
 it("large bodies are refused before they are read in full", async () => {
   const app = make(db);

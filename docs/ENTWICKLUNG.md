@@ -118,7 +118,9 @@ Ablauf und Modell:
   `POST /api/auth/signup` legt ein Mitglied mit Status **unbestätigt** an
   (`user.signup = 'pending'`) und mailt einen Link `/admin/#/confirm?token=…`
   (48 Stunden, mehrmals zu öffnen). Von dort geht es zur Anmeldung in der Web-App
-  (`/#/account/here/<name>`). Das Dashboard schickt das Token an `POST /api/auth/confirm`; erst
+  (`/#/account/here/<name>`) oder, wenn installiert, in der App: `biblez://open?user=…&server=…`
+  (`apps/admin/src/openApp.ts`, `apps/client/src/deepLink.ts`). Android fällt von selbst auf die
+  Web-App zurück; auf iPhone/iPad gibt es dafür einen zweiten Knopf. Das Dashboard schickt das Token an `POST /api/auth/confirm`; erst
   danach klappt die Anmeldung (`emailNotConfirmed` vorher, `POST /api/auth/resend`
   mit Passwort für eine neue Mail). Unbestätigte Registrierungen werden beim
   nächsten Sign-up nach 48 Stunden gelöscht. Pflicht: „mindestens 16“ (`adult`).

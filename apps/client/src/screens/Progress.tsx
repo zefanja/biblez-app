@@ -1,8 +1,10 @@
-import { buildQueue, collectionProgress, completedDueDays, dayStart, progressHistory, type ProgressDay, type Settings, type Snapshot } from "@biblez/core";
+import { buildQueue, collectionProgress, completedDueDays, dayStart, progressHistory, progressLevel, progressShare, SHORT_GROUP, type ProgressDay, type Settings, type Snapshot } from "@biblez/core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { useApp } from "../store";
-import { duration, Icon, level } from "../ui";
+import { duration, Icon, level, LEVEL_COLOR, PROGRESS_LEVELS, ShareBar } from "../ui";
+
+const LEVEL_LABEL = { safe: "levelSafeAll", almost: "levelAlmost", learning: "levelLearning", fresh: "levelFresh" } as const;
 
 const WEEKS = 53;
 
@@ -18,16 +20,23 @@ function cellOf(day: ProgressDay | undefined): Cell {
 
 type Week = { cells: Cell[]; month: string | null };
 
-/** Collections by progress (0..1), furthest first. */
-function collectionValues(snapshot: Snapshot, settings: Settings, now: number) {
+/** Collections in the summary before "show all". */
+const COLLECTIONS_SHOWN = 6;
+
+type Row = { id: string; href: string; title: string; value: number };
+
+/**
+ * Every collection's progress (0..1), and the rows of the list: short collections share one
+ * row (as in the verse list); those still being learned come first, furthest first.
+ */
+function collectionValues(snapshot: Snapshot, settings: Settings, now: number, groupTitle: string): { values: number[]; rows: Row[] } {
   const queue = buildQueue(snapshot, now, settings);
-  return snapshot.collections
-    .map((c) => {
-      const p = collectionProgress(snapshot, c.id, now, settings, queue);
-      const value = p.verses.length ? p.verses.reduce((s, v) => s + v.progress, 0) / p.verses.length : 0;
-      return { id: c.id, title: c.title, value };
-    })
-    .sort((a, b) => b.value - a.value);
+  const all = snapshot.collections.map((c) => ({ c, value: progressShare(collectionProgress(snapshot, c.id, now, settings, queue)) }));
+  const rows: Row[] = all.filter(({ c }) => c.group !== SHORT_GROUP).map(({ c, value }) => ({ id: c.id, href: `#/verse/${c.id}`, title: c.title, value }));
+  const short = all.filter(({ c }) => c.group === SHORT_GROUP);
+  if (short.length) rows.push({ id: SHORT_GROUP, href: "#/verses", title: `${groupTitle} (${short.length})`, value: short.reduce((sum, x) => sum + x.value, 0) / short.length });
+  const done = (r: Row) => (progressLevel(r.value) === "safe" ? 1 : 0);
+  return { values: all.map((x) => x.value), rows: rows.sort((a, b) => done(a) - done(b) || b.value - a.value) };
 }
 
 function heatmapWeeks(history: { days: ProgressDay[] }, today: number, dayStartHour: number, locale: string): Week[] {
@@ -92,7 +101,8 @@ export function Progress() {
   const weeks = useMemo(() => heatmapWeeks(history, today, settings.dayStartHour, locale), [history, today, settings.dayStartHour, locale]);
   // `now` is left out like above; `today` renews the values once a day
   // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  const collections = useMemo(() => collectionValues(snapshot, settings, now), [snapshot, settings, today]);
+  const collections = useMemo(() => collectionValues(snapshot, settings, now, t("groupShort")), [snapshot, settings, today, t]);
+  const [allCollections, setAllCollections] = useState(false);
 
   if (history.firstReviewAt === null) {
     return (
@@ -216,7 +226,6 @@ export function Progress() {
         </div>
       </section>
 
-      <div className="progress-bottom">
       <section className="card stack" style={{ gap: 6 }} aria-labelledby="safe-title" ref={chartBox}>
         <h2 id="safe-title">{t("safeChart")}</h2>
         {plotW > chartWidth - axisW && (
@@ -252,18 +261,34 @@ export function Progress() {
       </section>
 
       <section className="card stack" style={{ gap: 12 }} aria-labelledby="coll-title">
-        <h2 id="coll-title">{t("collectionsProgress")}</h2>
-        {collections.map((c) => (
-          <a key={c.id} href={`#/verse/${c.id}`} className="stack" style={{ gap: 4, textDecoration: "none", color: "inherit" }}>
-            <span className="row between small">
-              <b>{c.title}</b>
-              <span className="muted">{Math.round(c.value * 100)} %</span>
-            </span>
-            <span className="progress" style={{ flex: "none" }}><div style={{ width: `${Math.round(c.value * 100)}%` }} /></span>
-          </a>
-        ))}
+        <div className="row between">
+          <h2 id="coll-title">{t("collectionsProgress")}</h2>
+          <span className="small muted">{collections.values.length}</span>
+        </div>
+        <ShareBar values={collections.values} />
+        <ul className="level-legend">
+          {PROGRESS_LEVELS.map((l) => {
+            const n = collections.values.filter((v) => progressLevel(v) === l).length;
+            return n > 0 && <li key={l}><span style={{ background: LEVEL_COLOR[l] }} aria-hidden="true" />{t(LEVEL_LABEL[l])} <b>{n}</b></li>;
+          })}
+        </ul>
+        <div className="collection-rows">
+          {(allCollections ? collections.rows : collections.rows.slice(0, COLLECTIONS_SHOWN)).map((c) => (
+            <a key={c.id} href={c.href} className="stack">
+              <span className="row between small">
+                <b>{c.title}</b>
+                <span className="muted">{Math.round(c.value * 100)} %</span>
+              </span>
+              <span className="progress"><div style={{ width: `${Math.round(c.value * 100)}%` }} /></span>
+            </a>
+          ))}
+        </div>
+        {collections.rows.length > COLLECTIONS_SHOWN && (
+          <button className="btn soft small-btn" style={{ alignSelf: "center" }} onClick={() => setAllCollections(!allCollections)} aria-expanded={allCollections}>
+            {allCollections ? t("readShowLess") : t("showAll")}
+          </button>
+        )}
       </section>
-      </div>
     </>
   );
 }

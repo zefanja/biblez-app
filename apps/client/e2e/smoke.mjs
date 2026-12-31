@@ -465,7 +465,7 @@ try {
   });
   if (!twoColumns) throw new Error("desktop: today is not laid out in two columns");
   await shot("20-desktop-today");
-  await page.locator(".nav-collection").first().click();
+  await page.locator('.nav-collection[href^="#/verse/"]').first().click();
   await page.locator('.nav-collection[aria-current="page"]').waitFor();
   await page.goto(`${base}/#/study`);
   await page.waitForTimeout(300);
@@ -638,6 +638,31 @@ try {
   await page.getByRole("heading", { name: "Meine Verse" }).waitFor();
   await page.waitForTimeout(200);
   if ((await page.locator('a[href^="#/verse/"]').count()) !== 1) throw new Error("profile Lena does not have its own collection");
+  // many collections: the sidebar and the progress screen show a few, with a way to all of them
+  const many = ["Joh 3,16", "Röm 8,28", "Jes 41,10", "Mt 6,33", "Jos 1,9", "Gal 2,20", "Röm 12,1", "Eph 2,8", "Phil 4,6"];
+  for (const reference of many) {
+    await page.goto(`${base}/#/add`);
+    await page.getByLabel("Stelle").fill(reference);
+    await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+    await page.getByText("ist hinzugefügt").waitFor();
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${base}/#/progress`);
+  await page.getByRole("link", { name: "Alle 10 Sammlungen" }).waitFor();
+  if ((await page.locator('.nav-collection[href^="#/verse/"]').count()) !== 7) throw new Error("sidebar does not show 7 of 10 collections");
+  // progress needs a first review
+  await page.goto(`${base}/#/study`);
+  await page.getByRole("button", { name: "Aufdecken" }).click();
+  await page.getByRole("button", { name: "Gut", exact: true }).click();
+  await page.goto(`${base}/#/progress`);
+  await page.locator(".collection-rows").waitFor();
+  if ((await page.locator(".collection-rows > a").count()) !== 6) throw new Error("progress does not start with 6 collections");
+  await page.locator(".collection-rows").scrollIntoViewIfNeeded();
+  await shot("25-desktop-progress-many");
+  await page.getByRole("button", { name: "Alles zeigen" }).click();
+  if ((await page.locator(".collection-rows > a").count()) !== 10) throw new Error("progress does not show all collections");
+  await page.setViewportSize({ width: 390, height: 844 });
+  step("many collections: short lists in sidebar and progress, all of them one click away");
   // back to profile 1 and delete Lena: a single profile starts without asking again
   await page.goto(`${base}/#/profiles`);
   await page.getByRole("button", { name: /Profil 1/ }).click();

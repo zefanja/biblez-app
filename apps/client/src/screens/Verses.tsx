@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import { go } from "../App";
 import { useT, type Key } from "../i18n";
 import { actions, useApp } from "../store";
-import { Icon, StageDots, Stepper, Switch, Toast, useToast, VerseBars } from "../ui";
+import { Icon, ShareBar, StageDots, Stepper, Switch, Toast, useToast, VerseBars } from "../ui";
 
 const DAY = 86_400_000;
 
@@ -51,24 +51,6 @@ function StatusBadge({ p, safe }: { p: { dueToday: number; newWaiting: number };
   if (p.newWaiting > 0) return <span className="badge quiet">{t("newWaiting", { n: p.newWaiting })}</span>;
   if (safe) return <span className="badge ok row" style={{ gap: 4 }}><Icon name="check" size={14} />{t("isSafe")}</span>;
   return null;
-}
-
-/** One bar for many collections: the share of each progress level (same colors as VerseBars). */
-function ShareBar({ values }: { values: number[] }) {
-  const levels = [
-    ["var(--accent)", (v: number) => v >= 0.99],
-    ["var(--accent-mid)", (v: number) => v >= 0.66 && v < 0.99],
-    ["var(--accent-faint)", (v: number) => v > 0.05 && v < 0.66],
-  ] as const;
-  return (
-    <div className="share-bar" aria-hidden="true">
-      {levels.map(([color, test]) => {
-        const n = values.filter(test).length;
-        return n ? <span key={color} style={{ background: color, flexGrow: n }} /> : null;
-      })}
-      <span style={{ flexGrow: values.filter((v) => v <= 0.05).length }} />
-    </div>
-  );
 }
 
 /** Short collections shown together ("Single verses"), opened in place. */

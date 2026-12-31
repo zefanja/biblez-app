@@ -7,7 +7,7 @@ export const MAX_RAW_BODY = 8 * 1024 * 1024;
 /** Sign-in, sign-up etc.: anyone may send these, and they are tiny. */
 export const MAX_AUTH_BODY = 64 * 1024;
 /** Synced learning data per account, unless BIBLEZ_STORAGE_MB says otherwise. */
-export const STORAGE_MB = 10;
+export const STORAGE_MB = 25;
 /** Sign-up mails per hour for the whole server, all churches together. */
 export const SIGNUP_MAILS_PER_HOUR = 100;
 

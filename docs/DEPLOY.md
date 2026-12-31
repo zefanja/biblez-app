@@ -98,7 +98,7 @@ E-Mails verschicken:
 | `BIBLEZ_SMTP_URL` | `smtps://biblez%40meine-gemeinde.de:geheim@mail.meine-gemeinde.de:465` | SMTP-Server (`smtps://` = TLS auf Port 465, `smtp://` = STARTTLS, meist Port 587). Sonderzeichen im Benutzernamen/Passwort URL-kodieren (`@` → `%40`). `log` schreibt die E-Mails nur ins Log (zum Testen) |
 | `BIBLEZ_MAIL_FROM` | `BibleZ <biblez@meine-gemeinde.de>` | Absender; muss zum SMTP-Konto passen |
 | `BIBLEZ_SIGNUP` | `on` | Selbstregistrierung einschalten (Standard `off`) |
-| `BIBLEZ_STORAGE_MB` | `10` | Speicherplatz pro Konto für die abgeglichenen Lerndaten in MB (Standard 10) |
+| `BIBLEZ_STORAGE_MB` | `25` | Speicherplatz pro Konto für die abgeglichenen Lerndaten in MB (Standard 25) |
 | `BIBLEZ_PRIVACY_URL` | `https://meine-gemeinde.de/datenschutz` | Link zur Datenschutzerklärung im Registrierungsformular (empfohlen) |
 | `BIBLEZ_TERMS_URL` | `https://biblez.de/nutzungsbedingungen/` | Nutzungsbedingungen des Betreibers (für alle Gemeinden gleich): Registrierung nur mit Häkchen, beim Einrichten eines Kontos ein Hinweis |
 
@@ -119,12 +119,12 @@ Eingebaut, ohne Einstellung (`apps/server/src/limits.ts`):
 | Registrierungs-Mails des ganzen Servers, alle Gemeinden zusammen | 100 pro Stunde |
 | Passwort-Prüfungen pro IP-Adresse, egal mit welchem Benutzernamen | 200 in 15 Minuten |
 | Größe einer Anfrage | 64 KB ohne Anmeldung, sonst 8 MB |
-| Lerndaten pro Konto | 10 MB (`BIBLEZ_STORAGE_MB`), gezählt wie im Dashboard angezeigt |
+| Lerndaten pro Konto | 25 MB (`BIBLEZ_STORAGE_MB`), gezählt wie im Dashboard angezeigt |
 
 - Bei IPv6 zählt der ganze Anschluss (`/64`) als eine Adresse.
 - Namen mit Internetadressen werden bei der Registrierung abgelehnt, damit niemand über die
   Bestätigungsmail Werbung verschickt. Ein unsichtbares Feld im Formular fängt einfache Bots ab.
-- 10 MB reichen für etwa 2.000 Abschnitte und 75.000 Wiederholungen, also rund 4 Jahre mit 50
+- 25 MB reichen für etwa 2.000 Abschnitte und 200.000 Wiederholungen, also rund 11 Jahre mit 50
   Wiederholungen am Tag.
 - Ist ein Konto voll, gleicht es nicht mehr ab, bis Daten gelöscht sind oder die Grenze erhöht
   ist. Auf dem Gerät lernt man normal weiter.

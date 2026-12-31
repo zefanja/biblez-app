@@ -1,4 +1,4 @@
-import { buildQueue, collectionProgress } from "@biblez/core";
+import { buildQueue, collectionProgress, SHORT_GROUP, shortlist } from "@biblez/core";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useT } from "./i18n";
 import { AccountScreen } from "./screens/Account";
@@ -72,6 +72,9 @@ function useMedia(query: string): boolean {
 
 type TabId = "today" | "verses" | "progress" | "settings";
 
+/** At most this many collections in the sidebar; the verse list has them all. */
+const SIDEBAR_COLLECTIONS = 7;
+
 /**
  * Main navigation, one markup for three widths (styles.css):
  * phone – tab bar at the bottom; from 720 px – rail on the left;
@@ -79,7 +82,7 @@ type TabId = "today" | "verses" | "progress" | "settings";
  */
 function Nav({ active, collectionId }: { active: TabId; collectionId?: string }) {
   const t = useT();
-  const { snapshot, settings } = useApp();
+  const { snapshot, settings, ui } = useApp();
   // the collections and "add verse" only exist in the sidebar (1100 px+, see styles.css)
   const sidebar = useMedia("(min-width: 1100px)");
   const now = Date.now();
@@ -90,7 +93,11 @@ function Nav({ active, collectionId }: { active: TabId; collectionId?: string })
     </a>
   );
   const queue = sidebar ? buildQueue(snapshot, now, settings) : undefined;
-  const collections = sidebar ? snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings, queue)).reverse() : [];
+  const all = sidebar ? snapshot.collections.map((c) => collectionProgress(snapshot, c.id, now, settings, queue)) : [];
+  // short collections share one entry, as in the verse list – except the one that is open
+  const grouped = all.filter((p) => p.collection.group === SHORT_GROUP && p.collection.id !== collectionId);
+  const collections = shortlist(all.filter((p) => !grouped.includes(p)), SIDEBAR_COLLECTIONS, collectionId, ui.lang);
+  const groupDue = grouped.reduce((sum, p) => sum + p.dueToday, 0);
   return (
     <div className="tabs">
       <a className="nav-brand" href="#/" aria-label="BibleZ">
@@ -102,7 +109,7 @@ function Nav({ active, collectionId }: { active: TabId; collectionId?: string })
         {tab("progress", "#/progress", "chart", t("progress"))}
         {tab("settings", "#/settings", "sliders", t("settings"))}
       </nav>
-      {collections.length > 0 && (
+      {all.length > 0 && (
         <div className="nav-collections">
           <span className="label">{t("collectionsProgress")}</span>
           <div className="nav-collection-list">
@@ -114,7 +121,14 @@ function Nav({ active, collectionId }: { active: TabId; collectionId?: string })
                   : p.verses.length > 0 && p.verses.every((v) => v.safe) ? <span className="badge ok">{t("isSafe")}</span> : null}
               </a>
             ))}
+            {grouped.length > 0 && (
+              <a href="#/verses" className="nav-collection">
+                <span className="nav-collection-title">{t("groupShort")}</span>
+                {groupDue > 0 && <span className="badge warn-b">{t("due", { n: groupDue })}</span>}
+              </a>
+            )}
           </div>
+          {collections.length + grouped.length < all.length && <a href="#/verses" className="nav-collection nav-all">{t("collectionsAll", { n: all.length })}</a>}
         </div>
       )}
       {sidebar && (

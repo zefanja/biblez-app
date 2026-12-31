@@ -28,6 +28,23 @@ export function progressShare(p: CollectionProgress): number {
   return p.verses.length ? p.verses.reduce((sum, v) => sum + v.progress, 0) / p.verses.length : 0;
 }
 
+/** How far a collection is, for summaries (same steps as the colors of the verse bars). */
+export type ProgressLevel = "safe" | "almost" | "learning" | "fresh";
+export function progressLevel(share: number): ProgressLevel {
+  return share >= 0.99 ? "safe" : share >= 0.66 ? "almost" : share > 0.05 ? "learning" : "fresh";
+}
+
+/**
+ * The few collections worth a place in the sidebar: due ones first, then the next due.
+ * The open collection is always among them.
+ */
+export function shortlist(list: CollectionProgress[], limit: number, openId?: string, locale = "de"): CollectionProgress[] {
+  const sorted = sortCollections(list, "due", locale);
+  const top = sorted.slice(0, limit);
+  const open = sorted.find((p) => p.collection.id === openId);
+  return open && !top.includes(open) ? [...top.slice(0, limit - 1), open] : top;
+}
+
 /**
  * Sorts collections for the verse list. `recent`: newest first; `bible`: book, chapter,
  * verse (titles without a book at the end, alphabetically); `alpha`: by title;

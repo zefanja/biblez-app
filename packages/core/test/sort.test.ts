@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { biblePosition, sortCollections, type CollectionProgress } from "../src";
+import { biblePosition, progressLevel, shortlist, sortCollections, type CollectionProgress } from "../src";
 
 const p = (title: string, o: { createdAt?: number; progress?: number[]; dueToday?: number; nextDue?: number | null } = {}): CollectionProgress => ({
   collection: { id: title, title, kind: "verse", translation: null, source: "custom", learnReference: true, createdAt: o.createdAt ?? 0, ankiDeckId: 1 },
@@ -34,5 +34,23 @@ describe("sorting the verse list", () => {
     expect(titles(sortCollections(list, "progress"))).toEqual(["B", "C", "A"]);
     expect(titles(sortCollections(list, "due"))).toEqual(["B", "C", "A"]);
     expect(titles(sortCollections(list, "recent"))).toEqual(["B", "C", "A"]);
+  });
+});
+
+describe("shortlist for the sidebar", () => {
+  const list = [p("A"), p("B", { dueToday: 1 }), p("C", { nextDue: 5 }), p("D", { dueToday: 4 })];
+
+  it("takes the due collections first, then the next due", () => {
+    expect(titles(shortlist(list, 3))).toEqual(["D", "B", "C"]);
+    expect(titles(shortlist(list, 9))).toEqual(["D", "B", "C", "A"]);
+  });
+
+  it("always contains the open collection", () => {
+    expect(titles(shortlist(list, 3, "A"))).toEqual(["D", "B", "A"]);
+    expect(titles(shortlist(list, 3, "B"))).toEqual(["D", "B", "C"]);
+  });
+
+  it("names the steps of progress like the verse bars", () => {
+    expect([1, 0.7, 0.3, 0].map(progressLevel)).toEqual(["safe", "almost", "learning", "fresh"]);
   });
 });

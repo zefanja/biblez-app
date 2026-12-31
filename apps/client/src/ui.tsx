@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { progressLevel, type ProgressLevel } from "@biblez/core";
 import type { T } from "./i18n";
 
 type IconName = "back" | "close" | "undo" | "plus" | "check" | "sun" | "book" | "chart" | "sliders" | "bulb" | "download" | "info" | "about" | "lock" | "chevron" | "arrowUp";
@@ -119,4 +120,20 @@ export function duration(ms: number, t: T): string {
   const minutes = Math.round(ms / 60_000);
   const h = Math.floor(minutes / 60);
   return h > 0 ? t("hoursMinutes", { h, m: minutes % 60 }) : t("minutesOnly", { m: minutes });
+}
+
+export const LEVEL_COLOR: Record<ProgressLevel, string> = { safe: "var(--accent)", almost: "var(--accent-mid)", learning: "var(--accent-faint)", fresh: "var(--line)" };
+export const PROGRESS_LEVELS: ProgressLevel[] = ["safe", "almost", "learning", "fresh"];
+
+/** One bar for many collections: the share of each progress level (same colors as VerseBars). */
+export function ShareBar({ values }: { values: number[] }) {
+  const levels = values.map(progressLevel);
+  return (
+    <div className="share-bar" aria-hidden="true">
+      {PROGRESS_LEVELS.map((l) => {
+        const n = levels.filter((x) => x === l).length;
+        return n ? <span key={l} style={{ background: LEVEL_COLOR[l], flexGrow: n }} /> : null;
+      })}
+    </div>
+  );
 }

@@ -276,6 +276,16 @@ button.list-row { cursor: pointer; }
 select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px solid var(--line-strong); padding: 10px 12px; background: var(--surface); color: var(--text); font-size: 0.95rem; }
 
 /* progress: numbers, heatmap, chart */
+.collection-rows { display: grid; gap: 14px 28px; }
+.collection-rows > a { gap: 4px; min-width: 0; text-decoration: none; color: inherit; }
+.collection-rows b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collection-rows .row { gap: 8px; }
+.collection-rows .muted { flex: none; }
+.collection-rows .progress { flex: none; }
+.level-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.875rem; color: var(--muted); }
+.level-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.level-legend li > span { width: 10px; height: 10px; border-radius: 3px; }
+.level-legend b { color: var(--text); }
 .stat-value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
 .stat-value.accent { color: var(--accent); }
 .heatmap-wrap { display: flex; gap: 6px; --cell: 12px; --gap: 3px; }
@@ -316,7 +326,7 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
 .app:not(.has-tabs) > .tabs { display: none; }
 .kbd { display: none; }
 /* phone and tablet: the parts of a wide layout simply stack */
-.today-top, .today-main, .today-side, .progress-bottom { display: flex; flex-direction: column; gap: 18px; }
+.today-top, .today-main, .today-side { display: flex; flex-direction: column; gap: 18px; }
 .cards-grid { display: flex; flex-direction: column; gap: 10px; }
 
 @media (min-width: 720px) {
@@ -335,6 +345,7 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
   .nav-brand .logo-text { display: none; }
   .toast { bottom: 32px; }
   .cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .collection-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .study-actions .btn { min-height: 60px; }
   .screen.fixed .study-card { flex: 0 1 auto; margin-top: auto; padding: 36px 44px; }
   .screen.fixed .study-actions { margin-bottom: auto; }
@@ -356,6 +367,7 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
   .nav-collection { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: 0.95rem; }
   .nav-collection:hover { background: var(--ground); }
   .nav-collection[aria-current="page"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+  .nav-all { flex: none; color: var(--muted); font-size: 0.875rem; }
   .nav-collection-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav-collection .badge { font-size: 0.72rem; padding: 2px 8px; }
   .nav-add { display: inline-flex; min-height: 48px; font-size: 0.95rem; }
@@ -365,7 +377,7 @@ select.field, textarea.field { width: 100%; border-radius: 12px; border: 1px sol
   .today-top .hero { padding: 30px; }
   .today-main { gap: 24px; }
   .stats.grid2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .progress-bottom { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .collection-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .heatmap-wrap, .hm-legend { --cell: 14px; }
   .add-inline { display: none; }
 }

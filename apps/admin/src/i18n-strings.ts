@@ -324,7 +324,8 @@ export const de = {
   currentPassword: "Aktuelles Passwort",
   passwordChanged: "Passwort geändert. Andere Geräte wurden abgemeldet.",
   signedInAs: "Angemeldet als {name} ({username})",
-  memberIntro: "Hier verwaltest du dein Konto.",
+  memberIntro: "Hier verwaltest du dein Konto. Zum Lernen öffne BibleZ hier im Browser oder als App auf deinem Handy.",
+  openApp: "BibleZ öffnen",
 
   // errors (codes from the server)
   "err.wrongCredentials": "Benutzername oder Passwort stimmt nicht.",
@@ -706,7 +707,8 @@ export const en: Record<Key, string> = {
   currentPassword: "Current password",
   passwordChanged: "Password changed. Other devices were signed out.",
   signedInAs: "Signed in as {name} ({username})",
-  memberIntro: "Manage your account here.",
+  memberIntro: "Manage your account here. To learn, open BibleZ here in the browser or as the app on your phone.",
+  openApp: "Open BibleZ",
 
   "err.wrongCredentials": "User name or password is wrong.",
   "err.accountDisabled": "This account is disabled.",

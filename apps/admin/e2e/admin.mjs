@@ -354,6 +354,9 @@ try {
   await page.getByRole("button", { name: "Passwort speichern" }).click();
   await page.getByRole("heading", { name: "Mein Konto" }).waitFor();
   await page.getByText("Neues Passwort gespeichert.").waitFor();
+  const openHref = await page.getByRole("link", { name: "BibleZ öffnen" }).getAttribute("href");
+  if (openHref !== "/#/account/here/sarah.selbst") throw new Error(`link to the web app: ${openHref}`);
+  await shot("13-account-member");
   step("forgot password: link by e-mail → new password → signed in");
 
   // ------------------------------------------------------------ phone + English

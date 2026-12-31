@@ -295,7 +295,10 @@ try {
   if ((await pageH.getByLabel("Benutzername").inputValue()) !== "tom") throw new Error("user name not filled in");
   await pageH.locator("strong", { hasText: new URL(appUrl).host }).waitFor();
   await ctxH.close();
-  step("link from the confirmation page: user name and server filled in");
+  await pageC.goto(`${appUrl}/#/account/here/tom`);
+  await pageC.waitForURL((u) => u.hash === "#/");
+  await pageC.goto(`${appUrl}/#/settings`);
+  step("link from the server's pages: user name and server filled in; already signed in → today");
 
   await pageC.locator(".account-card").getByRole("button", { name: "Abmelden" }).click();
   await pageC.locator(".account-card").getByRole("link", { name: "Anmelden" }).click();

@@ -2,6 +2,13 @@ import { cloneElement, useCallback, useEffect, useId, useRef, useState, type Rea
 import { api, type Access, type GroupRole, type Role, type ServerInfo, type Status } from "./api";
 import { errorText, formatDate, useLang, useT } from "./i18n";
 
+/**
+ * Sign-in in the web app of this server (apps/client, route #/account/here/<user name>): people who
+ * signed up themselves want to learn, not the dashboard. Without a web app the server leads
+ * "/" to /admin/, and the browser keeps the route: then Login (screens/Login.tsx) fills in the user name.
+ */
+export const appSignIn = (username = "") => `/#/account/here/${encodeURIComponent(username)}`;
+
 type IconName = "home" | "people" | "groups" | "list" | "user" | "plus" | "back" | "close" | "search" | "copy" | "print" | "logout" | "key" | "chevron" | "check" | "bulb" | "settings";
 
 const PATHS: Record<IconName, ReactNode> = {

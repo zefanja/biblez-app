@@ -258,9 +258,11 @@ export function AccountScreen({ here = false, user }: { here?: boolean; user?: s
   }, [server]);
 
   // already signed in (e.g. back button after signing in)
+  // "open BibleZ" on the server's account page: straight to today's cards
+  const [signedInBefore] = useState(!!account.session);
   useEffect(() => {
-    if (account.session) go("settings", true);
-  }, [account.session]);
+    if (account.session) go(here && signedInBefore ? "" : "settings", true);
+  }, [account.session, here, signedInBefore]);
 
   const setMode = (m: Mode) => {
     setModeState(m);

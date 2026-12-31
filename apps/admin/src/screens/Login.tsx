@@ -2,14 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api";
 import { go, TOAST_KEY, useRoute } from "../App";
 import { useLang, useT } from "../i18n";
-import { ErrorNote, Field, suggestUsername, useServerInfo, WithTermsLink } from "../ui";
-
-/**
- * Sign-in in the web app of this server (apps/client, route #/account/here/<user name>): people who
- * signed up themselves want to learn, not the dashboard. Without a web app the server leads
- * "/" to /admin/, and the browser keeps the route: then Login below fills in the user name.
- */
-const appSignIn = (username = "") => `/#/account/here/${encodeURIComponent(username)}`;
+import { appSignIn, ErrorNote, Field, suggestUsername, useServerInfo, WithTermsLink } from "../ui";
 
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();

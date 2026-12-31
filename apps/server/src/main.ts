@@ -6,6 +6,7 @@ import { bootstrapAdmin } from "./accounts";
 import { APP_ORIGINS, createApp } from "./app";
 import { config } from "./config";
 import { openDb } from "./db";
+import { signupTotalThrottle } from "./limits";
 import { createMailer } from "./mail";
 import { routeTenants, Tenants } from "./tenants";
 import { mountAdmin, mountWeb } from "./web";
@@ -23,6 +24,8 @@ const shared = {
   privacyUrl: config.privacyUrl,
   termsUrl: config.termsUrl,
   ipHeader: config.ipHeader,
+  signupTotal: signupTotalThrottle(),
+  storageBytes: config.storageMb * 1024 * 1024,
 };
 
 // several churches, each on its own address with its own database (docs: "Mehrere Gemeinden")

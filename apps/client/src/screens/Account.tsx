@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AccountError,
   defaultServer,
@@ -264,6 +264,7 @@ export function AccountScreen() {
     setPassword("");
     setRepeat("");
   };
+  const trap = useRef<HTMLInputElement>(null);
   const newPassword = mode === "code" || mode === "signup";
   const differ = newPassword && repeat.length > 0 && repeat !== password;
   const fail = (err: unknown) => {
@@ -278,7 +279,7 @@ export function AccountScreen() {
     setError(null);
     try {
       if (mode === "signup") {
-        await signUp(server, { username, displayName, email, password, adult, consent, terms: adult && !!info?.termsUrl, lang: ui.lang });
+        await signUp(server, { username, displayName, email, password, adult, consent, terms: adult && !!info?.termsUrl, lang: ui.lang, subject: trap.current?.value ?? "" });
         setDone({ kind: "signup", email: email.trim() });
       } else if (mode === "forgot") {
         await requestPasswordReset(server, username, ui.lang);
@@ -399,6 +400,12 @@ export function AccountScreen() {
         </div>
       )}
 
+      {/* trap for bots: out of sight, not reachable by keyboard or screen reader */}
+      {mode === "signup" && (
+        <div className="visually-hidden" aria-hidden="true">
+          <input ref={trap} name="subject" tabIndex={-1} autoComplete="off" />
+        </div>
+      )}
       {mode === "signup" && (
         <label className="field">
           {t("accDisplayName")}

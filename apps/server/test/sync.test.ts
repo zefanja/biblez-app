@@ -106,7 +106,7 @@ describe("sync", () => {
     let cursor = 0;
     const got: string[] = [];
     for (;;) {
-      const r = sync(db, a.actor, { v: 1, cursor, changes: [] }, 10);
+      const r = sync(db, a.actor, { v: 1, cursor, changes: [] }, { page: 10 });
       got.push(...r.changes.map((c) => c.i));
       cursor = r.cursor;
       if (!r.more) break;
@@ -146,6 +146,26 @@ describe("sync", () => {
 
     const broken = await a.call("POST", new Uint8Array([1, 2, 3]), { "content-encoding": "gzip" });
     expect(broken).toEqual({ status: 400, json: { error: "badRequest" } });
+  });
+
+  it("a full account takes no more data, but still what makes it smaller", async () => {
+    app = createApp(db, { storageBytes: 1000 });
+    const a = await person("anna");
+    const big = (i: string, m: number, len: number, s = "c1") => row("segment", i, m, ["x".repeat(len)], s);
+    await a.push(0, [row("collection", "c1", 1, ["Psalm 23"], "c1"), big("s1", 1, 800)]);
+    const full = { status: 413, json: { error: "storageFull" } };
+    expect(await a.call("POST", { v: 1, cursor: 0, changes: [big("s2", 2, 300)] })).toEqual(full);
+    // nothing of a refused request is kept, and reading still works
+    const all = await a.push(0, []);
+    expect(all.changes.map((c: { i: string }) => c.i)).toEqual(["c1", "s1"]);
+    // another account has its own space
+    const b = await person("ben");
+    expect((await b.call("POST", { v: 1, cursor: 0, changes: [big("s2", 2, 300)] })).status).toBe(200);
+    // the limit was lowered: shrinking works even while still above it
+    app = createApp(db, { storageBytes: 100 });
+    expect((await a.call("POST", { v: 1, cursor: 0, changes: [big("s1", 3, 500)] })).status).toBe(200);
+    expect(await a.call("POST", { v: 1, cursor: 0, changes: [big("s1", 4, 501)] })).toEqual(full);
+    expect((await a.call("POST", { v: 1, cursor: 0, changes: [row("collection", "c1", 5, null, "c1")] })).status).toBe(200);
   });
 
   it("rejects what it does not understand", async () => {

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { STORAGE_MB } from "./limits";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -33,6 +34,8 @@ export const config = {
   mailFrom: (process.env.BIBLEZ_MAIL_FROM ?? "").trim(),
   /** "on": people may create an account themselves (needs SMTP and the public address) */
   signup: /^(on|true|1|yes)$/i.test((process.env.BIBLEZ_SIGNUP ?? "off").trim()),
+  /** synced learning data per account in MB; without a valid number the default (limits.ts) */
+  storageMb: Number(process.env.BIBLEZ_STORAGE_MB) > 0 ? Number(process.env.BIBLEZ_STORAGE_MB) : STORAGE_MB,
   /** optional link to the privacy policy, shown on the sign-up form */
   privacyUrl: (process.env.BIBLEZ_PRIVACY_URL ?? "").trim(),
   /** optional link to the terms of use: sign-up then needs them accepted, account setup shows them */

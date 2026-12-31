@@ -174,6 +174,8 @@ export interface SignUp {
   consent: boolean;
   terms: boolean;
   lang: string;
+  /** trap for bots: people never see this field */
+  subject: string;
 }
 
 export const api = {

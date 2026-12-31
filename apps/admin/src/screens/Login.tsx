@@ -101,13 +101,14 @@ export function SignUp() {
   // the user name follows the name until it is edited by hand
   const typedUsername = useRef(false);
   const differ = repeat.length > 0 && repeat !== password;
+  const trap = useRef<HTMLInputElement>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (password !== repeat) return;
     setBusy(true);
     setError(null);
     try {
-      await api.signup({ username, displayName, email, password, adult, consent, terms: adult && !!info?.termsUrl, lang });
+      await api.signup({ username, displayName, email, password, adult, consent, terms: adult && !!info?.termsUrl, lang, subject: trap.current?.value ?? "" });
       setSentTo(email.trim());
     } catch (err) {
       setError(err);
@@ -142,6 +143,10 @@ export function SignUp() {
     <form className="stack" onSubmit={submit}>
       <h1>{t("signUpTitle")}</h1>
       <p className="muted">{t("signUpIntro")}</p>
+      {/* trap for bots: out of sight, not reachable by keyboard or screen reader */}
+      <div aria-hidden="true" style={{ position: "absolute", left: -9999, width: 1, height: 1, overflow: "hidden" }}>
+        <input ref={trap} name="subject" tabIndex={-1} autoComplete="off" />
+      </div>
       <Field label={t("displayName")} hint={t("signUpNameHint")}>
         <input
           value={displayName}

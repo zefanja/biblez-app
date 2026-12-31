@@ -5,11 +5,9 @@ import { gunzipSync } from "node:zlib";
 import * as A from "./accounts";
 import type { Db } from "./db";
 import * as I from "./impulses";
+import { ipKey, MAX_AUTH_BODY, MAX_BODY, MAX_RAW_BODY, signupTotalThrottle, STORAGE_MB, Throttle } from "./limits";
 import { mailLang, mails, type Mail, type Mailer } from "./mail";
 import * as S from "./sync";
-
-/** Largest request body we accept, after unpacking (a first upload of a big collection). */
-const MAX_BODY = 32 * 1024 * 1024;
 
 export const COOKIE = "biblez_session";
 
@@ -47,45 +45,45 @@ export interface AppOptions {
    * "x-forwarded-for", of which the last entry counts (the one the proxy in front added)
    */
   ipHeader?: string;
+  /** sign-up mails of the whole server; the churches of a multi-church server share one */
+  signupTotal?: Throttle;
+  /** synced learning data per account, in bytes */
+  storageBytes?: number;
 }
 
-/** Failed sign-ins per IP + username: 10 in 15 minutes, then wait. */
-class Throttle {
-  private hits = new Map<string, number[]>();
-  constructor(
-    private max = 10,
-    private windowMs = 15 * 60 * 1000,
-  ) {}
-  private recent(key: string, now: number) {
-    const list = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
-    if (list.length) this.hits.set(key, list);
-    else this.hits.delete(key);
-    return list;
+/** Reads the body, but stops as soon as it gets too large: it never fills the memory. */
+async function readBody(req: Request, max: number): Promise<Buffer> {
+  if (Number(req.headers.get("content-length") ?? 0) > max) throw new A.AccountError("tooLarge", 413);
+  if (!req.body) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of req.body as unknown as AsyncIterable<Uint8Array>) {
+    size += chunk.length;
+    if (size > max) throw new A.AccountError("tooLarge", 413);
+    chunks.push(chunk);
   }
-  blocked(key: string) {
-    return this.recent(key, Date.now()).length >= this.max;
-  }
-  fail(key: string) {
-    const now = Date.now();
-    this.hits.set(key, [...this.recent(key, now), now]);
-    if (this.hits.size > 10_000) this.hits.delete(this.hits.keys().next().value!);
-  }
-  clear(key: string) {
-    this.hits.delete(key);
-  }
+  return Buffer.concat(chunks);
 }
 
 export function createApp(db: Db, opts: AppOptions = {}) {
   const app = new Hono<Env>();
+  // failed sign-ins per IP + username
   const throttle = new Throttle();
   // second limit per username alone, in case the client address is not trustworthy
   const userThrottle = new Throttle(50);
+  // every password check costs CPU time: all attempts per address, whatever the user name.
+  // Counted before the check, so requests sent in parallel do not slip through
+  const attemptThrottle = new Throttle(200);
   // e-mails: sign-ups and reset requests per address and hour, wrong links per address
   const hour = 60 * 60 * 1000;
   const signupThrottle = new Throttle(10, hour);
   const forgotThrottle = new Throttle(10, hour);
   const forgotLoginThrottle = new Throttle(3, hour);
   const linkThrottle = new Throttle(20);
+  // sign-up mails per recipient (nobody can flood someone else's mailbox) and in total
+  const recipientThrottle = new Throttle(3, hour);
+  const signupTotal = opts.signupTotal ?? signupTotalThrottle();
+  const storageBytes = opts.storageBytes ?? STORAGE_MB * 1024 * 1024;
 
   const mailer = opts.mailer ?? null;
   const publicUrl = (opts.publicUrl ?? "").replace(/\/+$/, "");
@@ -106,12 +104,23 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const ipOf = (c: Context) => {
     const v = c.req.header(ipHeader);
     if (!v) return "local";
-    return (ipHeader === "x-forwarded-for" ? v.split(",").pop() : v)?.trim() || "local";
+    return ipKey((ipHeader === "x-forwarded-for" ? v.split(",").pop() : v) ?? "") || "local";
   };
   /** Counts every attempt; too many → 429. */
   const limit = (t: Throttle, key: string) => {
     if (t.blocked(key)) throw new A.AccountError("tooManyAttempts", 429);
     t.fail(key);
+  };
+  const mailKey = (email: unknown) => String(email ?? "").trim().toLowerCase();
+  const checkSignupMail = (email: unknown) => {
+    if (recipientThrottle.blocked(mailKey(email))) throw new A.AccountError("tooManyMails", 429);
+    if (signupTotal.blocked("all")) throw new A.AccountError("signupBusy", 429);
+  };
+  /** Right before a sign-up mail goes out: checked again, other requests may have come in meanwhile. */
+  const countSignupMail = (email: string) => {
+    checkSignupMail(email);
+    recipientThrottle.fail(mailKey(email));
+    signupTotal.fail("all");
   };
   /** Wrong or expired links count against the address. */
   const withLink = async <T>(c: Context, fn: () => T | Promise<T>): Promise<T> => {
@@ -133,9 +142,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   };
   const clientKey = (c: Context, username: unknown) => `${ipOf(c)}|${String(username ?? "").trim().toLowerCase()}`;
   const userKey = (username: unknown) => String(username ?? "").trim().toLowerCase();
-  const guarded = async (c: Context<Env>, username: unknown, failCode: string, asToken: boolean, fn: () => Promise<A.Session>) => {
+  /** Before every password check of someone not signed in; returns the key failures count under. */
+  const beforePassword = (c: Context, username: unknown) => {
     const key = clientKey(c, username);
     if (throttle.blocked(key) || userThrottle.blocked(userKey(username))) throw new A.AccountError("tooManyAttempts", 429);
+    limit(attemptThrottle, ipOf(c));
+    return key;
+  };
+  const guarded = async (c: Context<Env>, username: unknown, failCode: string, asToken: boolean, fn: () => Promise<A.Session>) => {
+    const key = beforePassword(c, username);
     try {
       const s = await fn();
       throttle.clear(key);
@@ -205,19 +220,18 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   // the app may gzip large bodies (sync uploads); unpacked with a size limit
   const body = async (c: Context): Promise<Record<string, unknown>> => {
-    const raw = Buffer.from(await c.req.arrayBuffer());
+    const open = c.req.path.startsWith("/api/auth/");
+    const maxUnpacked = open ? MAX_AUTH_BODY : MAX_BODY;
+    const raw = await readBody(c.req.raw, open ? MAX_AUTH_BODY : MAX_RAW_BODY);
     let text: string;
     if (c.req.header("content-encoding") === "gzip") {
       try {
-        text = gunzipSync(raw, { maxOutputLength: MAX_BODY }).toString("utf8");
+        text = gunzipSync(raw, { maxOutputLength: maxUnpacked }).toString("utf8");
       } catch (e) {
         const big = (e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE";
         throw big ? new A.AccountError("tooLarge", 413) : new A.AccountError("badRequest");
       }
-    } else {
-      if (raw.length > MAX_BODY) throw new A.AccountError("tooLarge", 413);
-      text = raw.toString("utf8");
-    }
+    } else text = raw.toString("utf8");
     if (!text) return {};
     const v = JSON.parse(text) as unknown;
     if (!v || typeof v !== "object" || Array.isArray(v)) throw new A.AccountError("badRequest");
@@ -275,10 +289,14 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     if (opts.termsUrl && b.terms !== true) throw new A.AccountError("termsRequired");
     limit(signupThrottle, ipOf(c));
+    // a field people never see: only bots fill it in. They get the usual answer, nothing happens
+    if (b.subject) return c.json({ ok: true });
+    checkSignupMail(b.email);
     const lang = mailLang(b.lang);
     const r = await A.signUp(db, b);
     const confirm = (l: A.EmailLink) =>
       send(l.email, mails.confirm(lang, { name: l.user.displayName, username: l.user.username, url: link("confirm", l.token), hours: A.VERIFY_HOURS }));
+    countSignupMail(r.kind === "exists" ? r.email : r.link.email);
     if (r.kind === "exists") {
       const confirmed = r.users.filter((u) => u.status !== "unconfirmed").map((u) => u.username);
       if (confirmed.length) send(r.email, mails.exists(lang, { usernames: confirmed, forgotUrl: link("forgot") }));
@@ -291,8 +309,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post("/api/auth/resend", async (c) => {
     if (!mailOn) throw new A.AccountError("signupDisabled", 403);
     const b = await body(c);
-    const key = clientKey(c, b.username);
-    if (throttle.blocked(key) || userThrottle.blocked(userKey(b.username))) throw new A.AccountError("tooManyAttempts", 429);
+    const key = beforePassword(c, b.username);
     limit(signupThrottle, ipOf(c));
     let l: A.EmailLink | null;
     try {
@@ -304,6 +321,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       }
       throw e;
     }
+    if (l) countSignupMail(l.email);
     if (l) send(l.email, mails.confirm(mailLang(b.lang), { name: l.user.displayName, username: l.user.username, url: link("confirm", l.token), hours: A.VERIFY_HOURS }));
     return c.json({ ok: true });
   });
@@ -349,8 +367,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // sign-in, so it is throttled the same way
   app.post("/api/auth/delete-account", async (c) => {
     const b = await body(c);
-    const key = clientKey(c, b.username);
-    if (throttle.blocked(key) || userThrottle.blocked(userKey(b.username))) throw new A.AccountError("tooManyAttempts", 429);
+    const key = beforePassword(c, b.username);
     try {
       await A.deleteOwnAccount(db, b.username, b.password);
     } catch (e) {
@@ -388,6 +405,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post("/api/me/password", async (c) => {
     const b = await body(c);
     const { actor, tokenHash } = c.get("auth");
+    limit(attemptThrottle, `user|${actor.id}`);
     await A.changePassword(db, actor, b.current, b.next, tokenHash);
     return c.json({ ok: true });
   });
@@ -400,7 +418,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   // learning data: only the person's own, answers gzipped when the device accepts it
   app.use("/api/sync", compress({ encoding: "gzip" }));
-  app.post("/api/sync", async (c) => c.json(S.sync(db, actor(c), await body(c))));
+  app.post("/api/sync", async (c) => c.json(S.sync(db, actor(c), await body(c), { maxBytes: storageBytes })));
   app.get("/api/sync", (c) => c.json(S.syncStatus(db, actor(c))));
 
   // impulses of the day of this church, for the app (?v=<version the app has>: list only when changed)

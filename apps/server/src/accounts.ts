@@ -129,6 +129,16 @@ function cleanText(v: unknown, max: number, code: string, required = false): str
   if (s.length > max) throw new AccountError(code);
   return s;
 }
+// Names people choose themselves go into the confirmation mail, to an address they also choose:
+// no links, or strangers could send advertising through this server.
+const TLDS = "com|net|org|info|biz|de|at|ch|eu|uk|us|ru|cn|io|co|me|tv|cc|app|dev|xyz|top|shop|store|site|online|link|click|live|vip|club|pro";
+const DOMAIN_RE = new RegExp(`[\\p{L}\\p{N}]\\.(${TLDS})(?![\\p{L}\\p{N}])`, "iu");
+/** also unknown endings, but only in lower case: "Dr.Meier" is a name */
+const LINK_RE = /:\/\/|\/|@|\bwww\.|[\p{L}\p{N}]\.[a-z]{2,}(?![\p{L}\p{N}])/u;
+function noLinks(displayName: string, username: string) {
+  if (LINK_RE.test(displayName) || DOMAIN_RE.test(displayName) || DOMAIN_RE.test(username)) throw new AccountError("linkInName");
+  if (/[\p{Cc}\u2028\u2029]/u.test(displayName)) throw new AccountError("invalidDisplayName");
+}
 function cleanEmail(v: unknown): string | null {
   const s = typeof v === "string" ? v.trim() : "";
   if (!s) return null;
@@ -169,8 +179,12 @@ function getRow(db: Db, id: string): UserRow {
   return row;
 }
 
-// row_id, tbl, scope and the keys: a rough per-row overhead on top of the JSON
-const STORAGE_SQL = `SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB)) + LENGTH(row_id) + LENGTH(tbl) + COALESCE(LENGTH(scope), 0) + 24), 0) AS bytes,
+/** What a synced row takes, roughly: content, ids and a little overhead; deleted rows count too. */
+const ROW_BYTES = "SUM(COALESCE(OCTET_LENGTH(data), 0) + LENGTH(row_id) + LENGTH(tbl) + COALESCE(LENGTH(scope), 0) + 24)";
+/** Synced data of one account; the same figure the dashboard shows and the limit counts. */
+export const storageBytesOf = (db: Db, userId: string) =>
+  (db.prepare(`SELECT COALESCE(${ROW_BYTES}, 0) AS n FROM sync_row WHERE user_id = ?`).get(userId) as { n: number }).n;
+const STORAGE_SQL = `SELECT COALESCE(${ROW_BYTES}, 0) AS bytes,
   COALESCE(SUM(data IS NOT NULL), 0) AS rows, COALESCE(SUM(data IS NOT NULL AND tbl = 'collection'), 0) AS collections
   FROM sync_row WHERE user_id = ?`;
 
@@ -648,9 +662,7 @@ export function overview(db: Db, actor: Actor): Overview {
       now,
     ),
     activeLast30: n("SELECT COUNT(*) AS n FROM user WHERE last_active_at >= ?", now - 30 * DAY),
-    storageBytes: n(
-      "SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB)) + LENGTH(row_id) + LENGTH(tbl) + COALESCE(LENGTH(scope), 0) + 24), 0) AS n FROM sync_row",
-    ),
+    storageBytes: n(`SELECT COALESCE(${ROW_BYTES}, 0) AS n FROM sync_row`),
     recent: auditLog(db, actor, 12),
   };
 }
@@ -856,6 +868,7 @@ export type SignUpResult = { kind: "created" | "resent"; link: EmailLink } | { k
 export async function signUp(db: Db, input: SignUpInput): Promise<SignUpResult> {
   const username = cleanUsername(input.username);
   const displayName = cleanText(input.displayName, 80, "invalidDisplayName", true);
+  noLinks(displayName, username);
   const email = cleanEmail(input.email);
   if (!email) throw new AccountError("invalidEmail");
   const pw = checkPassword(input.password);

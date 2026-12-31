@@ -1,1 +1,1 @@
-Many collections? Progress and the sidebar now show a short selection, all the others are one tap away. Account: clearer messages when signing up and syncing, for example when the storage is full.
+Many collections? Progress and the sidebar now show a short selection, all the others are one tap away. Account: clearer messages when signing up and syncing, for example when the storage is full. “Open BibleZ” on the account page in the browser and the link after the confirmation e-mail now open the app directly.

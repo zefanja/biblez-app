@@ -1,1 +1,1 @@
-Viele Sammlungen? Fortschritt und Seitenleiste zeigen jetzt eine kurze Auswahl, alle anderen sind einen Tipp entfernt. Konto: klarere Meldungen beim Registrieren und beim Abgleich, zum Beispiel wenn der Speicherplatz voll ist.
+Viele Sammlungen? Fortschritt und Seitenleiste zeigen jetzt eine kurze Auswahl, alle anderen sind einen Tipp entfernt. Konto: klarere Meldungen beim Registrieren und beim Abgleich, zum Beispiel wenn der Speicherplatz voll ist. „BibleZ öffnen“ auf der Konto-Seite im Browser und der Link nach der Bestätigungsmail öffnen jetzt direkt die App.

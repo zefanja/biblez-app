@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api";
 import { go, TOAST_KEY, useRoute } from "../App";
 import { useLang, useT } from "../i18n";
-import { ErrorNote, Field, suggestUsername, useServerInfo, WithTermsLink } from "../ui";
+import { webSignIn } from "../openApp";
+import { ErrorNote, Field, OpenApp, suggestUsername, useServerInfo, WithTermsLink } from "../ui";
 
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();
   const lang = useLang();
   const info = useServerInfo();
-  const { query } = useRoute();
-  const [username, setUsername] = useState(query.get("user") ?? "");
+  const { query, parts } = useRoute();
+  const [username, setUsername] = useState(query.get("user") ?? (parts[1] === "here" ? (parts[2] ?? "") : ""));
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -122,7 +123,7 @@ export function SignUp() {
         <h1>{t("checkMailTitle")}</h1>
         <p>{t("checkMailText", { email: sentTo })}</p>
         <p className="small muted">{t("checkMailHint")}</p>
-        <a className="btn secondary" href="#/">
+        <a className="btn secondary" href={webSignIn(username)}>
           {t("toSignIn")}
         </a>
       </div>
@@ -240,18 +241,15 @@ export function ConfirmEmail() {
       <div className="stack">
         <h1>{t("confirmFailedTitle")}</h1>
         <ErrorNote error={state.error} />
-        <a className="btn secondary" href="#/">
-          {t("toSignIn")}
-        </a>
+        {state.error instanceof ApiError && state.error.code === "invalidLink" && <p className="muted">{t("confirmFailedHint")}</p>}
+        <OpenApp label={t("toSignIn")} className="btn secondary" />
       </div>
     );
   return (
     <div className="stack">
       <h1>{t("confirmedTitle")}</h1>
       <p>{t("confirmedText", { name: state.name, username: state.username })}</p>
-      <a className="btn primary lg" href={`#/?user=${encodeURIComponent(state.username)}`}>
-        {t("toSignIn")}
-      </a>
+      <OpenApp username={state.username} label={t("toSignIn")} className="btn primary lg" />
     </div>
   );
 }

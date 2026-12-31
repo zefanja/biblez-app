@@ -288,6 +288,18 @@ try {
   await pageC.getByText("Angemeldet als Tom Neu").first().waitFor();
   step("not before the address is confirmed; resend, confirm, signed in");
 
+  // the server's confirmation page leads here: user name filled in, server = the page's own
+  const ctxH = await browser.newContext({ locale: "de-DE" });
+  const pageH = await ctxH.newPage();
+  await pageH.goto(`${appUrl}/#/account/here/tom`);
+  if ((await pageH.getByLabel("Benutzername").inputValue()) !== "tom") throw new Error("user name not filled in");
+  await pageH.locator("strong", { hasText: new URL(appUrl).host }).waitFor();
+  await ctxH.close();
+  await pageC.goto(`${appUrl}/#/account/here/tom`);
+  await pageC.waitForURL((u) => u.hash === "#/");
+  await pageC.goto(`${appUrl}/#/settings`);
+  step("link from the server's pages: user name and server filled in; already signed in → today");
+
   await pageC.locator(".account-card").getByRole("button", { name: "Abmelden" }).click();
   await pageC.locator(".account-card").getByRole("link", { name: "Anmelden" }).click();
   await pageC.getByRole("button", { name: "Passwort vergessen?" }).click();

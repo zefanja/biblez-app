@@ -932,17 +932,20 @@ function emailToken(db: Db, token: unknown, purpose: "verify" | "reset", now: nu
   return { t, u };
 }
 
-/** The link from the confirmation mail: the address is confirmed, the account can sign in. */
+/**
+ * The link from the confirmation mail: the address is confirmed, the account can sign in.
+ * Opening it again (second click, or a mail scanner was first) says the same until it expires.
+ */
 export function confirmEmail(db: Db, token: unknown): User {
   const now = Date.now();
   return tx(db, () => {
     const { u } = emailToken(db, token, "verify", now);
+    if (u.signup === "done" && u.email_verified_at) return toUser(db, u);
     db.prepare("UPDATE user SET email_verified_at = ?, signup = CASE WHEN signup = 'pending' THEN 'done' ELSE signup END, updated_at = ? WHERE id = ?").run(
       now,
       now,
       u.id,
     );
-    db.prepare("DELETE FROM email_token WHERE user_id = ? AND purpose = 'verify'").run(u.id);
     audit(db, { id: u.id, username: u.username, role: u.role }, "user.confirm", { type: "user", id: u.id, name: u.username });
     return toUser(db, getRow(db, u.id));
   });

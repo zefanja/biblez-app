@@ -1,6 +1,7 @@
 import { cloneElement, useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { api, type Access, type GroupRole, type Role, type ServerInfo, type Status } from "./api";
 import { errorText, formatDate, useLang, useT } from "./i18n";
+import { appLinks } from "./openApp";
 
 type IconName = "home" | "people" | "groups" | "list" | "user" | "plus" | "back" | "close" | "search" | "copy" | "print" | "logout" | "key" | "chevron" | "check" | "bulb" | "settings";
 
@@ -330,4 +331,22 @@ export function WithTermsLink({ text, url, label }: { text: string; url: string;
 /** Tells every useServerInfo to load again. */
 export function serverInfoChanged() {
   window.dispatchEvent(new Event(INFO_EVENT));
+}
+
+/** Leads to the installed app, else to the web app (openApp.ts). */
+export function OpenApp({ username = "", label, className = "btn primary" }: { username?: string; label: string; className?: string }) {
+  const t = useT();
+  const { href, web } = appLinks(username, window.location.origin, navigator);
+  return (
+    <>
+      <a className={className} href={href}>
+        {label}
+      </a>
+      {web && (
+        <a className="btn ghost" href={web}>
+          {t("openWeb")}
+        </a>
+      )}
+    </>
+  );
 }

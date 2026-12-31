@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AccountError,
@@ -219,17 +220,25 @@ function SyncPanel() {
 
 type Mode = "password" | "code" | "signup" | "forgot";
 
-/** Sign in, set up the account with the one-time code, sign up or ask for a new password (route #/account). */
-export function AccountScreen() {
+/**
+ * Sign in, set up the account with the one-time code, sign up or ask for a new password (route #/account).
+ * #/account/here/<user name> comes from the server's pages (e.g. e-mail confirmed): the account is
+ * on the server this web app was opened from, which for a church is not the default one. In the
+ * installed app the link names the server (`from`, checked in deepLink.ts).
+ */
+export function AccountScreen({ here = false, user, from }: { here?: boolean; user?: string; from?: string }) {
   const t = useT();
   const { account, ui } = useApp();
   const standard = defaultServer();
   const [mode, setModeState] = useState<Mode>("password");
   // the server of the last sign-in, else the default one; the field only for a server of one's own
-  const [server, setServer] = useState(account.server || standard);
+  const [server, setServer] = useState(() => {
+    if (here && !Capacitor.isNativePlatform()) return window.location.origin;
+    return (here && from) || account.server || standard;
+  });
   const [showServer, setShowServer] = useState(false);
   const [info, setInfo] = useState<ServerInfo | null>(null);
-  const [username, setUsername] = useState(account.username);
+  const [username, setUsername] = useState(user || account.username);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [adult, setAdult] = useState(false);
@@ -253,9 +262,11 @@ export function AccountScreen() {
   }, [server]);
 
   // already signed in (e.g. back button after signing in)
+  // "open BibleZ" on the server's account page: straight to today's cards
+  const [signedInBefore] = useState(!!account.session);
   useEffect(() => {
-    if (account.session) go("settings", true);
-  }, [account.session]);
+    if (account.session) go(here && signedInBefore ? "" : "settings", true);
+  }, [account.session, here, signedInBefore]);
 
   const setMode = (m: Mode) => {
     setModeState(m);

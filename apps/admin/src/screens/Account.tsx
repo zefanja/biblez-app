@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { LangSwitch, SignOutButton, useSession } from "../App";
 import { useT } from "../i18n";
-import { Avatar, ErrorNote, Field, RoleBadge } from "../ui";
+import { Avatar, ErrorNote, Field, OpenApp, RoleBadge } from "../ui";
 
 export function Account() {
   const t = useT();
@@ -45,6 +45,10 @@ export function Account() {
           </div>
         </div>
         {me.role !== "admin" && <p className="small muted">{t("memberIntro")}</p>}
+        {/* people who came here from a mail (password reset, invitation) want to go on learning */}
+        <div className="row" style={{ flexWrap: "wrap" }}>
+          <OpenApp username={me.username} label={t("openApp")} className={`btn ${me.role === "admin" ? "secondary" : "primary"}`} />
+        </div>
         {me.groups.length > 0 && (
           <div className="tags">
             {me.groups.map((g) => (

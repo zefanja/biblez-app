@@ -4,12 +4,19 @@ import { go, TOAST_KEY, useRoute } from "../App";
 import { useLang, useT } from "../i18n";
 import { ErrorNote, Field, suggestUsername, useServerInfo, WithTermsLink } from "../ui";
 
+/**
+ * Sign-in in the web app of this server (apps/client, route #/account/here/<user name>): people who
+ * signed up themselves want to learn, not the dashboard. Without a web app the server leads
+ * "/" to /admin/, and the browser keeps the route: then Login below fills in the user name.
+ */
+const appSignIn = (username = "") => `/#/account/here/${encodeURIComponent(username)}`;
+
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();
   const lang = useLang();
   const info = useServerInfo();
-  const { query } = useRoute();
-  const [username, setUsername] = useState(query.get("user") ?? "");
+  const { query, parts } = useRoute();
+  const [username, setUsername] = useState(query.get("user") ?? (parts[1] === "here" ? (parts[2] ?? "") : ""));
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -122,7 +129,7 @@ export function SignUp() {
         <h1>{t("checkMailTitle")}</h1>
         <p>{t("checkMailText", { email: sentTo })}</p>
         <p className="small muted">{t("checkMailHint")}</p>
-        <a className="btn secondary" href="#/">
+        <a className="btn secondary" href={appSignIn(username)}>
           {t("toSignIn")}
         </a>
       </div>
@@ -240,7 +247,8 @@ export function ConfirmEmail() {
       <div className="stack">
         <h1>{t("confirmFailedTitle")}</h1>
         <ErrorNote error={state.error} />
-        <a className="btn secondary" href="#/">
+        {state.error instanceof ApiError && state.error.code === "invalidLink" && <p className="muted">{t("confirmFailedHint")}</p>}
+        <a className="btn secondary" href={appSignIn()}>
           {t("toSignIn")}
         </a>
       </div>
@@ -249,7 +257,7 @@ export function ConfirmEmail() {
     <div className="stack">
       <h1>{t("confirmedTitle")}</h1>
       <p>{t("confirmedText", { name: state.name, username: state.username })}</p>
-      <a className="btn primary lg" href={`#/?user=${encodeURIComponent(state.username)}`}>
+      <a className="btn primary lg" href={appSignIn(state.username)}>
         {t("toSignIn")}
       </a>
     </div>

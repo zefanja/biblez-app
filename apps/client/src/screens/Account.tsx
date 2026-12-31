@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AccountError,
@@ -219,17 +220,21 @@ function SyncPanel() {
 
 type Mode = "password" | "code" | "signup" | "forgot";
 
-/** Sign in, set up the account with the one-time code, sign up or ask for a new password (route #/account). */
-export function AccountScreen() {
+/**
+ * Sign in, set up the account with the one-time code, sign up or ask for a new password (route #/account).
+ * #/account/here/<user name> comes from the server's pages (e.g. e-mail confirmed): the account is
+ * on the server this web app was opened from, which for a church is not the default one.
+ */
+export function AccountScreen({ here = false, user }: { here?: boolean; user?: string }) {
   const t = useT();
   const { account, ui } = useApp();
   const standard = defaultServer();
   const [mode, setModeState] = useState<Mode>("password");
   // the server of the last sign-in, else the default one; the field only for a server of one's own
-  const [server, setServer] = useState(account.server || standard);
+  const [server, setServer] = useState(here && !Capacitor.isNativePlatform() ? window.location.origin : account.server || standard);
   const [showServer, setShowServer] = useState(false);
   const [info, setInfo] = useState<ServerInfo | null>(null);
-  const [username, setUsername] = useState(account.username);
+  const [username, setUsername] = useState(user || account.username);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [adult, setAdult] = useState(false);

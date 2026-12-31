@@ -329,6 +329,12 @@ try {
   await page.goto(confirmUrl2);
   await page.getByRole("heading", { name: "E-Mail-Adresse bestätigt" }).waitFor();
   await shot("12-confirmed");
+  // opened again: the same answer, not an error
+  await page.reload();
+  await page.getByRole("heading", { name: "E-Mail-Adresse bestätigt" }).waitFor();
+  // leads to the web app, not the dashboard (this server has none, so "/" goes on to /admin/)
+  const signInHref = await page.getByRole("link", { name: "Zur Anmeldung" }).getAttribute("href");
+  if (signInHref !== "/#/account/here/sarah.selbst") throw new Error(`sign-in link: ${signInHref}`);
   await page.getByRole("link", { name: "Zur Anmeldung" }).click();
   if ((await page.getByLabel("Benutzername").inputValue()) !== "sarah.selbst") throw new Error("user name not filled in");
   await page.getByLabel("Passwort").fill("sarahs-passwort");

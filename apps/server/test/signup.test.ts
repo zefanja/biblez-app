@@ -82,8 +82,12 @@ describe("self sign-up", () => {
     expect((await c.post("/api/auth/confirm", { token: "nope" })).json.error).toBe("invalidLink");
     const ok = await c.post("/api/auth/confirm", { token });
     expect(ok.json).toEqual({ user: { username: "anna", displayName: "Anna Beispiel" } });
-    // a link works once
-    expect((await c.post("/api/auth/confirm", { token })).json.error).toBe("invalidLink");
+    // opened again: still "confirmed", but it changes nothing and signs nobody in
+    const verified = () => JSON.stringify(db.prepare("SELECT email_verified_at, updated_at FROM user WHERE username = 'anna'").get());
+    const before = verified();
+    expect(await c.post("/api/auth/confirm", { token })).toEqual(ok);
+    expect(verified()).toBe(before);
+    expect((await c.get("/api/me")).status).toBe(401);
 
     const login = await c.post("/api/auth/login", { username: "anna", password: "geheim-genug", client: "app" });
     expect(login.status).toBe(200);

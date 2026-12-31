@@ -196,7 +196,7 @@ export function App() {
     );
   }
 
-  const [page = "", arg] = route;
+  const [page = "", arg, arg2] = route;
   const firstRun = !app.ui.onboarded && app.snapshot.collections.length === 0;
 
   let content: React.ReactNode;
@@ -260,7 +260,7 @@ export function App() {
       wide = true;
       break;
     case "account":
-      content = <AccountScreen />;
+      content = <AccountScreen here={arg === "here"} user={arg2} />;
       section = "settings";
       break;
     case "settings":

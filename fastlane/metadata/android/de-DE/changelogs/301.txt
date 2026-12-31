@@ -1,0 +1,1 @@
+Viele Sammlungen? Fortschritt und Seitenleiste zeigen jetzt eine kurze Auswahl, alle anderen sind einen Tipp entfernt. Konto: klarere Meldungen beim Registrieren und beim Abgleich, zum Beispiel wenn der Speicherplatz voll ist.

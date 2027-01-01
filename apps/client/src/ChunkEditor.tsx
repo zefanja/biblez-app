@@ -1,4 +1,4 @@
-import { mergeChunks, splitChunk, wordCount, type Verse } from "@biblez/core";
+import { mergeChunks, splitChunk, splitWords, wordCount, type Verse } from "@biblez/core";
 import { useState } from "react";
 import { useT } from "./i18n";
 
@@ -31,7 +31,7 @@ export function ChunkEditor({ verses, chunks, onChange }: Props) {
             {verseChunks.map((text, ci) => {
               const id = `${vi}-${ci}`;
               const isSelected = selected === id;
-              const words = text.split(/\s+/).filter(Boolean);
+              const words = splitWords(text);
               const count = wordCount(text);
               const tag = `${multi ? verse.number : ""}${String.fromCharCode(97 + ci)}`;
               return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkVerse, firstLetters, gapText, maskLastLetters, mergeChunks, normalizeWord, parseVerses, SAMPLES, splitChunk, wordCount } from "../src";
+import { chunkVerse, firstLetters, gapText, joinTexts, maskLastLetters, mergeChunks, normalizeWord, parseVerses, SAMPLES, splitChunk, splitWords, wordCount, wordDiff } from "../src";
 
 describe("hint stages", () => {
   it("masks the last letter like the Anki add-on", () => {
@@ -166,5 +166,59 @@ describe("Arabic and Hindi", () => {
   it("compares words with their vowel signs, but without optional points", () => {
     expect(normalizeWord("में")).not.toBe(normalizeWord("मैं"));
     expect(normalizeWord("أَحَبَّ")).toBe(normalizeWord("أحب"));
+  });
+});
+
+describe("scripts without spaces between words", () => {
+  const TEXTS = {
+    chinese: "神爱世人，甚至将他的独生子赐给他们，叫一切信他的，不至灭亡，反得永生。",
+    chineseSpaces: "耶和华是我的牧者 我必不致缺乏",
+    japanese: "神はそのひとり子を賜わったほどに、この世を愛して下さった。それは御子を信じる者がひとりも滅びないで、永遠の命を得るためである。",
+    thai: "เพราะว่าพระเจ้าทรงรักโลก จนได้ทรงประทานพระบุตรองค์เดียวของพระองค์ เพื่อทุกคนที่วางใจในพระบุตรนั้นจะไม่พินาศ แต่มีชีวิตนิรันดร์",
+  };
+  it("finds the words", () => {
+    expect(splitWords("神爱世人，甚至将他的独生子")).toEqual(["神爱世人，", "甚至", "将他的", "独生子"]);
+    expect(splitWords("この世を愛して下さった。")).toEqual(["この世を", "愛して", "下さった。"]);
+    expect(splitWords("พระเจ้าทรงรักโลก")).toEqual(["พระเจ้า", "ทรง", "รัก", "โลก"]);
+    expect(splitWords("Also  hat 3,16\nGott")).toEqual(["Also", "hat", "3,16", "Gott"]);
+  });
+  it("marks the gaps, which no space would show", () => {
+    expect(firstLetters("神爱世人，甚至")).toBe("神_，甚_");
+    expect(maskLastLetters("神爱世人，甚至")).toBe("神爱世_，甚_");
+    expect(firstLetters("พระเจ้าทรงรักโลก")).toBe("พ_ท_รั_โล_"); // vowels before the consonant stay with it
+    expect(gapText("甚至将他的独生子", 1)).toBe("甚至将_独生子");
+  });
+  it("splits into short chunks that join to the same text", () => {
+    for (const text of Object.values(TEXTS)) {
+      const chunks = chunkVerse(text);
+      expect(chunks.length).toBeGreaterThan(text.length > 20 ? 1 : 0);
+      for (const c of chunks) expect(wordCount(c)).toBeLessThanOrEqual(9);
+      expect(joinTexts(chunks)).toBe(text);
+    }
+  });
+  it("splitting and merging by hand gives the text back", () => {
+    for (const text of Object.values(TEXTS))
+      for (let i = 1; i < splitWords(text).length; i++) {
+        const parts = splitChunk([text], 0, i);
+        expect(parts).toHaveLength(2);
+        expect(mergeChunks(parts, 0)).toEqual([text]);
+      }
+  });
+  it("finds verse numbers without spaces and punctuation", () => {
+    const { chinese, thai } = TEXTS;
+    const two = (text: string) => [{ number: "16", text }, { number: "17", text }];
+    expect(parseVerses(`16${chinese}17${chinese}`)).toEqual(two(chinese));
+    expect(parseVerses(`１６ ${chinese}\n１７ ${chinese}`)).toEqual(two(chinese));
+    expect(parseVerses(`๑๖ ${thai} ๑๗ ${thai}`)).toEqual(two(thai));
+    expect(parseVerses("1 하나님이 세상을 사랑하사 2 독생자를 주셨으니").map((v) => v.number)).toEqual(["1", "2"]);
+    expect(parseVerses("1 Es gab 2 Brote").length).toBe(1);
+    expect(parseVerses(`1 Am Anfang. 2${" ".repeat(25)}Und`).length).toBe(2);
+  });
+  it("keeps an opening quote with the words it opens", () => {
+    expect(chunkVerse("彼得回答他说道：“主啊你有永生之道我们还归从谁呢”")[1]).toMatch(/^“主/);
+  });
+  it("compares words of similar passages", () => {
+    const d = wordDiff("反得永生，甚至", "反得灭亡，甚至");
+    expect(d.a.map((w) => [w.text, w.same, w.space])).toEqual([["反得", true, false], ["永生，", false, false], ["甚至", true, false]]);
   });
 });

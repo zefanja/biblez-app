@@ -1,1 +1,1 @@
-Your own texts in Arabic and Hindi: BibleZ now splits them at their own punctuation, recognizes verse numbers in Arabic and Indic digits, and keeps characters whole in the hints.
+Your own texts in more scripts: Chinese, Japanese and Thai now work. BibleZ finds the words even without spaces and shows gaps clearly. Arabic and Hindi are split at their own punctuation. Verse numbers in Arabic, Indic and Thai digits are recognized.

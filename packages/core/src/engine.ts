@@ -25,6 +25,8 @@ import { dayStart, nextDayStart } from "./scheduler/day";
 import { replayScheduled, schedulingKey, State, type FsrsCard, type Scheduling } from "./scheduler/fsrs";
 import { chunkVerse } from "./text/chunk";
 import type { Verse } from "./text/parse";
+import { cutText } from "./text/scripts";
+import { wordStarts } from "./text/words";
 
 export interface Snapshot {
   collections: Collection[];
@@ -428,9 +430,9 @@ export function splitSegment(snapshot: Snapshot, segmentId: string, wordIndex: n
   const seg = snapshot.segments.find((s) => s.id === segmentId);
   if (!seg) return null;
   // cut at the word's start, so line breaks and spacing inside each part stay as they were
-  const starts = [...seg.text.matchAll(/\S+/g)].map((m) => m.index);
+  const starts = wordStarts(seg.text);
   if (wordIndex <= 0 || wordIndex >= starts.length) return null;
-  const cut = starts[wordIndex]!;
+  const [left, right] = cutText(seg.text, starts[wordIndex]!);
   // the collection's chunks in order; equal positions (two devices splitting at the same
   // time) are put in a fixed order by id and numbered anew below
   const ordered = snapshot.segments
@@ -452,11 +454,11 @@ export function splitSegment(snapshot: Snapshot, segmentId: string, wordIndex: n
     position: 0,
     verseNumber: seg.verseNumber,
     part: PART_LETTERS[Math.min(25, PART_LETTERS.indexOf(seg.part) + 1)] ?? "b",
-    text: seg.text.slice(cut),
+    text: right,
     ankiNoteId: nextAnkiId(now),
     ankiGuid: ankiGuid(),
   };
-  seg.text = seg.text.slice(0, cut).trimEnd();
+  seg.text = left;
   const changed = new Set<Segment>([seg, segment]);
   ordered.splice(at + 1, 0, segment);
   snapshot.segments.push(segment);

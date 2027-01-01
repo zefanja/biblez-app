@@ -1,4 +1,4 @@
-import { buildQueue, cardFace, cardsOfSegment, chunkTag, segmentsOf, fallbackCandidate, isReferenceCard, overview, similarTo, type Card, type CardStatus } from "@biblez/core";
+import { buildQueue, cardFace, cardsOfSegment, chunkTag, segmentsOf, fallbackCandidate, isReferenceCard, overview, separatorAfter, similarTo, type Card, type CardStatus } from "@biblez/core";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -219,7 +219,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
                         <Fragment key={i}>
                           {v && <sup className={`verse-num${v.continued ? " continued" : ""}`}><bdi>{v.verse}</bdi></sup>}
                           {v?.continued && "… "}
-                          {text}{" "}
+                          {text}{separatorAfter(text)}
                         </Fragment>
                       );
                     })}
@@ -229,7 +229,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
                   <span className="answer" ref={answerRef}>
                     {face.answerLines.map((line, i) => (
                       <Fragment key={i}>
-                        {i > 0 && " "}
+                        {i > 0 && separatorAfter(face.answerLines[i - 1]!)}
                         {face.answerLabels[i] && <sup className="verse-num"><bdi>{face.answerLabels[i]}</bdi></sup>}
                         {line}
                       </Fragment>

@@ -5,7 +5,7 @@ import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import {
   applyReview, buildQueue, cardsOfSegment, collectionProgress, createCollection, emptySnapshot, exportApkg, importAnkiPackage, initSchema,
-  isReferenceCard, loadSnapshot, reactivate, referenceCardOf, referenceReady, cardsOfCollection, DEFAULT_SETTINGS, createSimilarPair, saveUndo, saveCollection, saveReview, saveSplit, saveUndoSplit, segmentsOf, splitSegment, undoSplit, sqlJsDriver, SAMPLES, type Snapshot,
+  isReferenceCard, loadSnapshot, reactivate, referenceCardOf, referenceReady, cardsOfCollection, DEFAULT_SETTINGS, createSimilarPair, saveUndo, saveCollection, saveReview, saveSplit, saveUndoSplit, segmentsOf, splitSegment, undoSplit, sqlJsDriver, joinTexts, SAMPLES, type Snapshot,
 } from "../src";
 
 const DAY = 86_400_000;
@@ -308,3 +308,25 @@ describe("splitSegment", () => {
   });
 });
 
+
+describe("text without spaces between words", () => {
+  const TEXT = "神爱世人，甚至将他的独生子赐给他们，叫一切信他的，不至灭亡，反得永生。";
+  it("is joined without a space, undone, exported and imported again unchanged", async () => {
+    const SQL = await initSqlJs();
+    const snap = emptySnapshot();
+    const c = createCollection({ title: "John 3:16", verses: [{ number: "16", text: TEXT }] }, T0);
+    snap.collections.push(c.collection);
+    snap.segments.push(...c.segments);
+    snap.cards.push(...c.cards);
+    const before = snap.segments.map((s) => s.text);
+    const texts = () => segmentsOf(snap, c.collection.id).map((s) => s.text);
+    const { undo } = splitSegment(snap, snap.segments[0]!.id, 3, T0)!;
+    const split = texts();
+    expect(split[0]!.endsWith("\u200B")).toBe(true);
+    expect(joinTexts(split)).toBe(TEXT);
+    const { bytes } = exportApkg(SQL, snap, { now: T0 });
+    expect(importAnkiPackage(SQL, bytes, { now: T0 }).created[0]!.segments.map((s) => s.text)).toEqual(split);
+    expect(undoSplit(snap, undo)).not.toBeNull();
+    expect(texts()).toEqual(before);
+  });
+});

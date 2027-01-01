@@ -1,4 +1,4 @@
-import { segmentsOf, wordCount, type SplitUndo } from "@biblez/core";
+import { segmentsOf, splitWords, wordCount, wordStarts, type SplitUndo } from "@biblez/core";
 import { Fragment, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -81,7 +81,7 @@ export function Split({ collectionId }: { collectionId: string }) {
       <div className="chunk-editor">
         {segments.map((s, i) => {
           const isSelected = selected === s.id;
-          const words = s.text.split(/\s+/).filter(Boolean);
+          const words = splitWords(s.text);
           const count = wordCount(s.text);
           const newVerse = i === 0 || segments[i - 1]!.verseNumber !== s.verseNumber;
           return (
@@ -102,7 +102,7 @@ export function Split({ collectionId }: { collectionId: string }) {
                           key={wi}
                           className="word-chip"
                           disabled={wi === 0 || busy}
-                          onClick={() => void split(s.id, wi, words.slice(wi).join(" "))}
+                          onClick={() => void split(s.id, wi, s.text.slice(wordStarts(s.text)[wi]))}
                           aria-label={wi === 0 ? w : t("splitBefore", { word: w })}
                         >
                           {w}

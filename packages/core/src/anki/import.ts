@@ -29,6 +29,7 @@ import type { Database, SqlJsStatic } from "sql.js";
 import { parseReference, isReference, type Reference } from "../bible/reference";
 import { addReferenceCard, createCollection, referenceReady, type CreatedCollection } from "../engine";
 import { parseVerses, type Verse } from "../text/parse";
+import { splitWords } from "../text/words";
 import { nextAnkiId, uid } from "../ids";
 import { normalizeFsrsParams } from "../scheduler/fsrs";
 import { clampReciteLines, DEFAULT_RECITE_LINES, DEFAULT_SETTINGS, REFERENCE_STAGE, SHORT_COLLECTION_SEGMENTS, SHORT_GROUP, STAGES, type Card, type Collection, type Review, type Segment, type Settings, type Stage } from "../model";
@@ -339,7 +340,7 @@ export function simpleVerseNote(fields: Record<string, string>): SimpleVerseNote
   if (refs.length !== 1) return null;
   const { name: referenceField, title, ref } = refs[0]!;
   const texts = Object.entries(fields)
-    .filter(([name, value]) => name !== referenceField && cleanField(value).split(" ").length >= 3 && !/\{\{c\d+::/.test(value))
+    .filter(([name, value]) => name !== referenceField && splitWords(cleanField(value)).length >= 3 && !/\{\{c\d+::/.test(value))
     .sort((a, b) => cleanField(b[1]).length - cleanField(a[1]).length);
   const text = texts[0];
   if (!text) return null;

@@ -1,4 +1,4 @@
-import { createSimilarPair, segmentReference, segmentsOf, wordDiff, type DiffWord, type Segment, type SimilarPair, type Snapshot } from "@biblez/core";
+import { createSimilarPair, segmentReference, segmentsOf, wordDiff, wordStarts, type DiffWord, type Segment, type SimilarPair, type Snapshot } from "@biblez/core";
 import { useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -17,7 +17,7 @@ function Words({ words }: { words: DiffWord[] }) {
     <span dir="auto" className="verse small" style={{ lineHeight: 1.5 }}>
       {words.map((w, i) => (
         <span key={i}>
-          {i > 0 && " "}
+          {w.space && " "}
           {w.same ? w.text : <mark className="diff">{w.text}</mark>}
         </span>
       ))}
@@ -112,8 +112,8 @@ function PairEditor({ collectionId, pair, onDone }: { collectionId: string; pair
   const segB = snapshot.segments.find((s) => s.id === b);
   const d = segA && segB ? wordDiff(segA.text, segB.text) : null;
   const preview = (s: Segment) => {
-    const words = s.text.split(/\s+/);
-    return `${chunkLabel(snapshot, s)} – ${words.slice(0, 6).join(" ")}${words.length > 6 ? " …" : ""}`;
+    const starts = wordStarts(s.text);
+    return `${chunkLabel(snapshot, s)} – ${s.text.slice(0, starts[6]).trimEnd()}${starts.length > 6 ? " …" : ""}`;
   };
 
   const save = async () => {

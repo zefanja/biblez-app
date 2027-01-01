@@ -717,8 +717,31 @@ try {
   if (stray.test(masked) || masked.split(" ").length !== 6) throw new Error(`Hebrew recitation is broken: ${masked}`);
   if (!(await rtl(first.locator(".verse")))) throw new Error("Hebrew recitation does not run right to left");
   await heShot("30-hebrew-recite");
-  await hebrewCtx.close();
   step("Hebrew: right to left, words and hints keep their vowel points");
+
+  // Chinese: no spaces between words – split by hand, hints with visible gaps, no space added
+  await he.goto(`${base}/#/add`);
+  await he.getByRole("button", { name: "Paste text" }).click();
+  await he.getByLabel("Title").fill("John 3:16");
+  const chinese = "神爱世人，甚至将他的独生子赐给他们，叫一切信他的，不至灭亡，反得永生。";
+  await he.getByLabel("Your text").fill(chinese);
+  await he.getByText(/Verses: 1 · chunks: 2/i).waitFor();
+  await he.getByRole("button", { name: "Adjust" }).click();
+  await he.locator(".chunk-main").first().click();
+  await he.locator(".word-chip").nth(4).click();
+  await he.getByText(/Verses: 1 · chunks: 3/i).waitFor();
+  await heShot("31-chinese-add");
+  await he.getByRole("button", { name: "Add", exact: true }).click();
+  await he.locator(".chunk").first().waitFor();
+  await he.goto(`${base}/#/verses`);
+  await he.getByText("John 3:16").first().click();
+  await he.getByText(chinese, { exact: true }).waitFor();
+  await he.getByRole("button", { name: "Recite" }).first().click();
+  const zh = await he.locator(".recite-verse .verse").first().textContent();
+  if (!/^神爱世_，甚_/.test(zh)) throw new Error(`Chinese recitation is broken: ${zh}`);
+  await heShot("32-chinese-recite");
+  await hebrewCtx.close();
+  step("Chinese: words found without spaces, split by hand, joined unchanged");
 
   if (errors.length) throw new Error("console errors:\n" + errors.join("\n"));
   console.log("\nE2E PASS");

@@ -2,6 +2,7 @@
 
 import { indexedReviews, type Snapshot } from "./engine";
 import { isReferenceCard, reciteLinesOf, type Card, type CardStage, type Collection, type Review, type Segment, type Stage } from "./model";
+import { joinTexts } from "./text/scripts";
 import { firstLetters, gapText, type GapLevel } from "./text/words";
 
 export interface CardFace {
@@ -27,7 +28,7 @@ export interface CardFace {
    * On the reference card: the whole text of the collection.
    */
   prompt: string | null;
-  /** All answer lines joined with spaces. */
+  /** All answer lines as running text. */
   answer: string;
   /**
    * The answer line by line: the chunk itself, and on stage 3 also the chunks
@@ -95,8 +96,14 @@ function stageHint(card: Card, text: string, reviews: readonly Review[]): string
 
 /** The whole text of a collection, verse numbers in front of each verse of a passage. */
 export function collectionText(collection: Collection, segments: Segment[]): string {
-  return segments
-    .map((s, i) => (collection.kind === "passage" && (i === 0 || segments[i - 1]!.verseNumber !== s.verseNumber) ? `${s.verseNumber} ${s.text}` : s.text))
+  const verses: Segment[][] = [];
+  for (const s of segments) {
+    const verse = verses[verses.length - 1];
+    if (collection.kind === "passage" ? verse?.[0]!.verseNumber === s.verseNumber : verse) verse!.push(s);
+    else verses.push([s]);
+  }
+  return verses
+    .map((v) => (collection.kind === "passage" ? `${v[0]!.verseNumber} ` : "") + joinTexts(v.map((s) => s.text)))
     .join(" ");
 }
 
@@ -124,7 +131,7 @@ export function cardFace(snapshot: Snapshot, card: Card): CardFace {
     context: win.before.map((s) => s.text),
     contextVerses: contextVerses(all, idx - win.before.length, win.before.length),
     prompt: stageHint(card, segment.text, indexedReviews(snapshot, card.id)),
-    answer: answerLines.join(" "),
+    answer: joinTexts(answerLines),
     answerLines,
     answerLabels: answerSegments.map((s, i) => {
       const before = i > 0 ? answerSegments[i - 1] : win.before[win.before.length - 1];

@@ -1,0 +1,1 @@
+Your own texts in more scripts: Chinese, Japanese and Thai now work. BibleZ finds the words even without spaces and shows gaps clearly. Arabic and Hindi are split at their own punctuation. Verse numbers in Arabic, Indic and Thai digits are recognized.

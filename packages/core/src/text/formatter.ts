@@ -20,6 +20,8 @@
 //
 // Funktion ist idempotent.
 
+import { CJK_CLOSE, CJK_END, CJK_OPEN, UNSPACED } from "./scripts";
+
 const SUPERSCRIPT_DIGITS: Record<string, string> = {
   "\u2070": "0",
   "\u00B9": "1",
@@ -44,9 +46,30 @@ const END_PUNCT = /[.!?,;"'»«”„‚›‹\u2018\u2019\u201C\u201D]/;
 // Maximale plausible Versnummer (Psalm 119 hat 176).
 const MAX_VERSE_NUM = 200;
 
+// Schriften ohne Leerzeichen zwischen Wörtern: Die Versnummer klebt dort oft am Text
+// („永生。17因为“), und Verse enden oft ohne Satzzeichen (ebenso im Koreanischen).
+const START_RE = new RegExp(`^(\\d{1,3})(?:\\s+(?=[\\p{L}"„'(\\[\\u2018\\u201C»${CJK_OPEN}])|(?=[${UNSPACED}${CJK_OPEN}]))`, "u");
+const UNSPACED_START_RE = new RegExp(`^\\s*["“‘]?[${UNSPACED}${CJK_OPEN}]`, "u");
+const CJK_VERSE_END_RE = new RegExp(`[${CJK_END}${CJK_CLOSE}”’]`);
+const NO_PUNCT_RE = new RegExp(`[${UNSPACED}\\p{sc=Hangul}]`, "u");
+
 // Unsichtbare Schreibrichtungs-Zeichen, die beim Kopieren hebräischer Texte mitkommen
 // und zwischen Versnummer und Text stehen können.
 const BIDI_CONTROLS_RE = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g;
+
+/** Die Null jeder unterstützten Schrift: arabisch, persisch, Devanagari, bengalisch, Thai, laotisch, birmanisch, Khmer, vollbreit. */
+const ZEROS = [0x0660, 0x06f0, 0x0966, 0x09e6, 0x0e50, 0x0ed0, 0x1040, 0x17e0, 0xff10];
+/** Alle Ziffern, für eine Zeichenklasse. */
+export const DIGITS = `0-9${ZEROS.map((z) => `${String.fromCharCode(z)}-${String.fromCharCode(z + 9)}`).join("")}`;
+const DIGITS_RE = new RegExp(`[${DIGITS}]`, "g");
+
+/** Ziffern anderer Schriften als 0–9. Zeichen für Zeichen, damit Positionen im Ergebnis auch im Original gelten. */
+export function asciiDigits(text: string): string {
+  return text.replace(DIGITS_RE, (d) => {
+    const zero = ZEROS.filter((z) => z <= d.charCodeAt(0)).pop();
+    return zero === undefined ? d : String(d.charCodeAt(0) - zero);
+  });
+}
 
 function normalizeSuperscripts(text: string): string {
   // Jede Hochzahl wird zu einem Newline + Ziffer(n) + Space.
@@ -94,14 +117,17 @@ function splitNormalVerseNumbers(text: string): string {
   //   - Konflikt nur bei "Es gab 5 Brote", wenn gerade n+1 = 5 ist und das vor
   //     dem echten Versmarker 5 steht – seltener Edge-Case.
 
+  // Gesucht wird in der Kopie mit 0–9, übernommen wird immer der Originaltext
+  const plain = asciiDigits(text);
+
   // 1) Führende Whitespace überspringen
   let leadStart = 0;
   while (leadStart < text.length && /\s/.test(text[leadStart] ?? "")) leadStart++;
 
   // 2) Startvers am (getrimmten) Anfang erkennen
-  const startMatch = text
+  const startMatch = plain
     .slice(leadStart)
-    .match(/^(\d{1,3})\s+(?=[\p{L}"„'(\[\u2018\u201C»])/u);
+    .match(START_RE);
   if (!startMatch) return text; // kein Verseinstieg → unverändert zurück
 
   const startNum = parseInt(startMatch[1] ?? "", 10);
@@ -114,7 +140,7 @@ function splitNormalVerseNumbers(text: string): string {
 
   while (pos < text.length && expected <= MAX_VERSE_NUM) {
     const needle = String(expected);
-    const found = findVerseMarker(text, needle, pos);
+    const found = findVerseMarker(plain, needle, pos);
 
     if (found === -1) {
       // expected nicht gefunden → Rest unverändert anhängen, fertig
@@ -162,13 +188,16 @@ function findVerseMarker(text: string, needle: string, start: number): number {
       continue;
     }
 
+    const after = text.slice(idx + needle.length);
+    const unspaced = UNSPACED_START_RE.test(after);
+
     // (b) Davor und danach muss Whitespace stehen
-    if (charBefore === null || !/\s/.test(charBefore)) {
+    if (charBefore === null || !(/\s/.test(charBefore) || (unspaced && CJK_VERSE_END_RE.test(charBefore)))) {
       // z. B. "[1]" – "[" davor, kein Whitespace
       searchFrom = idx + 1;
       continue;
     }
-    if (charAfter === null || !/\s/.test(charAfter)) {
+    if (charAfter === null || !(/\s/.test(charAfter) || unspaced)) {
       // z. B. "1:3" – ":" danach, kein Whitespace
       searchFrom = idx + 1;
       continue;
@@ -180,15 +209,15 @@ function findVerseMarker(text: string, needle: string, start: number): number {
     let j = idx - 1;
     while (j >= 0 && (text[j] === " " || text[j] === "\t")) j--;
     const preceding = j >= 0 ? (text[j] ?? null) : null;
-    if (preceding !== null && /[\p{L}\p{M}\p{N}]/u.test(preceding)) {
+    if (preceding !== null && /[\p{L}\p{M}\p{N}]/u.test(preceding) && !NO_PUNCT_RE.test(preceding)) {
       searchFrom = idx + 1;
       continue;
     }
 
     // (d) Nach dem Whitespace muss ein Buchstabe oder öffnendes
     //     Anführungs-/Klammer-Zeichen kommen.
-    const after = text.slice(idx + needle.length);
     if (
+      !unspaced &&
       !/^\s+[\p{L}"„'(\[\u2018\u201C\u201E\u00BB\u00AB–—-]/u.test(after)
     ) {
       searchFrom = idx + 1;

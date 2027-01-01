@@ -1,0 +1,1 @@
+Eigene Texte in mehr Schriften: Chinesisch, Japanisch und Thai funktionieren jetzt. BibleZ findet die Wörter auch ohne Leerzeichen und zeigt Lücken deutlich an. Arabisch und Hindi werden an ihren eigenen Satzzeichen geteilt. Versnummern in arabischen, indischen und Thai-Ziffern werden erkannt.

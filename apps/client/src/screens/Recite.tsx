@@ -1,4 +1,4 @@
-import { collectionProgress, firstLetters, maskLastLetters, segmentsOf } from "@biblez/core";
+import { collectionProgress, firstLetters, joinTexts, maskLastLetters, segmentsOf } from "@biblez/core";
 import { useMemo, useState } from "react";
 import { go } from "../App";
 import { useT } from "../i18n";
@@ -20,7 +20,7 @@ export function Recite({ collectionId }: { collectionId: string }) {
     const segs = segmentsOf(snapshot, collectionId);
     return progress.verses.map((v) => ({
       number: v.verseNumber,
-      text: segs.filter((s) => s.verseNumber === v.verseNumber).map((s) => s.text).join(" "),
+      text: joinTexts(segs.filter((s) => s.verseNumber === v.verseNumber).map((s) => s.text)),
       initial: (v.safe ? 0 : v.stage >= 2 ? 1 : 2) as Level,
     }));
     // computed once per visit: reciting does not change the schedule

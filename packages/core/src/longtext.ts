@@ -8,6 +8,7 @@ import { uid } from "./ids";
 import { DEFAULT_SETTINGS, isReferenceCard, type AnswerMode, type Card, type Rating, type Review, type Settings, type SimilarPair } from "./model";
 import { segmentsOf } from "./render";
 import { State } from "./scheduler/fsrs";
+import { splitWords, wordStarts } from "./text/words";
 
 // ------------------------------------------------------- daily breakdown
 
@@ -203,19 +204,27 @@ export function similarTo(snapshot: Snapshot, segmentId: string): { pair: Simila
 
 export interface DiffWord {
   text: string;
+  /** Whether a space separates it from the word before. */
+  space: boolean;
   /** False where the word differs from the other passage. */
   same: boolean;
 }
 
-/** Normalised form for comparing words: case, punctuation and old spellings (daß/dass) ignored. */
+/** Hebrew and Arabic vowel points and accents: optional in writing, unlike the vowel signs of e.g. Hindi. */
+const OPTIONAL_MARKS_RE = /[\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+
+/** Normalised form for comparing words: case, punctuation, optional vowel points and old spellings (daß/dass) ignored. */
 export function normalizeWord(word: string): string {
-  return word.toLowerCase().normalize("NFC").replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]/gu, "");
+  return word.toLowerCase().normalize("NFC").replace(/ß/g, "ss").replace(OPTIONAL_MARKS_RE, "").replace(/[^\p{L}\p{N}\p{M}]/gu, "");
 }
 
 /** Word-level difference of two passages (longest common subsequence). */
 export function wordDiff(a: string, b: string): { a: DiffWord[]; b: DiffWord[] } {
-  const wa = a.split(/\s+/).filter(Boolean);
-  const wb = b.split(/\s+/).filter(Boolean);
+  const wa = splitWords(a);
+  const wb = splitWords(b);
+  const spaces = (text: string) => wordStarts(text).map((at, i) => i > 0 && /\s/.test(text[at - 1]!));
+  const spaceA = spaces(a);
+  const spaceB = spaces(b);
   const na = wa.map(normalizeWord);
   const nb = wb.map(normalizeWord);
   const lcs: number[][] = Array.from({ length: wa.length + 1 }, () => new Array<number>(wb.length + 1).fill(0));
@@ -235,7 +244,7 @@ export function wordDiff(a: string, b: string): { a: DiffWord[]; b: DiffWord[] }
   }
     // a lone dash or similar has nothing to compare
   return {
-    a: wa.map((text, i) => ({ text, same: sameA[i]! || na[i] === "" })),
-    b: wb.map((text, i) => ({ text, same: sameB[i]! || nb[i] === "" })),
+    a: wa.map((text, i) => ({ text, space: spaceA[i]!, same: sameA[i]! || na[i] === "" })),
+    b: wb.map((text, i) => ({ text, space: spaceB[i]!, same: sameB[i]! || nb[i] === "" })),
   };
 }

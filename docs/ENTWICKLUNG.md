@@ -587,7 +587,7 @@ Im Layout von `fastlane deliver`; ohne fastlane einfach nach App Store Connect k
 |-----|----|
 | Name, Untertitel, Schlüsselwörter, Beschreibung, Werbetext, Links | `fastlane/metadata/{de-DE,en-US}/*.txt` (Längen prüft `store-metadata.test.ts`) |
 | Hinweise für die Prüfer | `fastlane/metadata/review_information/notes.txt` |
-| Screenshots iPhone 6,9" und iPad 13" | `fastlane/screenshots/{de-DE,en-US}/` |
+| Screenshots iPhone 6,9" (1320 × 2868) und 6,3" (1206 × 2622), iPad 13" (2064 × 2752) | `fastlane/screenshots/{de-DE,en-US}/` |
 | Screenshots der beiden Käufe für die Prüfung | `fastlane/iap-review/{trial14,full}.png` |
 
 `pnpm screenshots:ios` erzeugt alle Bilder neu.

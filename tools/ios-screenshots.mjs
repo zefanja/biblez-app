@@ -1,4 +1,4 @@
-// App Store screenshots (iPhone 6.9", iPad 13"; German and English) in the layout of fastlane
+// App Store screenshots (iPhone 6.9" and 6.3", iPad 13"; German and English) in the layout of fastlane
 // deliver, plus the review screenshots of the two in-app purchases. Taken from the built web app
 // in the iOS mode of the E2E tests; each store image gets a caption above the screen.
 // No settings (the browser names another platform there) and no prices in the store images.
@@ -19,6 +19,7 @@ const URL = `http://localhost:${PORT}/`;
 const DEVICES = [
   // app: size of the screen in the picture, if it differs (a smaller iPad: larger text)
   { id: "iphone69", width: 440, height: 956, scale: 3, inset: 34, radius: 44, title: 33, top: 58 }, // 1320×2868
+  { id: "iphone63", width: 402, height: 874, scale: 3, inset: 31, radius: 42, title: 30, top: 53 }, // 1206×2622
   { id: "ipad13", width: 1032, height: 1376, scale: 2, inset: 84, radius: 34, title: 50, top: 64, app: { width: 744, height: 1000 } }, // 2064×2752
 ];
 const CAPTIONS = {

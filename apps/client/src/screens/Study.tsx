@@ -197,7 +197,7 @@ export function Study({ collectionId }: { collectionId?: string }) {
       <section className="study-card" aria-live="polite" ref={cardRef}>
         {isRef ? (
           <>
-            <span className="verse">{face.prompt}</span>
+            <span dir="auto" className="verse">{face.prompt}</span>
             {revealed && (
               <>
                 <div className="divider" />
@@ -207,16 +207,17 @@ export function Study({ collectionId }: { collectionId?: string }) {
           </>
         ) : (
           <>
+            {/* bdi: a label like "3b" must not decide the direction of a Hebrew text (dir="auto") */}
             {/* one running text: context, then the hint, which the answer replaces in place */}
             {(revealed || face.context.length > 0 || face.prompt !== null) && (
-              <span className="verse">
+              <span dir="auto" className="verse">
                 {face.context.length > 0 && (
                   <span className="context">
                     {face.context.map((text, i) => {
                       const v = face.contextVerses[i];
                       return (
                         <Fragment key={i}>
-                          {v && <sup className={`verse-num${v.continued ? " continued" : ""}`}>{v.verse}</sup>}
+                          {v && <sup className={`verse-num${v.continued ? " continued" : ""}`}><bdi>{v.verse}</bdi></sup>}
                           {v?.continued && "… "}
                           {text}{" "}
                         </Fragment>
@@ -229,14 +230,14 @@ export function Study({ collectionId }: { collectionId?: string }) {
                     {face.answerLines.map((line, i) => (
                       <Fragment key={i}>
                         {i > 0 && " "}
-                        {face.answerLabels[i] && <sup className="verse-num">{face.answerLabels[i]}</sup>}
+                        {face.answerLabels[i] && <sup className="verse-num"><bdi>{face.answerLabels[i]}</bdi></sup>}
                         {line}
                       </Fragment>
                     ))}
                   </span>
                 ) : face.prompt !== null && (
                   <>
-                    {face.answerLabels[0] && <sup className="verse-num">{face.answerLabels[0]}</sup>}
+                    {face.answerLabels[0] && <sup className="verse-num"><bdi>{face.answerLabels[0]}</bdi></sup>}
                     <span className="prompt" style={{ letterSpacing: face.stage === 2 ? "1.5px" : undefined }}>{face.prompt}</span>
                   </>
                 )}

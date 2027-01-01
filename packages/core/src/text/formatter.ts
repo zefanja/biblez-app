@@ -44,6 +44,10 @@ const END_PUNCT = /[.!?,;"'»«”„‚›‹\u2018\u2019\u201C\u201D]/;
 // Maximale plausible Versnummer (Psalm 119 hat 176).
 const MAX_VERSE_NUM = 200;
 
+// Unsichtbare Schreibrichtungs-Zeichen, die beim Kopieren hebräischer Texte mitkommen
+// und zwischen Versnummer und Text stehen können.
+const BIDI_CONTROLS_RE = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g;
+
 function normalizeSuperscripts(text: string): string {
   // Jede Hochzahl wird zu einem Newline + Ziffer(n) + Space.
   // Damit landen Hochstellungs-Versmarker garantiert auf eigener Zeile.
@@ -62,7 +66,7 @@ export function autoFormatVerses(rawText: string): string {
   if (!rawText) return "";
 
   // 1) NBSP & Co. → normale Spaces
-  let text = rawText.replace(/\u00A0/g, " ");
+  let text = rawText.replace(BIDI_CONTROLS_RE, "").replace(/\u00A0/g, " ");
 
   // 2) Hochzahlen → Newline + Ziffer + Space (immer als Versmarker)
   text = normalizeSuperscripts(text);
@@ -97,7 +101,7 @@ function splitNormalVerseNumbers(text: string): string {
   // 2) Startvers am (getrimmten) Anfang erkennen
   const startMatch = text
     .slice(leadStart)
-    .match(/^(\d{1,3})\s+(?=[A-Za-zÄÖÜäöüß"„'(\[\u2018\u201C»])/);
+    .match(/^(\d{1,3})\s+(?=[\p{L}"„'(\[\u2018\u201C»])/u);
   if (!startMatch) return text; // kein Verseinstieg → unverändert zurück
 
   const startNum = parseInt(startMatch[1] ?? "", 10);
@@ -176,7 +180,7 @@ function findVerseMarker(text: string, needle: string, start: number): number {
     let j = idx - 1;
     while (j >= 0 && (text[j] === " " || text[j] === "\t")) j--;
     const preceding = j >= 0 ? (text[j] ?? null) : null;
-    if (preceding !== null && /[A-Za-zÄÖÜäöüß0-9]/.test(preceding)) {
+    if (preceding !== null && /[\p{L}\p{M}\p{N}]/u.test(preceding)) {
       searchFrom = idx + 1;
       continue;
     }
@@ -185,7 +189,7 @@ function findVerseMarker(text: string, needle: string, start: number): number {
     //     Anführungs-/Klammer-Zeichen kommen.
     const after = text.slice(idx + needle.length);
     if (
-      !/^\s+[A-Za-zÄÖÜäöüß"„'(\[\u2018\u201C\u201E\u00BB\u00AB–—-]/.test(after)
+      !/^\s+[\p{L}"„'(\[\u2018\u201C\u201E\u00BB\u00AB–—-]/u.test(after)
     ) {
       searchFrom = idx + 1;
       continue;

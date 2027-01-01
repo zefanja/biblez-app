@@ -449,19 +449,22 @@ monorepo (pnpm)
 ## 9. Umfang
 
 ### MVP (v1.0)
-- [ ] Sammlung anlegen: Stelle aus freier Übersetzung **oder** eigener Text
-- [ ] Lernen mit Stufen 1–3, eine Stufe nach der anderen
-- [ ] Antwortmodi: Aufdecken, Anfangsbuchstaben tippen
-- [ ] FSRS mit Standardparametern, Zielquote und Tageslimit einstellbar
-- [ ] Startseite „Heute": fällige Wiederholungen, neue Verse, Fortschritt
-- [ ] Recite-Modus
-- [ ] **Anki-Export mit Verlauf**
-- [ ] Backup/Restore als Datei
-- [ ] Oberfläche DE/EN, Dunkelmodus, Schriftgröße
-- [ ] Lokale tägliche Erinnerung (iOS/Android)
+- [x] Sammlung anlegen: Stelle aus freier Übersetzung **oder** eigener Text
+- [x] Lernen mit Stufen 1–3, eine Stufe nach der anderen
+- [x] Antwortmodus Aufdecken (Anfangsbuchstaben tippen: später, siehe 4.5)
+- [x] FSRS mit Standardparametern, Zielquote und Tageslimit einstellbar
+- [x] Startseite „Heute": fällige Wiederholungen, neue Verse, Fortschritt
+- [x] Recite-Modus
+- [x] **Anki-Export mit Verlauf**
+- [x] Backup/Restore als Datei
+- [x] Oberfläche DE/EN, Dunkelmodus, Schriftgröße
+- [x] Lokale tägliche Erinnerung (iOS/Android)
+
+Über den Plan hinaus in 1.0: Anki-Import, Konten und Sync, Gruppen, FSRS-Optimierung,
+mehrere Profile, Abhören.
 
 ### Später
-Sync und Konten · Anki-Import (Plugin-Nutzer mitnehmen) · FSRS-Optimierung ·
+Anfangsbuchstaben tippen ·
 Spracherkennung · Vorlesen (Audio) · Wörter ordnen · Sammlungen teilen ·
 Gruppen und Klassen · weitere Sprachen · Homescreen-Widgets
 

@@ -140,7 +140,7 @@ export function Read({ collectionId }: { collectionId: string }) {
           {shown.map((s) => (
             <div className={`chunk${long && !todayIds.has(s.id) ? " later" : ""}`} key={s.id}>
               <span className="tag">{tag(s)}</span>
-              <span className="verse" style={{ lineHeight: 1.45 }}>{s.text}</span>
+              <span dir="auto" className="verse" style={{ lineHeight: 1.45 }}>{s.text}</span>
             </div>
           ))}
         </div>

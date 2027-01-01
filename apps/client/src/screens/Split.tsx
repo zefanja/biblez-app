@@ -90,13 +90,13 @@ export function Split({ collectionId }: { collectionId: string }) {
               <div className={`chunk-box${isSelected ? " selected" : ""}`}>
                 <button className="chunk-main" onClick={() => setSelected(isSelected ? null : s.id)} aria-expanded={isSelected}>
                   <span className="tag">{`${multi ? s.verseNumber : ""}${s.part}`}</span>
-                  <span className="verse small" style={{ flex: 1 }}>{s.text}</span>
+                  <span dir="auto" className="verse small" style={{ flex: 1 }}>{s.text}</span>
                   <span className="tiny muted">{count === 1 ? t("oneWord") : t("words", { n: count })}</span>
                 </button>
                 {isSelected && (
                   <div className="split-area">
                     <span className="tiny muted">{words.length > 1 ? t("splitHint") : t("splitTooShort")}</span>
-                    <div className="word-chips">
+                    <div dir="auto" className="word-chips">
                       {words.map((w, wi) => (
                         <button
                           key={wi}

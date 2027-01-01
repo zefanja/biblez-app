@@ -630,7 +630,7 @@ Texte der In-App-Käufe:
 |----------|---------|-----|
 | Pull Request, der `android/`, `ios/` o. Ä. ändert | Debug- oder Release-APK | nur mit App-Store-Connect-Secrets: signiertes `.ipa` |
 | Actions → Build → *Run workflow* | wie oben | immer; ohne Secrets Simulator-Build, Häkchen „TestFlight“ lädt hoch |
-| Tag `v1.2.3` pushen | wie oben + GitHub-Release mit APK | nur mit Secrets: Upload zu TestFlight |
+| Tag `v1.2.3` pushen | wie oben + GitHub-Release mit APK (wartet nicht auf iOS) | nur mit Secrets: Upload zu TestFlight |
 
 Die Pakete hängen als Artefakte `android` und `ios` am Lauf. Ohne Secrets
 entsteht ein Debug-APK; iOS läuft dann nur, wenn der Workflow von Hand
@@ -651,6 +651,20 @@ das Verteilungszertifikat in der Cloud anlegen darf) – keine Zertifikate oder
 Profile im Repo. Vorher einmalig in App Store Connect die App mit der
 Bundle-ID `de.biblez.app` anlegen. Die Build-Nummer ist die Laufnummer des
 Workflows, die Version kommt aus der Root-`package.json`.
+
+### Eine Version veröffentlichen
+
+1. `version` und `versionCode` in `package.json`, Änderungsnotizen (DE/EN), für iOS
+   `fastlane/metadata/{de-DE,en-US}/release_notes.txt`. Hat sich die Oberfläche geändert:
+   `pnpm screenshots` und `pnpm screenshots:ios`. `pnpm audit --prod` ansehen, `pnpm check`.
+2. Nach `main` mergen und den Server ausrollen (`pnpm uberspace:deploy`), **bevor** die Apps
+   erscheinen: Neue Apps dürfen auf keinen älteren Server treffen.
+3. Tag setzen und pushen (`git tag v1.2.3 && git push origin v1.2.3`). Daraus entstehen
+   GitHub-Release, F-Droid-Repo und der TestFlight-Build.
+4. Scheitert nur iOS, weil kein macOS-Runner frei war („not acquired by Runner“): am Lauf
+   *Re-run failed jobs* wählen. Das Android-Release ist davon unabhängig.
+5. Das `.aab` aus dem Artefakt `android` in der Play Console hochladen; den TestFlight-Build
+   auf einem iPhone prüfen und in App Store Connect einreichen.
 
 ## F-Droid
 

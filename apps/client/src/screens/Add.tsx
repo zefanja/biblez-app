@@ -191,12 +191,12 @@ export function Add() {
         <>
           <label className="field">
             {t("title")}
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("titlePlaceholder")} />
+            <input dir="auto" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("titlePlaceholder")} />
           </label>
           <BibleserverLink input={title} lang={ui.lang} />
           <label className="field">
             {t("pasteText")}
-            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t("pastePlaceholder")} rows={6} />
+            <textarea dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("pastePlaceholder")} rows={6} />
           </label>
         </>
       )}

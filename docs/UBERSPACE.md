@@ -53,7 +53,7 @@ Host biblez-uberspace
 
 ### 2. Node.js
 
-BibleZ braucht Node **22.5 oder neuer** (`node:sqlite`). Uberspace bietet 22, 24 (Standard) und 26.
+BibleZ braucht Node **22.12 oder neuer** (`node:sqlite`, Webserver-Paket). Uberspace bietet 22, 24 (Standard) und 26.
 Wer die Version wie im Docker-Image will:
 
 ```bash

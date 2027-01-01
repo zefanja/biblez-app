@@ -14,13 +14,13 @@
     "cli": "tsx src/cli.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^1.19.0",
+    "@hono/node-server": "^2.2.0",
     "hono": "^4.9.0",
-    "nodemailer": "^7.0.13"
+    "nodemailer": "^11.4.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@types/nodemailer": "^7.0.12",
+    "@types/nodemailer": "^8.0.2",
     "esbuild": "~0.25.0",
     "tsx": "^4.19.0",
     "typescript": "~5.9.3",

@@ -237,7 +237,7 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
           )}
           <div className="list-row" style={{ alignItems: "flex-start", padding: "12px 16px" }}>
             <span className="tiny" style={{ color: "var(--accent)", fontWeight: 700, minWidth: 22, paddingTop: 4 }}>{v.verseNumber}</span>
-            <span className="verse small" style={{ flex: 1, fontWeight: 400 }}>
+            <span dir="auto" className="verse small" style={{ flex: 1, fontWeight: 400 }}>
               {segments.filter((s) => s.verseNumber === v.verseNumber).map((s) => s.text).join(" ")}
             </span>
             <span className="stack" style={{ alignItems: "flex-end", gap: 4 }}>

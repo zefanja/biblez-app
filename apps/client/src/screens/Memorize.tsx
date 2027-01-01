@@ -109,7 +109,7 @@ export function Memorize({ collectionId }: { collectionId: string }) {
           return (
             <div key={s.id} className={`chunk-row${state === "done" ? "" : ` ${state}`}`}>
               <span className={`tag${state === "done" ? " done" : ""}`}>{tag(s)}{state === "done" ? " ✓" : ""}</span>
-              <span className="verse small" style={{ lineHeight: 1.4 }}>{textOf(s, i)}</span>
+              <span dir="auto" className="verse small" style={{ lineHeight: 1.4 }}>{textOf(s, i)}</span>
             </div>
           );
         })}

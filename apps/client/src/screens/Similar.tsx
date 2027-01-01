@@ -14,7 +14,7 @@ export function chunkLabel(snapshot: Snapshot, segment: Segment): string {
 
 function Words({ words }: { words: DiffWord[] }) {
   return (
-    <span className="verse small" style={{ lineHeight: 1.5 }}>
+    <span dir="auto" className="verse small" style={{ lineHeight: 1.5 }}>
       {words.map((w, i) => (
         <span key={i}>
           {i > 0 && " "}
@@ -170,7 +170,7 @@ function PairEditor({ collectionId, pair, onDone }: { collectionId: string; pair
       )}
       <label className="stack small" style={{ gap: 6, fontWeight: 600 }}>
         {t("similarNote")}
-        <textarea className="field" rows={3} value={note} placeholder={t("similarNotePlaceholder")} onChange={(e) => setNote(e.target.value)} />
+        <textarea dir="auto" className="field" rows={3} value={note} placeholder={t("similarNotePlaceholder")} onChange={(e) => setNote(e.target.value)} />
       </label>
       <span className="tiny muted">{t("similarHint")}</span>
       <div className="grow" />

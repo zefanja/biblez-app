@@ -102,7 +102,7 @@ export function Partner({ collectionId }: { collectionId: string }) {
               <div key={s.id} className="row" style={{ gap: 10, alignItems: "flex-start" }}>
                 <span className="verse-label" style={{ minWidth: 30, paddingTop: 4 }}>{multiVerse ? `${s.verseNumber}${s.part}` : s.part}</span>
                 <span className="stack grow" style={{ gap: 2 }}>
-                  <span className="verse small" style={{ lineHeight: 1.4 }}>{s.text}</span>
+                  <span dir="auto" className="verse small" style={{ lineHeight: 1.4 }}>{s.text}</span>
                   {!isDue && <span className="tiny muted">{t("resultNotDue")}</span>}
                 </span>
                 {isDue && (
@@ -163,7 +163,7 @@ export function Partner({ collectionId }: { collectionId: string }) {
           <div key={verse} className="stack" style={{ gap: 8 }}>
             {multiVerse && <span className="verse-label">{t("partnerVerse", { n: verse })}</span>}
             {segs.map((s) => (
-              <button key={s.id} type="button" className="mark" aria-pressed={wrong.has(s.id)} onClick={() => toggle(s.id)}>{s.text}</button>
+              <button key={s.id} type="button" dir="auto" className="mark" aria-pressed={wrong.has(s.id)} onClick={() => toggle(s.id)}>{s.text}</button>
             ))}
           </div>
         ))}

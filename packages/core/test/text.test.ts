@@ -97,3 +97,48 @@ describe("manual chunk edits", () => {
     expect(mergeChunks(splitChunk(chunks, 1, 2), 1)).toEqual(chunks);
   });
 });
+
+// Psalm 23:1-3 with vowel points and accents
+const PS23 = [
+  "מִזְמ֥וֹר לְדָוִ֑ד יְהוָ֥ה רֹ֝עִ֗י לֹ֣א אֶחְסָֽר׃",
+  "בִּנְא֣וֹת דֶּ֭שֶׁא יַרְבִּיצֵ֑נִי עַל־מֵ֖י מְנֻח֣וֹת יְנַהֲלֵֽנִי׃",
+  "נַפְשִׁ֥י יְשׁוֹבֵ֑ב יַֽנְחֵ֥נִי בְמַעְגְּלֵי־צֶ֝֗דֶק לְמַ֣עַן שְׁמֽוֹ׃",
+];
+const noMarks = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "");
+
+describe("Hebrew and other texts with combining marks", () => {
+  it("counts words, not letters", () => {
+    expect(wordCount(PS23[0]!)).toBe(6);
+    expect(wordCount(PS23[1]!)).toBe(7); // the maqaf joins two words
+  });
+  it("masks whole letters with their vowels and accents", () => {
+    expect(noMarks(firstLetters(PS23[0]!))).toBe("מ ל י ר ל א׃");
+    expect(firstLetters(PS23[0]!).startsWith("מִ ")).toBe(true);
+    expect(noMarks(maskLastLetters(PS23[0]!))).toBe("מזמו_ לדו_ יהו_ רע_ ל_ אחס_׃");
+    // no vowel point left behind on a gap
+    for (const v of PS23) expect(maskLastLetters(v)).not.toMatch(/[_\s]\p{M}/u);
+  });
+  it("gaps shorten words and leave the others untouched", () => {
+    const words = PS23[0]!.split(" ");
+    const shown = gapText(PS23[0]!, 1).split(" ");
+    expect(shown).toHaveLength(words.length);
+    expect(shown.filter((w, i) => w !== words[i])).toHaveLength(2);
+  });
+  it("decomposed letters give the same hints as composed ones", () => {
+    const greek = "Ἐν ἀρχῇ ἦν ὁ λόγος, Öl";
+    for (const f of [firstLetters, maskLastLetters, (s: string) => gapText(s, 2)])
+      expect(f(greek.normalize("NFD")).normalize("NFC")).toBe(f(greek).normalize("NFC"));
+  });
+  it("finds verse numbers in running text, also next to direction marks", () => {
+    const verses = PS23.map((text, i) => ({ number: String(i + 1), text }));
+    expect(parseVerses(PS23.map((v, i) => `${i + 1} ${v}`).join(" "))).toEqual(verses);
+    expect(parseVerses(PS23.map((v, i) => `\u200F${i + 1}\u200F ${v}`).join(" "))).toEqual(verses);
+  });
+  it("splits into short chunks, also at the end of a verse", () => {
+    const text = PS23.join(" ");
+    const chunks = chunkVerse(text);
+    expect(chunks.join(" ")).toBe(text);
+    for (const v of PS23) expect(chunks.some((c) => v.endsWith(c))).toBe(true);
+    for (const c of chunks) expect(wordCount(c)).toBeLessThanOrEqual(9);
+  });
+});

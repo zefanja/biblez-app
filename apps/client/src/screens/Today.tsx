@@ -156,7 +156,7 @@ function ImpulseCard({ kind, text, reference, church }: { kind: ImpulseKind; tex
     <figure className="card impulse" style={{ margin: 0 }} data-testid="impulse">
       <span className="impulse-label">{label}</span>
       {kind === "word" ? (
-        <blockquote className="verse" style={{ margin: 0 }}>{text}</blockquote>
+        <blockquote dir="auto" className="verse" style={{ margin: 0 }}>{text}</blockquote>
       ) : (
         <span style={{ whiteSpace: "pre-line" }}>{text}</span>
       )}

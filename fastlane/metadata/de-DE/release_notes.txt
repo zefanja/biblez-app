@@ -1,1 +1,7 @@
-Die erste Version von BibleZ für iPhone und iPad.
+Eigene Texte in mehr Schriften:
+
+• Chinesisch, Japanisch und Thai: BibleZ findet die Wörter auch ohne Leerzeichen und zeigt deutlich, wo etwas fehlt.
+• Arabisch und Hindi: Verse werden an ihren eigenen Satzzeichen in Abschnitte geteilt.
+• Versnummern in arabischen, indischen und Thai-Ziffern werden erkannt.
+
+Fehlt etwas in deiner Sprache? Schreib mir gern, die Kontaktdaten stehen auf biblez.de.

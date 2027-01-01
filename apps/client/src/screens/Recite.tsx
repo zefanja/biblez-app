@@ -60,7 +60,7 @@ export function Recite({ collectionId }: { collectionId: string }) {
             <button key={v.number} className="recite-verse" onClick={() => bump(i)}>
               <span className="num">{v.number}</span>
               <span className="stack" style={{ gap: 4, flex: 1 }}>
-                <span className="verse small" style={{ color: l === 3 ? "var(--text)" : l === 0 ? "var(--muted)" : "var(--context)", letterSpacing: l === 1 ? "1.5px" : undefined }}>
+                <span dir="auto" className="verse small" style={{ color: l === 3 ? "var(--text)" : l === 0 ? "var(--muted)" : "var(--context)", letterSpacing: l === 1 ? "1.5px" : undefined }}>
                   {render(v.text, l)}
                 </span>
                 <span className="tiny muted" style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.4 }}>{label(l)}</span>

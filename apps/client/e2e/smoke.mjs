@@ -678,6 +678,48 @@ try {
   await single.close();
   step("profiles: own data per profile, chosen at start, switched and deleted");
 
+  // Hebrew: runs right to left, and hints keep vowel points and accents on their letters
+  const hebrewCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+  const he = await hebrewCtx.newPage();
+  he.on("pageerror", (e) => errors.push(String(e)));
+  const heShot = async (name) => shots && he.screenshot({ path: `${shots}/${name}.png` });
+  await he.goto(`${base}/`);
+  await he.getByRole("button", { name: "Skip" }).click();
+  await he.getByRole("heading", { name: "Today" }).waitFor();
+  await he.goto(`${base}/#/add`);
+  await he.getByRole("button", { name: "Paste text" }).click();
+  await he.getByLabel("Title").fill("Psalm 23");
+  await he.getByLabel("Your text").fill("1 מִזְמ֥וֹר לְדָוִ֑ד יְהוָ֥ה רֹ֝עִ֗י לֹ֣א אֶחְסָֽר׃ 2 בִּנְא֣וֹת דֶּ֭שֶׁא יַרְבִּיצֵ֑נִי עַל־מֵ֖י מְנֻח֣וֹת יְנַהֲלֵֽנִי׃");
+  await he.getByText(/Verses: 2 · chunks: 2/i).waitFor();
+  await he.getByRole("button", { name: "Adjust" }).click();
+  await he.getByText("6 words").waitFor();
+  await he.locator(".chunk-main").first().click();
+  await heShot("26-hebrew-add");
+  await he.getByRole("button", { name: "Add", exact: true }).click();
+  await he.locator(".chunk").first().waitFor();
+  await heShot("27-hebrew-read");
+  const rtl = (loc) => loc.evaluate((el) => getComputedStyle(el).direction === "rtl" && getComputedStyle(el).textAlign === "start");
+  if (!(await rtl(he.locator(".chunk .verse").first()))) throw new Error("Hebrew chunk does not run right to left");
+  // a mark after a gap or a space has lost its letter
+  const stray = /(^|[\s_])\p{M}/u;
+  await he.goto(`${base}/#/study`);
+  const hint = await he.locator(".study-card .prompt").textContent();
+  if (stray.test(hint) || hint.split(" ").length !== 6) throw new Error(`Hebrew hint is broken: ${hint}`);
+  if (!(await rtl(he.locator(".study-card .verse").first()))) throw new Error("Hebrew study card does not run right to left");
+  await heShot("28-hebrew-study");
+  await he.getByRole("button", { name: "Reveal" }).click();
+  await heShot("29-hebrew-answer");
+  await he.goto(`${base}/#/verses`);
+  await he.getByRole("button", { name: "Recite" }).first().click();
+  const first = he.locator(".recite-verse").first();
+  await first.getByText("Word endings missing").waitFor();
+  const masked = await first.locator(".verse").textContent();
+  if (stray.test(masked) || masked.split(" ").length !== 6) throw new Error(`Hebrew recitation is broken: ${masked}`);
+  if (!(await rtl(first.locator(".verse")))) throw new Error("Hebrew recitation does not run right to left");
+  await heShot("30-hebrew-recite");
+  await hebrewCtx.close();
+  step("Hebrew: right to left, words and hints keep their vowel points");
+
   if (errors.length) throw new Error("console errors:\n" + errors.join("\n"));
   console.log("\nE2E PASS");
 } catch (e) {

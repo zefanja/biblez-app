@@ -1,4 +1,4 @@
-<p>BibleZ helps you memorize Bible verses and whole passages – a few minutes a day, at your own pace. No sign-up, no ads, no tracking. Your data stays on your device.</p>
+<p>BibleZ helps you memorize Bible verses and whole passages – a few minutes a day, at your own pace. No sign-up, no ads, no tracking. Without an account, your data stays on your device.</p>
 
 <p><b>How you learn</b></p>
 <ul>

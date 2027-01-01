@@ -122,8 +122,8 @@ set -euo pipefail
 trap 'echo "deploy: failed on the Uberspace (line \$LINENO: \$BASH_COMMAND)" >&2' ERR
 v="\$(node -p 'process.versions.node' 2>/dev/null || echo 0)"
 major="\${v%%.*}"; minor="\$(echo "\$v" | cut -d. -f2)"
-if [ "\$major" -lt 22 ] || { [ "\$major" -eq 22 ] && [ "\$minor" -lt 5 ]; }; then
-  echo "Node \$v on the Uberspace: BibleZ needs Node 22.5 or newer (node:sqlite), see docs/UBERSPACE.md" >&2
+if [ "\$major" -lt 22 ] || { [ "\$major" -eq 22 ] && [ "\$minor" -lt 12 ]; }; then
+  echo "Node \$v on the Uberspace: BibleZ needs Node 22.12 or newer, see docs/UBERSPACE.md" >&2
   exit 1
 fi
 mkdir -p ~/"$UBERSPACE_DIR"/{releases,data/backups}

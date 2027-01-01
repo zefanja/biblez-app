@@ -1,4 +1,4 @@
-<p>BibleZ hilft dir, Bibelverse und ganze Abschnitte auswendig zu lernen – ein paar Minuten am Tag, ganz in deinem Tempo. Ohne Anmeldung, ohne Werbung, ohne Tracking. Deine Daten bleiben auf deinem Gerät.</p>
+<p>BibleZ hilft dir, Bibelverse und ganze Abschnitte auswendig zu lernen – ein paar Minuten am Tag, ganz in deinem Tempo. Ohne Anmeldung, ohne Werbung, ohne Tracking. Ohne Konto bleiben deine Daten auf deinem Gerät.</p>
 
 <p><b>So lernst du</b></p>
 <ul>

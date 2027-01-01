@@ -26,14 +26,14 @@ const CAPTIONS = {
   "de-DE": {
     study: "Vers für Vers, mit immer weniger Hilfe",
     today: "Ein paar Minuten am Tag genügen",
-    add: "Fünf Bibeln dabei, auch offline",
+    partner: "Gemeinsam lernen und sich abhören",
     verses: "Alle deine Verse im Blick",
     recite: "Ganze Abschnitte frei aufsagen",
   },
   "en-US": {
     study: "Verse by verse, with less and less help",
     today: "A few minutes a day are enough",
-    add: "Five Bibles included, even offline",
+    partner: "Learn together and test each other",
     verses: "All your verses at a glance",
     recite: "Recite whole passages from memory",
   },
@@ -66,7 +66,7 @@ try {
     const page = await touch.newPage();
     const out = join(root, "fastlane", "screenshots", locale);
     mkdirSync(out, { recursive: true });
-    const order = ["study", "today", "add", "verses", "recite"];
+    const order = ["study", "today", "partner", "verses", "recite"];
     const shot = async (name) => {
       await page.waitForTimeout(600);
       const image = (await page.screenshot()).toString("base64");
@@ -96,12 +96,11 @@ try {
       await page.waitForTimeout(700);
     }
     await shot("study");
-    for (const [i, chip] of [1, 2, 6].entries()) {
+    for (const chip of [1, 2, 6]) {
       await page.goto(`${URL}#/add`);
       await page.waitForTimeout(500);
       await page.locator(".chip").nth(chip).click();
       await page.waitForTimeout(1000);
-      if (i === 0) await shot("add");
       await page.locator("button:visible").last().click();
       await page.waitForTimeout(900);
     }
@@ -113,6 +112,11 @@ try {
     const id = (await psalm.getAttribute("href")).split("/").pop();
     await page.goto(`${URL}#/recite/${id}`);
     await shot("recite");
+    // partner mode, with one chunk marked as wrong
+    await page.goto(`${URL}#/partner/${id}`);
+    await page.waitForTimeout(500);
+    await page.locator("main button", { hasText: locale === "de-DE" ? "mir wird nichts mangeln" : "I shall not want" }).first().click();
+    await shot("partner");
 
     // what App Review sees of the two purchases: plain screens
     if (device.id === "iphone69" && locale === "en-US") {

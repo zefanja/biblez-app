@@ -48,6 +48,17 @@ const MAX_VERSE_NUM = 200;
 // und zwischen Versnummer und Text stehen können.
 const BIDI_CONTROLS_RE = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g;
 
+/**
+ * Arabische (٠–٩), persische (۰–۹) und Devanagari-Ziffern (०–९) als 0–9. Zeichen für
+ * Zeichen, damit Positionen im Ergebnis auch im Original gelten.
+ */
+export function asciiDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F]/g, (d) => {
+    const c = d.charCodeAt(0);
+    return String(c - (c >= 0x0966 ? 0x0966 : c >= 0x06f0 ? 0x06f0 : 0x0660));
+  });
+}
+
 function normalizeSuperscripts(text: string): string {
   // Jede Hochzahl wird zu einem Newline + Ziffer(n) + Space.
   // Damit landen Hochstellungs-Versmarker garantiert auf eigener Zeile.
@@ -94,12 +105,15 @@ function splitNormalVerseNumbers(text: string): string {
   //   - Konflikt nur bei "Es gab 5 Brote", wenn gerade n+1 = 5 ist und das vor
   //     dem echten Versmarker 5 steht – seltener Edge-Case.
 
+  // Gesucht wird in der Kopie mit 0–9, übernommen wird immer der Originaltext
+  const plain = asciiDigits(text);
+
   // 1) Führende Whitespace überspringen
   let leadStart = 0;
   while (leadStart < text.length && /\s/.test(text[leadStart] ?? "")) leadStart++;
 
   // 2) Startvers am (getrimmten) Anfang erkennen
-  const startMatch = text
+  const startMatch = plain
     .slice(leadStart)
     .match(/^(\d{1,3})\s+(?=[\p{L}"„'(\[\u2018\u201C»])/u);
   if (!startMatch) return text; // kein Verseinstieg → unverändert zurück
@@ -114,7 +128,7 @@ function splitNormalVerseNumbers(text: string): string {
 
   while (pos < text.length && expected <= MAX_VERSE_NUM) {
     const needle = String(expected);
-    const found = findVerseMarker(text, needle, pos);
+    const found = findVerseMarker(plain, needle, pos);
 
     if (found === -1) {
       // expected nicht gefunden → Rest unverändert anhängen, fertig

@@ -1,0 +1,1 @@
+Eigene Texte auf Arabisch und Hindi: BibleZ teilt sie jetzt an ihren eigenen Satzzeichen, erkennt Versnummern in arabischen und indischen Ziffern und zeigt bei den Hilfen ganze Schriftzeichen.

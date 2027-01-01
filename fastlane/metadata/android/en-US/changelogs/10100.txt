@@ -1,0 +1,1 @@
+Your own texts in Arabic and Hindi: BibleZ now splits them at their own punctuation, recognizes verse numbers in Arabic and Indic digits, and keeps characters whole in the hints.

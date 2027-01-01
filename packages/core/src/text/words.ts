@@ -4,8 +4,11 @@
 
 const TOKEN_RE = /[\p{L}\p{N}_][\p{L}\p{N}\p{M}_\u200C\u200D]*|[^\p{L}\p{N}_\s]|\s+/gu;
 const WORD_RE = /^[\p{L}\p{N}_]/u;
-/** One letter with everything written on it. */
-const LETTER_RE = /[\p{L}\p{N}_][\p{M}\u200C\u200D]*/gu;
+/**
+ * One letter with everything written on it. In Indic scripts a virama joins the next
+ * consonant into one sign (Hindi "क्यों" starts with "क्यों", not with a cut-off "क्").
+ */
+const LETTER_RE = /[\p{L}\p{N}_](?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0CCD\u0D4D]\u200D?\p{L}|[\p{M}\u200C\u200D])*/gu;
 
 function tokenize(text: string): string[] {
   return text.match(TOKEN_RE) ?? [];

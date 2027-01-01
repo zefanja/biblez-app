@@ -1,4 +1,4 @@
-import { autoFormatVerses } from "./formatter";
+import { asciiDigits, autoFormatVerses } from "./formatter";
 
 export interface Verse {
   number: string;
@@ -16,9 +16,9 @@ export function parseVerses(raw: string): Verse[] {
   for (const line of formatted.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    const m = trimmed.match(/^(\d{1,3})\s+(.*)$/);
+    const m = trimmed.match(/^([\d\u0660-\u0669\u06F0-\u06F9\u0966-\u096F]{1,3})\s+(.*)$/);
     if (m) {
-      verses.push({ number: m[1] ?? "", text: (m[2] ?? "").trim() });
+      verses.push({ number: asciiDigits(m[1] ?? ""), text: (m[2] ?? "").trim() });
     } else if (verses.length > 0) {
       const last = verses[verses.length - 1]!;
       last.text = `${last.text} ${trimmed}`;

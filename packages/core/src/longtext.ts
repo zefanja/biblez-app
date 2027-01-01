@@ -207,9 +207,12 @@ export interface DiffWord {
   same: boolean;
 }
 
-/** Normalised form for comparing words: case, punctuation and old spellings (daß/dass) ignored. */
+/** Hebrew and Arabic vowel points and accents: optional in writing, unlike the vowel signs of e.g. Hindi. */
+const OPTIONAL_MARKS_RE = /[\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+
+/** Normalised form for comparing words: case, punctuation, optional vowel points and old spellings (daß/dass) ignored. */
 export function normalizeWord(word: string): string {
-  return word.toLowerCase().normalize("NFC").replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]/gu, "");
+  return word.toLowerCase().normalize("NFC").replace(/ß/g, "ss").replace(OPTIONAL_MARKS_RE, "").replace(/[^\p{L}\p{N}\p{M}]/gu, "");
 }
 
 /** Word-level difference of two passages (longest common subsequence). */

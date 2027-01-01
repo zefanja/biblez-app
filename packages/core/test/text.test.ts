@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkVerse, firstLetters, gapText, maskLastLetters, mergeChunks, parseVerses, SAMPLES, splitChunk, wordCount } from "../src";
+import { chunkVerse, firstLetters, gapText, maskLastLetters, mergeChunks, normalizeWord, parseVerses, SAMPLES, splitChunk, wordCount } from "../src";
 
 describe("hint stages", () => {
   it("masks the last letter like the Anki add-on", () => {
@@ -140,5 +140,31 @@ describe("Hebrew and other texts with combining marks", () => {
     expect(chunks.join(" ")).toBe(text);
     for (const v of PS23) expect(chunks.some((c) => v.endsWith(c))).toBe(true);
     for (const c of chunks) expect(wordCount(c)).toBeLessThanOrEqual(9);
+  });
+});
+
+describe("Arabic and Hindi", () => {
+  const ARABIC = "لِأَنَّهُ هكَذَا أَحَبَّ اللهُ الْعَالَمَ حَتَّى بَذَلَ ابْنَهُ الْوَحِيدَ، لِكَيْ لاَ يَهْلِكَ كُلُّ مَنْ يُؤْمِنُ بِهِ، بَلْ تَكُونُ لَهُ الْحَيَاةُ الأَبَدِيَّةُ.";
+  const HINDI = "यहोवा मेरा चरवाहा है, मुझे कुछ घटी न होगी। वह मुझे हरी हरी चराइयों में बैठाता है।";
+
+  it("splits at their own punctuation", () => {
+    const arabic = chunkVerse(ARABIC);
+    expect(arabic.join(" ")).toBe(ARABIC);
+    expect(arabic.slice(-2)).toEqual(["لِكَيْ لاَ يَهْلِكَ كُلُّ مَنْ يُؤْمِنُ بِهِ،", "بَلْ تَكُونُ لَهُ الْحَيَاةُ الأَبَدِيَّةُ."]);
+    expect(chunkVerse(HINDI)).toEqual(["यहोवा मेरा चरवाहा है,", "मुझे कुछ घटी न होगी।", "वह मुझे हरी हरी चराइयों में बैठाता है।"]);
+  });
+  it("finds verse numbers in their own digits and keeps digits in the text", () => {
+    expect(parseVerses(`١٦ ${ARABIC} ١٧ ${ARABIC}`)).toEqual([{ number: "16", text: ARABIC }, { number: "17", text: ARABIC }]);
+    expect(parseVerses(`१ ${HINDI} २ ${HINDI}`)).toEqual([{ number: "1", text: HINDI }, { number: "2", text: HINDI }]);
+    expect(parseVerses(`۱ ${ARABIC}\n۲ ${ARABIC}`).map((v) => v.number)).toEqual(["1", "2"]);
+    expect(parseVerses("١ خَمْسَةُ ٥ أَرْغِفَةٍ.")).toEqual([{ number: "1", text: "خَمْسَةُ ٥ أَرْغِفَةٍ." }]);
+  });
+  it("does not cut joined consonants apart", () => {
+    expect(firstLetters("क्योंकि परमेश्वर ने जगत से प्रेम रखा।")).toBe("क्यों प ने ज से प्रे र।");
+    expect(maskLastLetters("परमेश्वर जगत्")).toBe("परमेश्व_ जग_");
+  });
+  it("compares words with their vowel signs, but without optional points", () => {
+    expect(normalizeWord("में")).not.toBe(normalizeWord("मैं"));
+    expect(normalizeWord("أَحَبَّ")).toBe(normalizeWord("أحب"));
   });
 });

@@ -9,11 +9,17 @@ export interface ChunkOptions {
 
 export const DEFAULT_CHUNK_OPTIONS: ChunkOptions = { minWords: 3, maxWords: 7 };
 
+/**
+ * Clause punctuation, also of other scripts: sof pasuq (Hebrew end of verse), Arabic comma,
+ * semicolon, question mark and Urdu full stop, danda and double danda (Hindi).
+ */
+const CLAUSE_END = ",;:.!?–—\\u05C3\\u060C\\u061B\\u061F\\u06D4\\u0964\\u0965";
+// closing quotes stay with the clause: " ' » « ” “ ’ ‘ › ‹ ) ]
+const CLAUSE_RE = new RegExp(`[^${CLAUSE_END}]+(?:(?:[${CLAUSE_END}]+["'»«”“’‘›‹)\\]]*)+|$)`, "gu");
+
 /** Splits after clause punctuation, keeping the punctuation (and closing quotes) on the left. */
 function splitClauses(text: string): string[] {
-  // \u05C3: sof pasuq, the end of a Hebrew verse
-  // closing quotes stay with the clause: " ' » « ” “ ’ ‘ › ‹ ) ]
-  const parts = text.match(/[^,;:.!?–—\u05C3]+(?:(?:[,;:.!?–—\u05C3]+["'»«”“’‘›‹)\]]*)+|$)/gu) ?? [text];
+  const parts = text.match(CLAUSE_RE) ?? [text];
   return parts.map((p) => p.trim()).filter((p) => p.length > 0);
 }
 

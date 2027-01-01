@@ -202,7 +202,7 @@ pnpm uberspace:deploy --rollback    # zurück auf die vorige Version
 Vor jedem Umschalten sichert das Skript die Datenbank nach `data/backups/before-<version>.db`.
 Hat die neue Version die Datenbank migriert, nach einem Rollback diese Kopie zurückspielen
 (Dienst stoppen, Datei als `data/biblez.db` kopieren, starten). Es bleiben die letzten 5
-Versionen und Kopien (`UBERSPACE_KEEP`).
+Versionen und Kopien (`UBERSPACE_KEEP`), Kopien aber höchstens 7 Tage (siehe [Sicherung](#sicherung)).
 
 Admin-Befehle (wie `docker exec … node cli.js`):
 
@@ -272,5 +272,8 @@ node cli.js --tenant gemeinde-a reset admin       # neuer Code, wenn sich dort n
   Eine SQLite-Datei kann dort mitten in einem Schreibvorgang landen. Deshalb legt
   `biblez-backup.timer` jede Nacht zusätzlich eine konsistente Kopie an
   (`data/backups/daily-1.db` … `daily-7.db`), die dann in den Snapshots steckt.
+- Danach löscht `backup.sh` seine eigenen Kopien, die älter als 7 Tage sind (`daily-*`, `before-*`, auch die
+  der Gemeinden), damit gelöschte Konten nicht darin liegen bleiben. Andere Dateien in `data/backups` bleiben:
+  von Hand angelegte Kopien selbst aufräumen.
 - Wiederherstellen: Dienst stoppen, Kopie als `data/biblez.db` ablegen, Dienst starten.
   Eine Gemeinde genauso mit `data/backups/tenants/<kurzname>-daily-N.db` → `data/tenants/<kurzname>.db`.

@@ -687,23 +687,22 @@ export interface Session {
   user: User;
 }
 
-function startSession(db: Db, u: UserRow, userAgent: string, now: number): Session {
+function startSession(db: Db, u: UserRow, now: number): Session {
   const token = newToken();
   const expiresAt = now + SESSION_DAYS * DAY;
-  db.prepare("INSERT INTO session (token_hash, user_id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO session (token_hash, user_id, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)").run(
     sha256(token),
     u.id,
     now,
     expiresAt,
     now,
-    userAgent.slice(0, 200),
   );
   db.prepare("UPDATE user SET last_login_at = ?, last_active_at = ? WHERE id = ?").run(now, now, u.id);
   db.prepare("DELETE FROM session WHERE expires_at < ?").run(now);
   return { token, expiresAt, user: toUser(db, getRow(db, u.id)) };
 }
 
-export async function login(db: Db, usernameInput: unknown, password: unknown, userAgent = ""): Promise<Session> {
+export async function login(db: Db, usernameInput: unknown, password: unknown): Promise<Session> {
   const username = typeof usernameInput === "string" ? usernameInput.trim().toLowerCase() : "";
   const pw = typeof password === "string" ? password : "";
   const u = db.prepare("SELECT * FROM user WHERE username = ?").get(username) as UserRow | undefined;
@@ -712,7 +711,7 @@ export async function login(db: Db, usernameInput: unknown, password: unknown, u
   if (!u || !u.password_hash || !ok) throw new AccountError("wrongCredentials", 401);
   if (u.disabled_at) throw new AccountError("accountDisabled", 403);
   if (u.signup === "pending") throw new AccountError("emailNotConfirmed", 403);
-  return tx(db, () => startSession(db, u, userAgent, Date.now()));
+  return tx(db, () => startSession(db, u, Date.now()));
 }
 
 /**
@@ -736,7 +735,7 @@ export async function deleteOwnAccount(db: Db, usernameInput: unknown, password:
 }
 
 /** First sign-in (or after a reset): username + one-time code → own password. */
-export async function completeSetup(db: Db, usernameInput: unknown, codeInput: unknown, password: unknown, userAgent = ""): Promise<Session> {
+export async function completeSetup(db: Db, usernameInput: unknown, codeInput: unknown, password: unknown): Promise<Session> {
   const username = typeof usernameInput === "string" ? usernameInput.trim().toLowerCase() : "";
   const code = normalizeSetupCode(typeof codeInput === "string" ? codeInput : "");
   const pw = checkPassword(password);
@@ -763,7 +762,7 @@ export async function completeSetup(db: Db, usernameInput: unknown, codeInput: u
     );
     db.prepare("DELETE FROM setup_code WHERE user_id = ?").run(row.id);
     audit(db, { id: row.id, username: row.username, role: row.role }, "user.setup", { type: "user", id: row.id, name: row.username });
-    return startSession(db, getRow(db, row.id), userAgent, now);
+    return startSession(db, getRow(db, row.id), now);
   });
 }
 
@@ -985,7 +984,7 @@ export function requestPasswordReset(db: Db, login: unknown): EmailLink[] {
 }
 
 /** The link from the reset mail: new password, every device signed out, then a new session. */
-export async function resetPassword(db: Db, token: unknown, password: unknown, userAgent = ""): Promise<Session> {
+export async function resetPassword(db: Db, token: unknown, password: unknown): Promise<Session> {
   const pw = checkPassword(password);
   emailToken(db, token, "reset", Date.now());
   const hash = await hashPassword(pw);
@@ -1001,7 +1000,7 @@ export async function resetPassword(db: Db, token: unknown, password: unknown, u
     db.prepare("DELETE FROM setup_code WHERE user_id = ?").run(u.id);
     db.prepare("DELETE FROM email_token WHERE user_id = ?").run(u.id);
     audit(db, { id: u.id, username: u.username, role: u.role }, "user.passwordReset", { type: "user", id: u.id, name: u.username });
-    return startSession(db, getRow(db, u.id), userAgent, now);
+    return startSession(db, getRow(db, u.id), now);
   });
 }
 

@@ -3,7 +3,6 @@
 // later, community features.
 // The app signs in with a bearer token (not the dashboard's cookie), so it also works
 // from the native apps, whose origin differs from the server's.
-import { Capacitor } from "@capacitor/core";
 import { cleanRemote } from "./impulses";
 import { actions, getState, type AccountUser } from "./store";
 import { pauseSync, syncNow } from "./sync";
@@ -36,12 +35,6 @@ export function normalizeServer(input: string): string {
   } catch {
     return s;
   }
-}
-
-/** Shown on the server among the signed-in devices. */
-function deviceName(): string {
-  const p = Capacitor.getPlatform();
-  return p === "android" ? "BibleZ-App (Android)" : p === "ios" ? "BibleZ-App (iOS)" : "BibleZ (Web)";
 }
 
 interface CallInit {
@@ -110,7 +103,7 @@ async function store(server: string, r: SessionResponse) {
 export async function signIn(serverInput: string, username: string, password: string): Promise<AccountUser> {
   const server = normalizeServer(serverInput);
   await requireServer(server);
-  const r = await call<SessionResponse>(server, "/auth/login", { body: { username, password, client: "app", device: deviceName() } });
+  const r = await call<SessionResponse>(server, "/auth/login", { body: { username, password, client: "app" } });
   return store(server, r);
 }
 
@@ -118,7 +111,7 @@ export async function signIn(serverInput: string, username: string, password: st
 export async function setUp(serverInput: string, username: string, code: string, password: string): Promise<AccountUser> {
   const server = normalizeServer(serverInput);
   await requireServer(server);
-  const r = await call<SessionResponse>(server, "/auth/setup", { body: { username, code, password, client: "app", device: deviceName() } });
+  const r = await call<SessionResponse>(server, "/auth/setup", { body: { username, code, password, client: "app" } });
   return store(server, r);
 }
 

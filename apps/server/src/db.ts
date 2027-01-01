@@ -176,6 +176,10 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE user ADD COLUMN consent_at INTEGER;
   `,
+  // 9: the browser or device of a sign-in is no longer stored (never used); the column stays empty
+  `
+  UPDATE session SET user_agent = '';
+  `,
 ];
 
 export function openDb(path: string): Db {

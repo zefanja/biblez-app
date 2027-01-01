@@ -242,9 +242,6 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const bearer = c.req.header("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     return bearer ?? (c.get("crossOrigin") ? undefined : getCookie(c, COOKIE));
   };
-  // "BibleZ-App (Android)" etc., shown later in the list of signed-in devices
-  const deviceName = (c: Context, b: Record<string, unknown>) =>
-    typeof b.device === "string" && b.device.trim() ? b.device.trim() : (c.req.header("user-agent") ?? "");
   const wantsToken = (b: Record<string, unknown>) => b.client === "app";
 
   // ---------------------------------------------------------------- public
@@ -349,18 +346,18 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // the link in the reset mail: new password, signed in right away
   app.post("/api/auth/reset", async (c) => {
     const b = await body(c);
-    const s = await withLink(c, () => A.resetPassword(db, b.token, b.password, deviceName(c, b)));
+    const s = await withLink(c, () => A.resetPassword(db, b.token, b.password));
     return giveSession(c, s, wantsToken(b));
   });
 
   app.post("/api/auth/login", async (c) => {
     const b = await body(c);
-    return guarded(c, b.username, "wrongCredentials", wantsToken(b), () => A.login(db, b.username, b.password, deviceName(c, b)));
+    return guarded(c, b.username, "wrongCredentials", wantsToken(b), () => A.login(db, b.username, b.password));
   });
 
   app.post("/api/auth/setup", async (c) => {
     const b = await body(c);
-    return guarded(c, b.username, "wrongSetupCode", wantsToken(b), () => A.completeSetup(db, b.username, b.code, b.password, deviceName(c, b)));
+    return guarded(c, b.username, "wrongSetupCode", wantsToken(b), () => A.completeSetup(db, b.username, b.code, b.password));
   });
 
   // deleting one's own account (app, and the page linked from the app stores): checked like a

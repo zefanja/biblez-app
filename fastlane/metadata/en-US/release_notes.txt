@@ -1,1 +1,7 @@
-The first version of BibleZ for iPhone and iPad.
+Your own texts in more scripts:
+
+• Chinese, Japanese and Thai: BibleZ finds the words even without spaces and shows clearly where something is missing.
+• Arabic and Hindi: verses are split into chunks at their own punctuation.
+• Verse numbers in Arabic, Indic and Thai digits are recognized.
+
+Is something missing in your language? Feel free to write to me; you will find my contact details at biblez.de.

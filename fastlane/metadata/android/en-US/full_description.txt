@@ -10,7 +10,7 @@
 </ul>
 
 <p><b>Bible texts</b></p>
-<p>Included and available offline: King James Version, Berean Standard Bible, World English Bible, Luther 1912 and Elberfelder 1905. You can add your own texts at any time.</p>
+<p>Included and available offline: King James Version, Berean Standard Bible, World English Bible, Luther 1912 and Elberfelder 1905. You can add your own texts at any time, also in Hebrew, Greek, Arabic, Hindi, Thai, Chinese or Japanese.</p>
 
 <p><b>Your data is yours</b></p>
 <ul>
